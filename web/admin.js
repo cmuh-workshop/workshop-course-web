@@ -11,7 +11,8 @@
   var CERT_ITEMS = { teaching: ['教學技巧(基礎)', '課程設計(基礎)', '輔導技巧', 'AI應用類課程', '教學技巧', '教學能力提升-其他'],
     general: ['01.病人安全', '02.醫療品質', '04.醫學倫理', '05.醫事法規', '06.感染管制', '09.資訊素養', '10.因應醫療環境變化概念課程'] };
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
-  var session = null, me = null, courses = null, cur = null, st = { filter: 'all', tab: 'regs', regFilter: 'active', q: '', ask: '', msg: '', err: '' };
+  var session = null, me = null, courses = null, cur = null, st = { filter: 'all', tab: 'regs', regFilter: 'active', q: '', ask: '', msg: '', err: '', open: {} };
+  var mail = { ov: null, fn: null, log: null, more: false, f: { kind: '', status: '', course_id: '' }, kind: 'reg_ok', pv: null, busy: '', note: '', noteErr: '' };
   try { session = JSON.parse(localStorage.getItem('wcp-admin') || 'null'); } catch (e) { session = null; }
 
   /* ---------- 工具 ---------- */
@@ -76,6 +77,18 @@
       });
     });
   }
+  // 呼叫後台函式 mail（寄信設定：連結院內信箱、預覽、測試信）
+  function fnCall(body) {
+    return token().then(function (t) {
+      return fetch(CFG.url + '/functions/v1/mail', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok && !('ok' in d)) throw new Error('寄信服務回應 ' + r.status + '，請稍後再試');
+        return d;
+      });
+    });
+  }
   function redirectUrl() { return location.origin + location.pathname; }
 
   /* ---------- 登入、建立帳號、忘記密碼、設定新密碼 ---------- */
@@ -135,6 +148,7 @@
   // 信中連結回來時，網址的 # 後面帶著登入資訊（確認信箱或重設密碼）
   function takeLinkTokens() {
     var h = location.hash.replace(/^#/, '');
+    if (h.indexOf('mail') === 0) return; // 連結院內信箱後回來的網址，交給寄信設定頁處理
     if (h.indexOf('access_token=') < 0 && h.indexOf('error=') < 0) return;
     var q = {}; h.split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
     history.replaceState(null, '', location.pathname);
@@ -147,7 +161,9 @@
   /* ---------- 上方列 ---------- */
   function renderBar() {
     $bar.innerHTML = me && me.is_admin
-      ? '<a class="bar-link" href="index.html" target="_blank" rel="noopener">學員報名頁 ↗</a><span class="who">' + esc(me.name || me.email) + '</span><button type="button" class="bar-btn" data-act="logout">登出</button>'
+      ? '<nav class="bar-nav"><a href="#"' + (/^#(mail)/.test(location.hash) ? '' : ' class="on"') + '>課程</a><a href="#mail"' + (/^#mail/.test(location.hash) ? ' class="on"' : '') + '>寄信設定' +
+        (mail.ov && (mail.ov.token_error || +mail.ov.failed) ? '<i class="dot" aria-label="需要處理"></i>' : '') + '</a></nav>' +
+        '<a class="bar-link" href="index.html" target="_blank" rel="noopener">學員報名頁 ↗</a><span class="who">' + esc(me.name || me.email) + '</span><button type="button" class="bar-btn" data-act="logout">登出</button>'
       : session ? '<button type="button" class="bar-btn" data-act="logout">登出</button>' : '';
   }
 
@@ -165,7 +181,7 @@
     var open = courses.filter(function (c) { return c.status === 'open'; });
     var regs = open.reduce(function (n, c) { return n + (+c.reg_count || 0); }, 0);
     var list = courses.filter(function (c) { return st.filter === 'all' || c.status === st.filter; });
-    $main.innerHTML = '<div class="adm-head"><h1 class="hc-title">課程</h1><span class="sp"></span><button type="button" class="btn primary" data-act="new">＋ 開新課程</button></div>' +
+    $main.innerHTML = mailBanner() + '<div class="adm-head"><h1 class="hc-title">課程</h1><span class="sp"></span><button type="button" class="btn primary" data-act="new">＋ 開新課程</button></div>' +
       '<div class="kpis"><div class="kp"><div class="l">報名中課程</div><b>' + open.length + '</b><small>門</small></div>' +
         '<div class="kp"><div class="l">報名中課程的報名人數</div><b>' + regs + '</b><small>人</small></div>' +
         '<div class="kp"><div class="l">草稿</div><b>' + cnt('draft') + '</b><small>門</small></div></div>' +
@@ -218,7 +234,7 @@
     var tabs = '<div class="ctabs"><button type="button" class="ct' + (st.tab === 'regs' ? ' on' : '') + '" data-act="tab" data-v="regs">報名名單 <b>' +
       c.registrations.filter(function (r) { return r.status !== 'cancelled'; }).length + '</b></button>' +
       '<button type="button" class="ct' + (st.tab === 'edit' ? ' on' : '') + '" data-act="tab" data-v="edit">課程設定</button></div>';
-    $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a>' + headHtml(c) + actionsHtml(c) + msgHtml() + tabs +
+    $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a>' + mailBanner() + headHtml(c) + actionsHtml(c) + msgHtml() + tabs +
       (st.tab === 'edit' ? editorHtml(c) : regsHtml(c));
   }
   function msgHtml() {
@@ -244,17 +260,19 @@
       '<input type="search" id="rq" placeholder="搜尋姓名、代號、單位、信箱" value="' + esc(st.q) + '" aria-label="搜尋報名名單">' +
       '<button type="button" class="btn" data-act="csv"' + (all.length ? '' : ' disabled') + '>匯出 CSV</button></div>' +
       (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>姓名</th><th>員工代號</th><th>單位</th><th>信箱</th><th>狀態</th><th>報名時間</th>' +
-        ((c.sessions || []).length > 1 ? '<th>單元</th>' : '') + '<th></th></tr></thead><tbody>' + rows.map(function (r, i) {
-          var t = tp(r.created_at), asking = st.ask === 'cancel:' + r.reg_id;
+        ((c.sessions || []).length > 1 ? '<th>單元</th>' : '') + '<th>通知信</th><th></th></tr></thead><tbody>' + rows.map(function (r, i) {
+          var t = tp(r.created_at), asking = st.ask === 'cancel:' + r.reg_id, ncol = (c.sessions || []).length > 1 ? 9 : 8;
           return '<tr class="' + esc(r.status) + '"><td>' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b>' + (r.in_staff ? '' : ' <span class="tag warn" title="全院名冊中查不到這個員工代號">名冊外</span>') + '</td>' +
             '<td>' + esc(r.emp_id) + '</td><td>' + esc(r.unit) + '</td><td class="mail">' + esc(r.email) + (r.alt_email ? '<br><small>' + esc(r.alt_email) + '</small>' : '') + '</td>' +
             '<td><span class="st ' + esc(r.status) + '">' + esc(REG_STATUS[r.status]) + (r.status === 'waitlisted' && r.waitlist_no ? ' ' + r.waitlist_no : '') + '</span></td>' +
             '<td>' + (t ? t.m + '/' + t.d + ' ' + t.hm : '') + '</td>' +
             ((c.sessions || []).length > 1 ? '<td>' + esc((r.session_ids || []).map(function (s) { return sname[s] || s; }).join('、')) + '</td>' : '') +
+            '<td>' + regMailsCell(r) + '</td>' +
             '<td>' + (r.status === 'cancelled' ? '<small class="muted">' + esc(r.cancel_reason) + '</small>'
               : asking ? '<span class="ask-inline">確定取消？<button type="button" class="btn sm" data-act="no">不要</button><button type="button" class="btn sm danger" data-act="do-cancel" data-v="' + esc(r.reg_id) + '">取消報名</button></span>'
               : '<button type="button" class="btn sm ghost" data-act="ask-cancel" data-v="' + esc(r.reg_id) + '">代為取消</button>') + '</td></tr>' +
-            (r.needs ? '<tr class="needs"><td></td><td colspan="8">特殊需求：' + esc(r.needs) + '</td></tr>' : '');
+            regMailsRow(r, ncol) +
+            (r.needs ? '<tr class="needs"><td></td><td colspan="' + ncol + '">特殊需求：' + esc(r.needs) + '</td></tr>' : '');
         }).join('') + '</tbody></table></div>' : '<div class="hc-empty">' + (all.length ? '沒有符合條件的報名' : '還沒有人報名') + '</div>') +
       '</section>';
   }
@@ -353,6 +371,144 @@
     }, function (e) { st.err = e.message; btn.disabled = false; btn.textContent = '儲存'; render(); window.scrollTo(0, 0); });
   }
 
+  /* ---------- 寄信設定 ---------- */
+  var KIND = { reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信' };
+  var MST = { queued: '等待寄出', sending: '寄送中', sent: '已寄出', failed: '寄送失敗', held: '未寄出', skipped: '不需寄出' };
+  function whenText(iso) {
+    var t = tp(iso); if (!t) return '';
+    var today = tp(new Date().toISOString());
+    return (t.ymd === today.ymd ? '今天 ' : t.m + '/' + t.d + ' ') + t.hm;
+  }
+  // 各頁上方的提醒：授權失效、尚未啟用、有寄送失敗
+  function mailBanner() {
+    var o = mail.ov; if (!o || /^#mail/.test(location.hash)) return '';
+    if (o.token_error) return '<a class="mbanner bad" href="#mail"><b>通知信暫停寄出</b><span>' + esc(o.token_error) + '</span><span class="go">前往寄信設定 ›</span></a>';
+    if (!o.linked || !o.enabled) return '<a class="mbanner" href="#mail"><b>報名通知信尚未啟用</b><span>連結院內信箱並寄一封測試信後，就能開始自動寄出。</span><span class="go">前往設定 ›</span></a>';
+    if (+o.failed) return '<a class="mbanner bad" href="#mail"><b>有 ' + o.failed + ' 封通知信寄送失敗</b><span>可在寄信紀錄查看原因並重寄。</span><span class="go">查看 ›</span></a>';
+    return '';
+  }
+  function mailView() {
+    var o = mail.ov;
+    if (!o) { $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a><div class="hc-empty">載入中…</div>'; return; }
+    var fnOk = mail.fn && mail.fn.configured;
+    var health = o.token_error ? '<span class="cst cancelled">需要處理</span>' : o.linked && o.enabled ? '<span class="cst open">運作正常</span>'
+      : o.linked ? '<span class="cst closed">尚未開始寄送</span>' : '<span class="cst draft">尚未連結</span>';
+    var state = o.linked
+      ? '<span class="k">目前寄件方式</span><b>院內 365 信箱</b><span class="s">' + esc(o.sender) +
+        (o.token_error ? '' : '・授權有效' + (o.token_ok_at ? '（' + whenText(o.token_ok_at) + ' 確認）' : '')) + '</span>'
+      : '<span class="k">目前寄件方式</span><b>尚未連結</b><span class="s">連結院內信箱後，報名通知信會從您的院內信箱寄出。</span>';
+    var step = function (done, title, body) {
+      return '<li class="' + (done ? 'done' : '') + '"><span class="no">' + (done ? '✓' : '') + '</span><div class="b"><div class="t">' + title + '</div>' + body + '</div></li>';
+    };
+    var s1 = step(o.linked && !o.token_error, '連結院內信箱',
+      (o.linked ? '<p class="muted">' + whenText(o.linked_at) + ' 已連結 ' + esc(o.sender) + '。</p>' : '<p class="muted">用院內帳號登入微軟並按「接受」，完成後會自動回到這一頁。</p>') +
+      (o.token_error ? '<div class="err" role="alert">' + esc(o.token_error) + '</div>' : '') +
+      (mail.fn && !fnOk ? '<div class="err" role="alert">還沒在 Supabase 設定應用程式的用戶端密碼（MS_CLIENT_SECRET），請先照操作說明完成設定。</div>' : '') +
+      '<div class="row"><button type="button" class="btn ' + (o.linked && !o.token_error ? '' : 'primary') + '" data-act="m-link"' + (mail.busy === 'link' ? ' disabled' : '') + '>' +
+        (mail.busy === 'link' ? '前往微軟登入…' : o.linked ? '重新連結' : '連結院內信箱 ↗') + '</button>' +
+        (o.linked ? (st.ask === 'unlink' ? '<span class="ask-inline">解除後通知信會暫停寄出。確定？<button type="button" class="btn sm" data-act="no">不要</button><button type="button" class="btn sm danger" data-act="m-unlink">解除連結</button></span>'
+          : '<button type="button" class="btn ghost" data-act="ask-unlink">解除連結</button>') : '') + '</div>' +
+      '<p class="hint">若微軟畫面顯示「需要系統管理員核准」，請截圖給資訊室。</p>');
+    var kinds = ['reg_ok', 'waitlist', 'promoted', 'cancelled'];
+    var s2 = step(!!o.test_sent_at, '預覽信件並寄測試信給自己',
+      '<p class="muted">' + (o.test_sent_at ? whenText(o.test_sent_at) + ' 已寄出測試信。' : '寄一封到您的院內信箱，確認收件匣收得到、樣式正確。') + '</p>' +
+      '<div class="fpills">' + kinds.map(function (k) { return '<button type="button" class="fp' + (mail.kind === k ? ' on' : '') + '" data-act="m-kind" data-v="' + k + '">' + KIND[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="pv">' + (mail.pv ? '<div class="pv-subj">主旨：' + esc(mail.pv.subject) + '</div><iframe title="信件預覽" sandbox="" id="pvframe"></iframe>' : '<div class="hc-empty">預覽載入中…</div>') + '</div>' +
+      '<div class="row"><button type="button" class="btn ' + (o.linked && !o.test_sent_at ? 'primary' : '') + '" data-act="m-test"' + (!o.linked || mail.busy === 'test' ? ' disabled' : '') + '>' +
+        (mail.busy === 'test' ? '寄送中…' : '寄「' + KIND[mail.kind] + '」測試信給我') + '</button>' + (o.linked ? '' : '<span class="muted">先完成第 1 步</span>') + '</div>');
+    var s3 = step(o.enabled, '開始寄送通知信',
+      '<p class="muted">' + (o.enabled ? '報名成功、候補、候補轉正取、取消報名時，會自動寄信給學員（' + whenText(o.enabled_at) + ' 開始）。'
+        : '開始後，學員報名或取消時會立即收到通知信；寄失敗的每分鐘自動重試，最多 3 次。') + '</p>' +
+      '<div class="row">' + (o.enabled ? '<button type="button" class="btn ghost" data-act="m-enable" data-v="0">暫停寄送</button>'
+        : '<button type="button" class="btn ' + (o.linked ? 'primary' : '') + '" data-act="m-enable" data-v="1"' + (o.linked ? '' : ' disabled') + '>開始寄送</button>') + '</div>');
+    $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a>' +
+      '<div class="adm-head"><h1 class="hc-title">寄信設定</h1>' + health + '</div>' +
+      (mail.note ? '<div class="' + (mail.noteErr ? 'err' : 'okmsg') + '" role="status">' + esc(mail.note) + '</div>' : '') +
+      '<section class="panel mset"><div class="mstate">' + state + '</div><ol class="msteps">' + s1 + s2 + s3 + '</ol></section>' +
+      '<section class="panel"><div class="adm-head"><h2 class="sec-t">寄信紀錄</h2><span class="sp"></span><span class="muted small" id="mlive"></span></div><div id="mlog"></div></section>';
+    fillPreview(); renderMailLog();
+  }
+  function fillPreview() {
+    var f = document.getElementById('pvframe');
+    if (f && mail.pv) { f.srcdoc = mail.pv.html; }
+  }
+  function renderMailLog() {
+    var box = document.getElementById('mlog'); if (!box || !mail.ov) return;
+    var o = mail.ov, f = mail.f;
+    var kp = function (l, n, cls, v) { return '<button type="button" class="kp mk' + (cls ? ' ' + cls : '') + (f.status === v ? ' on' : '') + '" data-act="m-fstatus" data-v="' + v + '"><div class="l">' + l + '</div><b>' + n + '</b><small>封</small></button>'; };
+    var sel = function (name, map, val) {
+      return '<select data-mf="' + name + '" aria-label="篩選">' + Object.keys(map).map(function (k) { return '<option value="' + esc(k) + '"' + (k === val ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }).join('') + '</select>';
+    };
+    var courseMap = { '': '全部課程' }; (o.courses || []).forEach(function (c) { courseMap[c.course_id] = c.course_id + ' ' + c.title; });
+    var rows = mail.log;
+    box.innerHTML = '<div class="kpis k4">' + kp('今天寄出', o.sent_today, '', 'sent') + kp('等待寄出', o.queued, '', 'queued') + kp('寄送失敗', o.failed, +o.failed ? 'bad' : '', 'failed') + kp('未寄出（當時尚未啟用）', o.held, '', 'held') + '</div>' +
+      '<div class="rtools">' + sel('kind', { '': '全部類型', reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信' }, f.kind) +
+        sel('status', { '': '全部狀態', sent: '已寄出', queued: '等待寄出', failed: '寄送失敗', held: '未寄出', skipped: '不需寄出' }, f.status) + sel('course_id', courseMap, f.course_id) +
+        '<span class="sp"></span>' + (+o.failed ? '<button type="button" class="btn" data-act="m-retry-all">失敗的全部重寄（' + o.failed + '）</button>' : '') + '</div>' +
+      (!rows ? '<div class="hc-empty">載入中…</div>' : rows.length ? '<div class="tbl-wrap"><table class="tbl mtbl"><thead><tr><th>建立時間</th><th>類型</th><th>收件人</th><th>課程</th><th>狀態</th><th></th></tr></thead><tbody>' +
+        rows.map(function (m) {
+          return '<tr class="m-' + esc(m.status) + '"><td>' + esc(whenText(m.created_at)) + '</td><td>' + esc(KIND[m.kind] || m.kind) +
+            (m.kind === 'test' && m.extra && m.extra.label ? '<br><small class="muted">' + esc(m.extra.label) + '</small>' : '') +
+            (m.kind === 'cancelled' && m.extra && m.extra.by_admin ? '<br><small class="muted">承辦人代取消</small>' : '') + '</td>' +
+            '<td><b>' + esc(m.to_name) + '</b><br><small class="mail">' + esc(m.to_email) + '</small></td>' +
+            '<td>' + (m.course_id ? '<a href="#c/' + encodeURIComponent(m.course_id) + '">' + esc(m.course_title || m.course_id) + '</a>' : '<span class="muted">—</span>') + '</td>' +
+            '<td>' + mstChip(m) + (m.last_error ? '<div class="merr">' + esc(m.last_error) + '</div>' : '') + '</td>' +
+            '<td>' + (m.status === 'failed' || m.status === 'held' ? '<button type="button" class="btn sm" data-act="m-retry" data-v="' + m.mail_id + '">' + (m.status === 'held' ? '寄出' : '重寄') + '</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (mail.more ? '<div class="more"><button type="button" class="btn ghost" data-act="m-more">載入更多</button></div>' : '')
+        : '<div class="hc-empty">沒有符合條件的寄信紀錄</div>');
+    var live = document.getElementById('mlive'); if (live) live.textContent = '自動更新中・' + tp(new Date().toISOString()).hm;
+  }
+  function mstChip(m) {
+    var extra = m.status === 'sent' && m.sent_at ? ' ' + whenText(m.sent_at) : m.status === 'queued' && +m.attempts ? '（第 ' + (+m.attempts + 1) + ' 次）' : '';
+    return '<span class="mst ' + esc(m.status) + '">' + esc(MST[m.status] || m.status) + esc(extra) + '</span>';
+  }
+  function loadMailOv() { return rpc('admin_mail_overview').then(function (d) { mail.ov = d; }); }
+  function loadMailLog(append) {
+    var p = { kind: mail.f.kind, status: mail.f.status, course_id: mail.f.course_id, limit: 50 };
+    if (append && mail.log && mail.log.length) p.before = mail.log[mail.log.length - 1].mail_id;
+    return rpc('admin_mail_log', { p: p }).then(function (d) {
+      d = d || []; mail.log = append ? (mail.log || []).concat(d) : d; mail.more = d.length === 50;
+    });
+  }
+  function loadPreview() {
+    var k = mail.kind;
+    return fnCall({ action: 'preview', kind: k, name: (me && me.name) || '' }).then(function (d) {
+      if (k === mail.kind && d && d.html) { mail.pv = d; if (/^#mail/.test(location.hash)) { var f = document.getElementById('pvframe'); if (f) { f.srcdoc = d.html; f.previousSibling.textContent = '主旨：' + d.subject; } else mailView(); } }
+    }, function () { /* 預覽失敗不影響其他功能 */ });
+  }
+  function openMail() {
+    var h = decodeURIComponent(location.hash.replace(/^#mail\/?/, ''));
+    if (h === 'linked') { mail.note = '已連結院內信箱。下一步：寄一封測試信給自己。'; mail.noteErr = false; history.replaceState(null, '', location.pathname + '#mail'); }
+    else if (h.indexOf('error=') === 0) { mail.note = h.slice(6); mail.noteErr = true; history.replaceState(null, '', location.pathname + '#mail'); }
+    mail.busy = ''; mail.log = null;
+    mailView();
+    Promise.all([loadMailOv(), loadMailLog(), fnCall({ action: 'status' }).then(function (d) { mail.fn = d; }, function () { mail.fn = null; })])
+      .then(function () { renderBar(); mailView(); }, fail);
+    if (!mail.pv) loadPreview();
+  }
+  // 停在寄信設定頁時每 10 秒更新紀錄與數字（分頁在背景時暫停）
+  setInterval(function () {
+    if (!me || !me.is_admin || !/^#mail/.test(location.hash) || document.hidden || mail.busy) return;
+    if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
+    Promise.all([loadMailOv(), loadMailLog()]).then(function () { renderBar(); renderMailLog(); }, function () { /* 下次再試 */ });
+  }, 10000);
+
+  // 報名名單：每人的收信紀錄
+  function regMailsCell(r) {
+    var ms = r.mails || [];
+    if (!ms.length) return '<span class="muted small">—</span>';
+    return '<button type="button" class="mchips" data-act="r-mails" data-v="' + esc(r.reg_id) + '" aria-expanded="' + (st.open[r.reg_id] ? 'true' : 'false') + '">' +
+      ms.map(function (m) { return '<span class="mc ' + esc(m.status) + '" title="' + esc(KIND[m.kind] + '・' + (MST[m.status] || '')) + '">' + esc(KIND[m.kind]) + '</span>'; }).join('') + '</button>';
+  }
+  function regMailsRow(r, cols) {
+    if (!st.open[r.reg_id]) return '';
+    return '<tr class="mrow"><td></td><td colspan="' + cols + '"><ul class="mtl">' + (r.mails || []).map(function (m) {
+      return '<li><b>' + esc(KIND[m.kind]) + '</b>' + mstChip(m) + '<span class="muted small">建立 ' + esc(whenText(m.created_at)) + '</span>' +
+        (m.last_error ? '<span class="merr">' + esc(m.last_error) + '</span>' : '') +
+        (m.status === 'failed' || m.status === 'held' ? '<button type="button" class="btn sm" data-act="m-retry" data-v="' + m.mail_id + '">' + (m.status === 'held' ? '寄出' : '重寄') + '</button>' : '') + '</li>';
+    }).join('') + '</ul></td></tr>';
+  }
+
   /* ---------- 路由 ---------- */
   function render() {
     renderBar();
@@ -364,6 +520,7 @@
       return;
     }
     var h = location.hash || '';
+    if (/^#mail/.test(h)) { mailView(); return; }
     if (h === '#new') {
       $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a><h1 class="hc-title">開新課程</h1><p class="muted">先建立草稿，確認內容後再按「發布」開放報名。</p>' + msgHtml() + editorHtml(null);
     } else if (h.indexOf('#c/') === 0) courseView(decodeURIComponent(h.slice(3)));
@@ -375,6 +532,7 @@
     st.ask = ''; draft = null;
     var h = location.hash || '';
     if (!me || !me.is_admin) { render(); return; }
+    if (/^#mail/.test(h)) { renderBar(); openMail(); return; }
     if (h.indexOf('#c/') === 0) { var id = decodeURIComponent(h.slice(3)); if (!cur || cur.course_id !== id) { cur = null; st.tab = 'regs'; st.q = ''; st.regFilter = 'active'; } render(); loadCourse(id).catch(fail); }
     else if (h === '#new') { st.msg = ''; st.err = ''; render(); }
     else { st.msg = ''; st.err = ''; render(); loadCourses().then(render, fail); }
@@ -382,7 +540,10 @@
   function fail(e) { st.err = e.message; if (/登入/.test(e.message)) { me = null; } render(); }
   function boot() {
     if (!session) { me = null; render(); return Promise.resolve(); }
-    return rpc('admin_me').then(function (d) { me = d; onRoute(); }, function (e) { me = null; authErr = e.message; render(); });
+    return rpc('admin_me').then(function (d) {
+      me = d; onRoute();
+      if (d && d.is_admin && !/^#mail/.test(location.hash)) loadMailOv().then(render, function () { /* 提醒載入失敗不影響總控台 */ });
+    }, function (e) { me = null; authErr = e.message; render(); });
   }
 
   /* ---------- 事件 ---------- */
@@ -411,14 +572,55 @@
     else if (act === 'do-cancel') {
       t.disabled = true; st.err = ''; st.msg = '';
       rpc('admin_cancel_registration', { p_reg: v, p_reason: '承辦人取消' }).then(function (d) {
-        st.ask = ''; st.msg = d && d.ok ? '已取消' + (d.promoted_reg_id ? '，候補第一位已自動遞補' : '') : (d && d.message) || '取消失敗';
+        st.ask = ''; st.msg = d && d.ok ? '已取消' + (d.promoted_reg_id ? '，候補第一位已自動遞補' : '') + (mail.ov && mail.ov.enabled ? '；通知信已排入寄送' : '') : (d && d.message) || '取消失敗';
+        loadMailOv().catch(function () { /* 略過 */ });
         return loadCourse(cur.course_id);
       }, fail);
     }
     else if (act === 'csv') exportCsv(cur);
+    else if (act === 'r-mails') { st.open[v] = !st.open[v]; render(); }
+    else if (act === 'm-kind') { mail.kind = v; mail.pv = null; mailView(); loadPreview(); }
+    else if (act === 'm-link') {
+      mail.busy = 'link'; mail.note = ''; mailView();
+      fnCall({ action: 'auth_start' }).then(function (d) {
+        if (d && d.ok && d.url) { location.href = d.url; return; }
+        mail.busy = ''; mail.note = (d && d.message) || '無法開始連結'; mail.noteErr = true; mailView();
+      }, function (e) { mail.busy = ''; mail.note = e.message; mail.noteErr = true; mailView(); });
+    }
+    else if (act === 'ask-unlink') { st.ask = 'unlink'; mailView(); }
+    else if (act === 'm-unlink') { st.ask = ''; mailDo(rpc('admin_mail_unlink'), '已解除連結，通知信暫停寄出。'); }
+    else if (act === 'm-enable') { mailDo(rpc('admin_mail_enable', { p_on: v === '1' }), v === '1' ? '已開始寄送通知信。' : '已暫停寄送。之後的通知信會記為「未寄出」，可在紀錄中補寄。'); }
+    else if (act === 'm-test') {
+      mail.busy = 'test'; mail.note = ''; mailView();
+      fnCall({ action: 'test', kind: mail.kind, name: (me && me.name) || '' }).then(function (d) {
+        mail.busy = '';
+        if (d && d.ok) { mail.note = '測試信已寄到 ' + d.to + '，請到收件匣確認（也看一下垃圾郵件匣）。'; mail.noteErr = false; }
+        else { mail.note = '測試信沒有寄出：' + ((d && d.message) || '請稍後再試'); mail.noteErr = true; }
+        return Promise.all([loadMailOv(), loadMailLog()]).then(function () { renderBar(); mailView(); });
+      }).catch(function (e) { mail.busy = ''; mail.note = e.message; mail.noteErr = true; mailView(); });
+    }
+    else if (act === 'm-fstatus') { mail.f.status = mail.f.status === v ? '' : v; mail.log = null; renderMailLog(); loadMailLog().then(renderMailLog, fail); }
+    else if (act === 'm-more') { t.disabled = true; loadMailLog(true).then(renderMailLog, fail); }
+    else if (act === 'm-retry' || act === 'm-retry-all') {
+      t.disabled = true;
+      rpc('admin_mail_retry', { p_ids: act === 'm-retry' ? [+v] : null }).then(function (d) {
+        var msg = '已重新排入 ' + ((d && d.count) || 0) + ' 封，幾秒內寄出。';
+        if (/^#mail/.test(location.hash)) { mail.note = msg; mail.noteErr = false; return Promise.all([loadMailOv(), loadMailLog()]).then(function () { renderBar(); mailView(); }); }
+        st.msg = msg; return loadCourse(cur.course_id);
+      }).catch(function (e) { if (/^#mail/.test(location.hash)) { mail.note = e.message; mail.noteErr = true; mailView(); } else fail(e); });
+    }
     else if (act === 's-add') { readSessions(); draft.sessions.push({ session_id: '', title: '', date: '', start_time: '', end_time: '', hours: '', venue: '' }); render(); }
     else if (act === 's-del') { readSessions(); draft.sessions.splice(+v, 1); render(); }
     else if (act === 's-up') { readSessions(); var i = +v, x = draft.sessions[i]; draft.sessions[i] = draft.sessions[i - 1]; draft.sessions[i - 1] = x; render(); }
+  });
+  function mailDo(p, okText) {
+    mail.note = '';
+    return p.then(function () { mail.note = okText; mail.noteErr = false; return Promise.all([loadMailOv(), loadMailLog()]); })
+      .then(function () { renderBar(); mailView(); }, function (e) { mail.note = e.message; mail.noteErr = true; mailView(); });
+  }
+  document.addEventListener('change', function (ev) {
+    var k = ev.target.getAttribute && ev.target.getAttribute('data-mf'); if (!k) return;
+    mail.f[k] = ev.target.value; mail.log = null; renderMailLog(); loadMailLog().then(renderMailLog, fail);
   });
   document.addEventListener('submit', function (ev) {
     var id = ev.target.id;

@@ -1,0 +1,194 @@
+// 通知信範本：沿用舊系統的主旨與內文（「您好：」開頭、咖啡色按鈕、教學部 師資培育中心署名），
+// 改用 Outlook 也能正確顯示的表格排版，並附上課資訊與「加入行事曆」。
+export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
+export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
+export type MailData = {
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled';
+  name: string;
+  course: Course;
+  sessions: Session[];
+  waitlist_no?: number | null;
+  reason?: string;
+  by_admin?: boolean;
+};
+export type Links = { my: string; course: string; ics?: string };
+
+export const KIND_TEXT: Record<string, string> = {
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信',
+};
+const WEEK = '日一二三四五六';
+
+export function esc(s: unknown): string {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+}
+export function dateText(ymd?: string | null): string {
+  if (!ymd) return '日期待定';
+  const [y, m, d] = ymd.split('-').map(Number);
+  return `${m}/${d}（${WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`;
+}
+function timeText(s: Session): string {
+  return s.start_time ? `${s.start_time}–${s.end_time || ''}` : '';
+}
+function venueOf(d: MailData, s?: Session): string {
+  const v = (s && s.venue) || d.course.venue || '';
+  if (v) return v;
+  return d.course.mode === 'online' || d.course.mode === 'async' ? '線上課程' : '';
+}
+
+export function subjectOf(d: MailData): string {
+  const t = d.course.title;
+  switch (d.kind) {
+    case 'reg_ok': return `【報名成功】${t}`;
+    case 'waitlist': return `【候補登記】${t}（候補第 ${d.waitlist_no ?? '–'} 位）`;
+    case 'promoted': return `【候補轉正取】${t}`;
+    case 'cancelled': return `【取消報名】${t}`;
+  }
+}
+
+const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
+const BADGE: Record<string, [string, string]> = {
+  reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'], waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'],
+};
+
+function button(href: string, label: string, primary: boolean): string {
+  // 每顆按鈕各自一個靠左的表格：寬度不夠時整顆換到下一行，不會被擠成直排
+  const bg = primary ? '#a66a10' : '#f3e6d2', fg = primary ? '#ffffff' : '#5c3800';
+  return `<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:0 10px 10px 0"><tr>` +
+    `<td bgcolor="${bg}" style="border-radius:999px;background:${bg}">` +
+    `<a href="${esc(href)}" target="_blank" style="display:inline-block;padding:11px 24px;font-family:${FONT};font-size:15px;font-weight:bold;color:${fg};text-decoration:none;border-radius:999px;white-space:nowrap">${esc(label)}</a>` +
+    `</td></tr></table>`;
+}
+
+function scheduleBlock(d: MailData): string {
+  const rows: string[] = [];
+  const list = d.sessions.length ? d.sessions : [{}];
+  list.forEach((s) => {
+    const sub = s.title && s.title !== d.course.title ? s.title : '';
+    rows.push(`<tr><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#2b2116;line-height:1.6">` +
+      `<b>${esc(dateText(s.date))}${timeText(s) ? ' ' + esc(timeText(s)) : ''}</b>${sub ? '<br><span style="color:#5f5243">' + esc(sub) + '</span>' : ''}` +
+      (s.venue && s.venue !== d.course.venue ? `<br><span style="color:#5f5243">地點：${esc(s.venue)}</span>` : '') + `</td></tr>`);
+  });
+  const venue = venueOf(d);
+  if (venue) rows.push(`<tr><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#2b2116">地點：${esc(venue)}</td></tr>`);
+  const h = d.course.cert_hours;
+  if (h !== null && h !== undefined && String(h) !== '' && Number(h) > 0) {
+    rows.push(`<tr><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#2b2116">認證時數：${esc(Number(h))} 小時${d.course.cert_item ? '（' + esc(d.course.cert_item) + '）' : ''}</td></tr>`);
+  }
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbf4ea" style="background:#fbf4ea;border-radius:12px;margin:4px 0 18px">` +
+    `<tr><td style="padding:12px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join('')}</table></td></tr></table>`;
+}
+
+function para(text: string): string {
+  return `<p style="margin:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">${text}</p>`;
+}
+
+export function render(d: MailData, links: Links, opts: { test?: boolean } = {}): { subject: string; html: string } {
+  const t = `「${esc(d.course.title)}」`;
+  let lead = '', note = '', showSchedule = true;
+  const btns: string[] = [];
+  switch (d.kind) {
+    case 'reg_ok':
+      lead = `您已完成${t}報名，上課資訊如下：`;
+      btns.push(button(links.my, '查看或取消報名', true));
+      if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
+      note = '如確定無法出席，請提早到「我的報名」取消，把名額留給候補同仁。';
+      break;
+    case 'waitlist':
+      lead = `${t}名額已滿，您目前為<b>候補第 ${esc(d.waitlist_no ?? '–')} 位</b>。有名額釋出時會依序遞補，並另行寄信通知您。`;
+      btns.push(button(links.my, '查看或取消報名', true));
+      note = '候補期間不需要做任何事；若已確定不參加，請取消候補，讓後面的同仁遞補。';
+      break;
+    case 'promoted':
+      lead = `有名額釋出，您已由候補<b>轉為正取</b>${t}，上課資訊如下：`;
+      btns.push(button(links.my, '查看或取消報名', true));
+      if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
+      note = '若無法參加，請盡早取消，讓下一位候補同仁遞補。';
+      break;
+    case 'cancelled':
+      if (d.by_admin) {
+        lead = `承辦人已為您取消${t}報名。` + (d.reason && d.reason !== '承辦人取消' ? `<br>原因：${esc(d.reason)}` : '');
+        note = '如有疑問，請聯絡教學部 師資培育中心。';
+      } else {
+        lead = `您已取消${t}報名。`;
+        note = '之後若想參加，名額允許時可再次報名。';
+      }
+      showSchedule = true;
+      btns.push(button(links.course, '查看課程', false));
+      break;
+  }
+  const [bg, fg] = BADGE[d.kind];
+  const subject = (opts.test ? '【測試】' : '') + subjectOf(d);
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:0;background:#f7efe3">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
+    `<tr><td style="padding:0 6px 10px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a5400;letter-spacing:1px">教學部 師資培育中心・課程報名通知</td></tr>` +
+    (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，內容為示範資料。學員實際收到的信會是同樣的樣式。</td></tr></table></td></tr>` : '') +
+    `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:26px 28px 22px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(KIND_TEXT[d.kind])}</td></tr></table>` +
+    para(`${esc(d.name)} 您好：`) + para(lead) +
+    (showSchedule ? scheduleBlock(d) : '') +
+    (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
+    (note ? `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">${note}</p>` : '') +
+    `<p style="margin:22px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>教學部 師資培育中心</p>` +
+    `</td></tr>` +
+    `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#8a7a66">此信由課程報名系統自動寄出。` +
+    (links.ics && (d.kind === 'reg_ok' || d.kind === 'promoted') ? '信中也附上行事曆檔，在 Outlook 點開即可加入。' : '') + `</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
+// 測試信與預覽用的示範資料
+export function sample(kind: MailData['kind'], name: string): MailData {
+  const d = new Date(Date.now() + 10 * 86400000);
+  const ymd = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  return {
+    kind, name: name || '王小明',
+    course: { course_id: 'SAMPLE', title: '全人醫療照護下的醫病共享決策', venue: '立夫教學大樓 6 樓 第一講堂', mode: 'onsite', cert_item: '06.醫病溝通', cert_hours: 1.5 },
+    sessions: [{ session_id: 'SAMPLE-1', title: '', date: ymd, start_time: '17:30', end_time: '19:00' }],
+    waitlist_no: 3, reason: '課程與您的值班時間衝突', by_admin: kind === 'cancelled',
+  };
+}
+
+/* ---------- 行事曆檔（.ics） ---------- */
+function icsEsc(s: string): string {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+function fold(line: string): string {
+  // 每行最多 75 個位元組（UTF-8），超過換行續寫
+  const out: string[] = [];
+  let cur = '', bytes = 0;
+  for (const ch of line) {
+    const b = new TextEncoder().encode(ch).length;
+    if (bytes + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
+    cur += ch; bytes += b;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+export function buildIcs(regId: string, course: Course, sessions: Session[], url: string): string {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CMUH CFD//Workshop Course//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Taipei', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0800', 'TZOFFSETTO:+0800', 'TZNAME:CST', 'END:STANDARD', 'END:VTIMEZONE'];
+  for (const s of sessions) {
+    if (!s.date) continue;
+    const day = s.date.replace(/-/g, '');
+    const sub = s.title && s.title !== course.title ? `（${s.title}）` : '';
+    lines.push('BEGIN:VEVENT', `UID:${regId}-${s.session_id || day}@cmuh-workshop`, `DTSTAMP:${stamp}`);
+    if (s.start_time) {
+      lines.push(`DTSTART;TZID=Asia/Taipei:${day}T${s.start_time.replace(':', '')}00`);
+      lines.push(`DTEND;TZID=Asia/Taipei:${day}T${(s.end_time || s.start_time).replace(':', '')}00`);
+    } else {
+      const next = new Date(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
+      lines.push(`DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${next}`);
+    }
+    lines.push(fold('SUMMARY:' + icsEsc(course.title + sub)));
+    const venue = s.venue || course.venue || '';
+    if (venue) lines.push(fold('LOCATION:' + icsEsc(venue)));
+    lines.push(fold('DESCRIPTION:' + icsEsc('教學部 師資培育中心課程。查看或取消報名：' + url)));
+    lines.push(fold('URL:' + url));
+    lines.push('BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('上課提醒'), 'END:VALARM', 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}

@@ -55,17 +55,29 @@ jobs:
         run: supabase db push --remote --yes
       - name: 設定後台函式密鑰（只有第一次會自動產生，之後沿用）
         run: |
-          if supabase secrets list --project-ref "$PROJECT_REF" -o json | python3 -c "import json,sys; sys.exit(0 if any(x.get('name') == 'LEARNER_TOKEN_SECRET' for x in json.load(sys.stdin)) else 1)"; then
-            echo "LEARNER_TOKEN_SECRET 已存在，沿用"
+          supabase secrets list --project-ref "$PROJECT_REF" -o json > /tmp/secrets.json
+          for NAME in LEARNER_TOKEN_SECRET MAIL_TOKEN_KEY; do
+            if python3 -c "import json,sys; sys.exit(0 if any(x.get('name') == '$NAME' for x in json.load(open('/tmp/secrets.json'))) else 1)"; then
+              echo "$NAME 已存在，沿用"
+            else
+              S="$(openssl rand -hex 32)"; echo "::add-mask::$S"
+              supabase secrets set --project-ref "$PROJECT_REF" "$NAME=$S" --yes >/dev/null
+              echo "已建立 $NAME"
+            fi
+          done
+          # MS_CLIENT_SECRET 由承辦人在 Supabase 網站自己貼上，這裡只檢查有沒有，不顯示內容
+          if python3 -c "import json,sys; sys.exit(0 if any(x.get('name') == 'MS_CLIENT_SECRET' for x in json.load(open('/tmp/secrets.json'))) else 1)"; then
+            echo "MS_CLIENT_SECRET：已設定"
           else
-            S="$(openssl rand -hex 32)"; echo "::add-mask::$S"
-            supabase secrets set --project-ref "$PROJECT_REF" LEARNER_TOKEN_SECRET="$S" --yes >/dev/null
-            echo "已建立 LEARNER_TOKEN_SECRET"
+            echo "MS_CLIENT_SECRET：尚未設定（寄信功能要等承辦人貼上後才能連結院內信箱）"
           fi
+          rm -f /tmp/secrets.json
       # 承辦人登入的網址設定（Site URL、Redirect URLs）在 Supabase 網站手動設定一次：
       # 部署金鑰沒有「專案設定」寫入權限，刻意不擴大。
       - name: 部署後台函式
-        run: supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
+        run: |
+          supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
+          supabase functions deploy mail --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
 
   site:
     name: 發布網站

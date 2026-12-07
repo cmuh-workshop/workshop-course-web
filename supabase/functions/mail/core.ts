@@ -1,0 +1,247 @@
+// 後台函式 mail 的主要邏輯（不依賴 Deno，方便本機測試）：連結院內信箱、寄信、行事曆、預覽與測試信。
+import { decrypt, encrypt, makeState, readState, sign, verifySig } from './crypto.ts';
+import { buildIcs, KIND_TEXT, render, sample } from './templates.ts';
+import type { MailData } from './templates.ts';
+
+export type Env = {
+  supabaseUrl: string; anonKey: string; key: string;            // key = MAIL_TOKEN_KEY
+  msClientId: string; msTenant: string; msSecret: string;
+  site: string;                                                  // 學員網站（結尾有 /）
+  loginBase?: string; graphBase?: string;                        // 本機測試時可換成假的微軟服務
+};
+export type Db = (fn: string, args: unknown[]) => Promise<any>;
+export type Deps = { env: Env; db: Db; fetch: typeof fetch };
+
+const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read';
+const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled'] as const;
+
+export const fnBase = (e: Env) => e.supabaseUrl.replace(/\/$/, '') + '/functions/v1/mail';
+export const redirectUri = (e: Env) => fnBase(e) + '/callback';
+const loginBase = (e: Env) => (e.loginBase || 'https://login.microsoftonline.com') + '/' + encodeURIComponent(e.msTenant) + '/oauth2/v2.0';
+const graphBase = (e: Env) => e.graphBase || 'https://graph.microsoft.com/v1.0';
+const form = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&');
+
+export class MailError extends Error {
+  final: boolean;
+  tokenProblem: boolean;
+  constructor(message: string, final = false, tokenProblem = false) { super(message); this.final = final; this.tokenProblem = tokenProblem; }
+}
+
+/* ---------- 承辦人身分：向登入服務確認權杖，再查承辦人清單 ---------- */
+export async function adminFromRequest(d: Deps, authz: string | null, apikey: string | null): Promise<string | null> {
+  const tok = String(authz || '').replace(/^Bearer\s+/i, '');
+  if (!tok || tok.length < 20) return null;
+  const r = await d.fetch(d.env.supabaseUrl.replace(/\/$/, '') + '/auth/v1/user', {
+    headers: { apikey: d.env.anonKey || apikey || '', Authorization: 'Bearer ' + tok },
+  });
+  if (!r.ok) return null;
+  const u = await r.json().catch(() => ({}));
+  if (!u?.email || !u?.email_confirmed_at) return null;
+  return (await d.db('wcp_is_admin_email', [u.email])) ? String(u.email).toLowerCase() : null;
+}
+
+/* ---------- 微軟授權 ---------- */
+export async function authUrl(d: Deps, adminEmail: string): Promise<string> {
+  if (!configured(d.env)) throw new MailError('還沒在 Supabase 設定應用程式的用戶端密碼（MS_CLIENT_SECRET）');
+  return loginBase(d.env) + '/authorize?' + form({
+    client_id: d.env.msClientId, response_type: 'code', redirect_uri: redirectUri(d.env), response_mode: 'query',
+    scope: SCOPE, state: await makeState(d.env.key, adminEmail), prompt: 'select_account', login_hint: adminEmail,
+  });
+}
+export const configured = (e: Env) => !!(e.msClientId && e.msTenant && e.msSecret && /^[0-9a-f]{64}$/i.test(e.key));
+
+async function token(d: Deps, params: Record<string, string>): Promise<{ access: string; refresh?: string }> {
+  let r: Response;
+  try {
+    r = await d.fetch(loginBase(d.env) + '/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form({ client_id: d.env.msClientId, client_secret: d.env.msSecret, scope: SCOPE, ...params }),
+    });
+  } catch { throw new MailError('暫時連不到微軟登入服務', false, true); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) {
+    const code = String(j.error || ''), desc = String(j.error_description || '').split(/\r?\n/)[0];
+    if (code === 'invalid_grant') throw new MailError('微軟授權已失效（可能是密碼變更或太久沒使用），請重新連結院內信箱', true, true);
+    if (code === 'invalid_client' || /AADSTS7000215|AADSTS7000222/.test(desc)) {
+      throw new MailError('應用程式的用戶端密碼不正確或已過期，請在 Supabase 更新 MS_CLIENT_SECRET', true, true);
+    }
+    throw new MailError('微軟授權失敗：' + (desc || code || 'HTTP ' + r.status).slice(0, 200), false, true);
+  }
+  return { access: j.access_token, refresh: j.refresh_token };
+}
+
+async function graph(d: Deps, access: string, method: string, path: string, body?: unknown): Promise<Response> {
+  return await d.fetch(graphBase(d.env) + path, {
+    method, headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+// 微軟登入後回到這裡：換授權、確認寄件信箱、加密存檔。回傳要轉回總控台的網址。
+export async function callback(d: Deps, q: URLSearchParams): Promise<string> {
+  const back = (frag: string) => d.env.site + 'admin.html#mail/' + frag;
+  if (q.get('error')) {
+    const desc = String(q.get('error_description') || q.get('error')).split(/\r?\n/)[0];
+    const msg = /AADSTS65001|consent/i.test(desc) ? '需要系統管理員核准此應用程式的權限，請截圖給資訊室' : '微軟登入未完成：' + desc.slice(0, 150);
+    return back('error=' + encodeURIComponent(msg));
+  }
+  const st = await readState(d.env.key, q.get('state') || '');
+  if (!st) return back('error=' + encodeURIComponent('連結逾時（超過 15 分鐘），請再按一次「連結院內信箱」'));
+  try {
+    const t = await token(d, { grant_type: 'authorization_code', code: q.get('code') || '', redirect_uri: redirectUri(d.env) });
+    if (!t.refresh) throw new MailError('微軟沒有給長期授權（缺少 offline_access），請確認應用程式權限');
+    const me = await graph(d, t.access, 'GET', '/me?$select=mail,userPrincipalName,displayName');
+    const j = await me.json().catch(() => ({}));
+    const sender = String(j.mail || j.userPrincipalName || '');
+    await d.db('wcp_mail_link', [await encrypt(d.env.key, t.refresh), sender, String(j.displayName || ''), st.e]);
+    return back('linked');
+  } catch (e) {
+    return back('error=' + encodeURIComponent(e instanceof Error ? e.message : '連結失敗'));
+  }
+}
+
+// 取得寄信用的權杖；微軟換發的新授權一併加密存回
+async function accessToken(d: Deps): Promise<string> {
+  const s = await d.db('wcp_mail_settings', []);
+  if (!s?.token_enc) throw new MailError('尚未連結院內信箱', false, true);
+  if (!configured(d.env)) throw new MailError('還沒設定應用程式的用戶端密碼（MS_CLIENT_SECRET）', false, true);
+  let refresh: string;
+  try { refresh = await decrypt(d.env.key, s.token_enc); } catch { throw new MailError('授權資料無法解開，請重新連結院內信箱', true, true); }
+  try {
+    const t = await token(d, { grant_type: 'refresh_token', refresh_token: refresh });
+    await d.db('wcp_mail_token_result', [true, t.refresh ? await encrypt(d.env.key, t.refresh) : '', '']);
+    return t.access;
+  } catch (e) {
+    await d.db('wcp_mail_token_result', [false, '', e instanceof Error ? e.message : '授權失敗']);
+    throw e;
+  }
+}
+
+/* ---------- 寄信 ---------- */
+type Attachment = { name: string; type: string; text: string };
+async function sendGraph(d: Deps, access: string, to: string, cc: string, subject: string, html: string, att?: Attachment) {
+  const message: Record<string, unknown> = {
+    subject, body: { contentType: 'HTML', content: html },
+    toRecipients: [{ emailAddress: { address: to } }],
+  };
+  if (cc && cc !== to) message.ccRecipients = [{ emailAddress: { address: cc } }];
+  if (att) {
+    const bytes = new TextEncoder().encode(att.text);
+    let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+    message.attachments = [{ '@odata.type': '#microsoft.graph.fileAttachment', name: att.name, contentType: att.type, contentBytes: btoa(bin) }];
+  }
+  let r: Response;
+  try { r = await graph(d, access, 'POST', '/me/sendMail', { message, saveToSentItems: false }); }
+  catch { throw new MailError('暫時連不到微軟寄信服務'); }
+  if (r.status === 202 || r.status === 200) return;
+  const j = await r.json().catch(() => ({}));
+  const code = String(j?.error?.code || ''), msg = String(j?.error?.message || '');
+  if (r.status === 401) throw new MailError('微軟授權已失效，請重新連結院內信箱', false, true);
+  if (r.status === 429 || r.status >= 500) throw new MailError('微軟寄信服務忙碌，稍後自動重試');
+  if (/ErrorInvalidRecipients|InvalidRecipients|ErrorInvalidSmtpAddress/i.test(code + msg)) throw new MailError('收件信箱格式不正確', true);
+  if (/ErrorQuotaExceeded|SendAsDenied|ErrorMessageSubmissionBlocked/i.test(code)) throw new MailError('院內信箱暫時無法寄信（可能超過每日寄信上限）');
+  if (r.status === 403) throw new MailError('院內信箱沒有寄信權限（' + (code || r.status) + '）', true);
+  throw new MailError('寄送失敗：' + (code || 'HTTP ' + r.status) + (msg ? '－' + msg.slice(0, 120) : ''), r.status === 400);
+}
+
+export async function icsUrl(d: Deps, regId: string): Promise<string> {
+  return fnBase(d.env) + '/ics?r=' + encodeURIComponent(regId) + '&s=' + await sign(d.env.key, 'ics|' + regId, 22);
+}
+function linksFor(d: Deps, courseId: string) {
+  return { my: d.env.site + '#my', course: d.env.site + '#c/' + encodeURIComponent(courseId) };
+}
+
+// 依佇列資料組成一封信（測試信用示範資料）
+export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string }> {
+  if (m.kind === 'test') {
+    const k = (KINDS as readonly string[]).includes(m.extra?.test_kind) ? m.extra.test_kind : 'reg_ok';
+    const data = sample(k, m.to_name);
+    const { subject, html } = render(data, { ...linksFor(d, ''), ics: fnBase(d.env) + '/ics?sample=1' }, { test: true });
+    const att = k === 'reg_ok' || k === 'promoted'
+      ? { name: 'course.ics', type: 'text/calendar', text: buildIcs('SAMPLE', data.course, data.sessions, d.env.site + '#my') } : undefined;
+    return { to: m.to_email, cc: '', subject, html, att };
+  }
+  if (!m.course) return { to: m.to_email, cc: '', subject: '', html: '', skip: '這筆報名已被刪除，未寄出' };
+  if ((m.kind === 'reg_ok' || m.kind === 'promoted') && m.status === 'cancelled') {
+    return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
+  }
+  if (m.kind === 'waitlist' && m.status !== 'waitlisted') {
+    return { to: m.to_email, cc: '', subject: '', html: '', skip: m.status === 'registered' ? '寄出前已轉為正取，改寄轉正取通知' : '寄出前報名已取消，不需寄出' };
+  }
+  const data: MailData = {
+    kind: m.kind, name: m.to_name, course: m.course, sessions: m.sessions || [],
+    waitlist_no: m.extra?.waitlist_no ?? m.waitlist_no, reason: m.extra?.reason, by_admin: !!m.extra?.by_admin,
+  };
+  const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted';
+  const links = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
+  const { subject, html } = render(data, links);
+  const att = withIcs && data.sessions.some((s) => s.date)
+    ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, links.my) } : undefined;
+  return { to: m.to_email, cc: String(m.alt_email || '').toLowerCase(), subject, html, att };
+}
+
+// 寄出佇列裡該寄的信（每次最多 20 封）；回傳只有數字，不含任何個資
+export async function tick(d: Deps): Promise<{ sent: number; failed: number; waiting: number }> {
+  const ids: number[] = await d.db('wcp_mail_claim', [20]);
+  const out = { sent: 0, failed: 0, waiting: 0 };
+  if (!ids.length) return out;
+  let access = '';
+  try { access = await accessToken(d); } catch (e) {
+    const msg = e instanceof Error ? e.message : '授權失敗';
+    for (const id of ids) await d.db('wcp_mail_done', [id, false, msg, false, true]);
+    out.waiting = ids.length;
+    return out;
+  }
+  let testOk = false;
+  for (const id of ids) {
+    const m = await d.db('wcp_mail_data', [id]);
+    if (!m) continue;
+    try {
+      const c = await compose(d, m);
+      if (c.skip) { await d.db('wcp_mail_skip', [id, c.skip]); continue; }
+      await sendGraph(d, access, c.to, c.cc, c.subject, c.html, c.att);
+      await d.db('wcp_mail_done', [id, true, '', false, false]);
+      out.sent++;
+      if (m.kind === 'test') testOk = true;
+    } catch (e) {
+      const me = e instanceof MailError ? e : new MailError('寄送失敗：' + String((e as Error)?.message || e).slice(0, 150));
+      if (me.tokenProblem) await d.db('wcp_mail_token_result', [false, '', me.message]);
+      await d.db('wcp_mail_done', [id, false, me.message, me.final, me.tokenProblem]);
+      if (me.tokenProblem) out.waiting++; else out.failed++;
+    }
+  }
+  if (testOk) await d.db('wcp_mail_test_sent', []);
+  return out;
+}
+
+// 每天確認一次授權：讓授權保持有效，失效時總控台會出現提醒
+export async function health(d: Deps): Promise<{ ok: boolean }> {
+  const s = await d.db('wcp_mail_settings', []);
+  if (!s?.token_enc) return { ok: false };
+  // 一小時內確認過就不再向微軟查詢（這個入口不需登入，避免被反覆呼叫）
+  if (!s.token_error && s.token_ok_at && Date.now() - Date.parse(s.token_ok_at) < 3600_000) return { ok: true };
+  try { await accessToken(d); return { ok: true }; } catch { return { ok: false }; }
+}
+
+// 承辦人：預覽與寄測試信（寄到承辦人自己的信箱）
+export function preview(d: Deps, kind: string, name: string) {
+  const k = (KINDS as readonly string[]).includes(kind) ? kind as MailData['kind'] : 'reg_ok';
+  return render(sample(k, name), { ...linksFor(d, ''), ics: k === 'reg_ok' || k === 'promoted' ? '#' : undefined });
+}
+export async function queueTest(d: Deps, adminEmail: string, kind: string, name: string): Promise<number> {
+  const k = (KINDS as readonly string[]).includes(kind) ? kind : 'reg_ok';
+  return await d.db('mail_enqueue', ['test', null, '', adminEmail, name, JSON.stringify({ test_kind: k, label: KIND_TEXT[k] }), adminEmail]);
+}
+
+// 加入行事曆連結（簽章防止被猜到別人的報名）
+export async function ics(d: Deps, q: URLSearchParams): Promise<{ status: number; body: string }> {
+  if (q.get('sample') === '1') {
+    const s = sample('reg_ok', '');
+    return { status: 200, body: buildIcs('SAMPLE', s.course, s.sessions, d.env.site + '#my') };
+  }
+  const reg = String(q.get('r') || '').slice(0, 40);
+  if (!reg || !(await verifySig(d.env.key, 'ics|' + reg, q.get('s') || '', 22))) return { status: 404, body: '找不到行事曆' };
+  const x = await d.db('wcp_mail_ics', [reg]);
+  if (!x || x.status === 'cancelled') return { status: 404, body: '這筆報名已取消' };
+  return { status: 200, body: buildIcs(reg, x.course, x.sessions, d.env.site + '#my') };
+}

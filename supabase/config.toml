@@ -7,3 +7,7 @@ major_version = 17
 # 學員後台函式：學員不是 Supabase 帳號，身分由函式自己的學員憑證驗證
 [functions.learner]
 verify_jwt = false
+
+# 寄信函式：排程、微軟登入回呼、行事曆連結都不帶 Supabase 登入；總控台的操作由函式自己確認承辦人身分
+[functions.mail]
+verify_jwt = false
