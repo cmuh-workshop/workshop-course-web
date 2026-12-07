@@ -51,6 +51,17 @@ jobs:
         run: supabase link --project-ref "$PROJECT_REF"
       - name: 套用尚未執行的資料表變更
         run: supabase db push --remote --yes
+      - name: 設定後台函式密鑰（只有第一次會自動產生，之後沿用）
+        run: |
+          if supabase secrets list --project-ref "$PROJECT_REF" -o json | python3 -c "import json,sys; sys.exit(0 if any(x.get('name') == 'LEARNER_TOKEN_SECRET' for x in json.load(sys.stdin)) else 1)"; then
+            echo "LEARNER_TOKEN_SECRET 已存在，沿用"
+          else
+            S="$(openssl rand -hex 32)"; echo "::add-mask::$S"
+            supabase secrets set --project-ref "$PROJECT_REF" LEARNER_TOKEN_SECRET="$S" >/dev/null
+            echo "已建立 LEARNER_TOKEN_SECRET"
+          fi
+      - name: 部署後台函式
+        run: supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
 
   site:
     name: 發布網站
