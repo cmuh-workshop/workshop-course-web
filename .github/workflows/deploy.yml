@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: 部署工具版本
         run: supabase --version
       - name: 檢查部署設定（只顯示有無、長度與格式，不顯示內容）
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: 產生網頁連線設定（只用可公開的金鑰）
         run: |
           supabase projects api-keys --project-ref "$PROJECT_REF" -o json > /tmp/keys.json
