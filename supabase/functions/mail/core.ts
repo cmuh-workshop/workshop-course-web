@@ -1,5 +1,5 @@
 // 後台函式 mail 的主要邏輯（不依賴 Deno，方便本機測試）：連結院內信箱、寄信、行事曆、預覽與測試信。
-import { decrypt, encrypt, makeState, readState, sign, verifySig } from './crypto.ts';
+import { decrypt, encrypt, makeState, randomToken, readState, sha256hex, sign, verifySig } from './crypto.ts';
 import { buildIcs, KIND_TEXT, render, sample } from './templates.ts';
 import type { MailData } from './templates.ts';
 
@@ -174,9 +174,15 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   };
   const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted';
   const links = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
+  if (m.kind !== 'cancelled') {
+    // 一鍵登入：3 天內有效、只能用一次（資料庫只存雜湊）
+    const tok = randomToken();
+    await d.db('wcp_login_link_new', [await sha256hex(tok), m.reg_id]);
+    links.my = d.env.site + '#my/k=' + tok;
+  }
   const { subject, html } = render(data, links);
   const att = withIcs && data.sessions.some((s) => s.date)
-    ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, links.my) } : undefined;
+    ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + '#my') } : undefined;
   return { to: m.to_email, cc: String(m.alt_email || '').toLowerCase(), subject, html, att };
 }
 

@@ -134,3 +134,6 @@
   .bar-nav a { padding: 6px 8px; }
   .pv iframe { height: 640px; }
 }
+
+.lrow .wide2 { flex: 1 1 100%; } .lrow textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1.5px solid #e3d6c3; background: #fffdf9; resize: vertical; }
+.sessions legend small { font-weight: 400; color: #6b6257; }

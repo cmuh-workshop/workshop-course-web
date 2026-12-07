@@ -1,4 +1,4 @@
-// 後台函式 learner：學員的驗證碼、登入、報名、我的報名、取消。
+// 後台函式 learner：學員的驗證碼、登入（含通知信一鍵登入）、報名、我的報名、取消。
 // 規則都在資料庫的 wcp_ 函式裡；這裡只負責：驗證碼圖片、學員憑證（HMAC，30 天）、轉送請求。
 // 需要的密鑰（Supabase Edge Function secrets）：LEARNER_TOKEN_SECRET；SUPABASE_DB_URL 由平台自動提供。
 import postgres from 'npm:postgres@3.4.5';
@@ -43,6 +43,16 @@ async function handle(body: Record<string, unknown>) {
       (await sql`select public.wcp_captcha_use(${str(body.cap_id)}::uuid, ${str(body.cap_answer, 10)}) as ok`)[0].ok;
     if (!capOk) return fail('CAPTCHA', '驗證碼錯誤，已換一組新的');
     const me = await call('wcp_login', [str(body.emp_id, 30), str(body.name, 40), str(body.email, 120)]);
+    if (!me.ok) return me;
+    return { ...me, token: await issueToken(SECRET, { emp_id: String(me.emp_id), name: String(me.name) }) };
+  }
+
+  if (action === 'link') {
+    // 通知信的一鍵登入連結（3 天內有效、只能用一次）
+    const k = str(body.k, 64);
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(k)) return fail('LINK_EXPIRED', '登入連結格式不正確，請用員工代號與姓名登入');
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k))), (b) => b.toString(16).padStart(2, '0')).join('');
+    const me = await call('wcp_login_link_use', [hash]);
     if (!me.ok) return me;
     return { ...me, token: await issueToken(SECRET, { emp_id: String(me.emp_id), name: String(me.name) }) };
   }

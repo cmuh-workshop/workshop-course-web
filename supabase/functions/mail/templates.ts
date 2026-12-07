@@ -130,6 +130,7 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
     (showSchedule ? scheduleBlock(d) : '') +
     (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
     (note ? `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">${note}</p>` : '') +
+    (/#my\/k=/.test(links.my) ? `<p style="margin:6px 0 0;font-family:${FONT};font-size:13px;line-height:1.6;color:#8a7a66">「查看或取消報名」3 天內點開免登入；之後請用員工代號與姓名登入。</p>` : '') +
     `<p style="margin:22px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>教學部 師資培育中心</p>` +
     `</td></tr>` +
     `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#8a7a66">此信由課程報名系統自動寄出。` +

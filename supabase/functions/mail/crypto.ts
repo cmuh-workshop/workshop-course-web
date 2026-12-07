@@ -61,3 +61,10 @@ export async function readState(hex: string, state: string, now = Date.now()): P
     return typeof o.e === 'string' && typeof o.x === 'number' && o.x > now ? { e: o.e } : null;
   } catch { return null; }
 }
+
+// 一鍵登入連結：隨機 24 位元組；資料庫只存 SHA-256
+export function randomToken(): string { return b64url(crypto.getRandomValues(new Uint8Array(24))); }
+export async function sha256hex(s: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+  return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
+}

@@ -302,7 +302,7 @@
     if (!draft || draft.cid !== (c.course_id || '')) {
       draft = { cid: c.course_id || '', sessions: (c.sessions && c.sessions.length ? c.sessions : [{}]).map(function (s) {
         return { session_id: s.session_id || '', title: s.title || '', date: s.date || '', start_time: hm(s.start_time), end_time: hm(s.end_time), hours: s.hours == null ? '' : s.hours, venue: s.venue || '' };
-      }) };
+      }), lecturers: (c.lecturers || []).map(function (l) { return { name: l.name || '', title: l.title || '', bio: l.bio || '' }; }) };
     }
     // 重畫表單（新增／刪除／移動場次）時，沿用畫面上已填但尚未儲存的內容
     var v = Object.assign({}, c, draft.f || {});
@@ -336,6 +336,13 @@
           '<span class="sbtn">' + (i > 0 ? '<button type="button" class="btn sm ghost" data-act="s-up" data-v="' + i + '" aria-label="上移">↑</button>' : '') +
             (draft.sessions.length > 1 ? '<button type="button" class="btn sm ghost" data-act="s-del" data-v="' + i + '">刪除</button>' : '') + '</span></div>';
       }).join('') + '<button type="button" class="btn" data-act="s-add">＋ 新增場次</button></fieldset>' +
+      '<fieldset class="wide sessions"><legend>講師<small>（選填，顯示在學員課程頁；只放文字，不放照片）</small></legend>' + draft.lecturers.map(function (l, i) {
+        return '<div class="srow lrow" data-l="' + i + '"><span class="sno">' + (i + 1) + '</span>' +
+          '<label>姓名<input data-lf="name" maxlength="40" value="' + esc(l.name) + '"></label>' +
+          '<label class="grow">職稱<small>例：內科部 主治醫師</small><input data-lf="title" maxlength="80" value="' + esc(l.title) + '"></label>' +
+          '<label class="grow wide2">簡介<small>選填，一兩句即可</small><textarea data-lf="bio" rows="2" maxlength="500">' + esc(l.bio) + '</textarea></label>' +
+          '<span class="sbtn"><button type="button" class="btn sm ghost" data-act="l-del" data-v="' + i + '">刪除</button></span></div>';
+      }).join('') + (draft.lecturers.length < 10 ? '<button type="button" class="btn" data-act="l-add">＋ 新增講師</button>' : '') + '</fieldset>' +
       '<div class="wide"><button class="btn primary" type="submit">' + (c.course_id ? '儲存設定' : '建立草稿') + '</button>' +
         (c.course_id ? '' : ' <a class="btn ghost" href="#">取消</a>') + '</div>' +
       '</form></section>';
@@ -347,7 +354,11 @@
       new FormData(form).forEach(function (val, k) { draft.f[k] = val; });
       draft.f.waitlist_on = !!form.querySelector('[name=waitlist_on]').checked;
     }
-    document.querySelectorAll('.srow').forEach(function (row) {
+    document.querySelectorAll('.lrow').forEach(function (row) {
+      var l = draft.lecturers[+row.getAttribute('data-l')];
+      row.querySelectorAll('[data-lf]').forEach(function (inp) { l[inp.getAttribute('data-lf')] = inp.value; });
+    });
+    document.querySelectorAll('.srow[data-i]').forEach(function (row) {
       var s = draft.sessions[+row.getAttribute('data-i')];
       row.querySelectorAll('[data-f]').forEach(function (inp) { s[inp.getAttribute('data-f')] = inp.value; });
     });
@@ -360,7 +371,8 @@
       waitlist_on: !!f.get('waitlist_on'), reg_open_at: toIso(f.get('reg_open_at')), reg_close_at: toIso(f.get('reg_close_at')),
       venue: f.get('venue'), online_url: f.get('online_url'), description: f.get('description'), cert_category: f.get('cert_category'),
       cert_item: f.get('cert_item'), cert_hours: f.get('cert_hours'), elearning_course_no: f.get('elearning_course_no'),
-      sessions: draft.sessions.filter(function (s) { return s.session_id || s.date || s.title; }) };
+      sessions: draft.sessions.filter(function (s) { return s.session_id || s.date || s.title; }),
+      lecturers: draft.lecturers.filter(function (l) { return String(l.name || '').trim(); }) };
     var btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '儲存中…';
     st.err = ''; st.msg = '';
     rpc('admin_save_course', { p: p }).then(function (d) {
@@ -610,6 +622,8 @@
       }).catch(function (e) { if (/^#mail/.test(location.hash)) { mail.note = e.message; mail.noteErr = true; mailView(); } else fail(e); });
     }
     else if (act === 's-add') { readSessions(); draft.sessions.push({ session_id: '', title: '', date: '', start_time: '', end_time: '', hours: '', venue: '' }); render(); }
+    else if (act === 'l-add') { readSessions(); draft.lecturers.push({ name: '', title: '', bio: '' }); render(); }
+    else if (act === 'l-del') { readSessions(); draft.lecturers.splice(+v, 1); render(); }
     else if (act === 's-del') { readSessions(); draft.sessions.splice(+v, 1); render(); }
     else if (act === 's-up') { readSessions(); var i = +v, x = draft.sessions[i]; draft.sessions[i] = draft.sessions[i - 1]; draft.sessions[i - 1] = x; render(); }
   });
