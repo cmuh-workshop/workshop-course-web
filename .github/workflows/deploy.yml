@@ -31,6 +31,22 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - name: 檢查部署設定（只顯示有無、長度與格式，不顯示內容）
+        run: |
+          python3 - <<'PY'
+          import os, re
+          def show(name, prefix=None):
+              v = os.environ.get(name, '')
+              if not v:
+                  print(f'{name}: 沒有設定（找不到這個名稱的 Secret）'); return
+              notes = [f'長度 {len(v)} 字']
+              if v != v.strip(): notes.append('前後有空白或換行')
+              if prefix: notes.append(('開頭正確（' + prefix + '）') if v.strip().startswith(prefix) else ('開頭不是 ' + prefix))
+              print(f'{name}: 已設定，' + '、'.join(notes))
+          show('SUPABASE_ACCESS_TOKEN', 'sbp_')
+          show('SUPABASE_DB_PASSWORD')
+          print('SUPABASE_PROJECT_REF: ' + (os.environ.get('PROJECT_REF') or '沒有設定'))
+          PY
       - name: 連結 Supabase 專案
         run: supabase link --project-ref "$PROJECT_REF"
       - name: 套用尚未執行的資料表變更
