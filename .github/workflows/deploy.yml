@@ -57,11 +57,11 @@ jobs:
             echo "LEARNER_TOKEN_SECRET 已存在，沿用"
           else
             S="$(openssl rand -hex 32)"; echo "::add-mask::$S"
-            supabase secrets set --project-ref "$PROJECT_REF" LEARNER_TOKEN_SECRET="$S" >/dev/null
+            supabase secrets set --project-ref "$PROJECT_REF" LEARNER_TOKEN_SECRET="$S" --yes >/dev/null
             echo "已建立 LEARNER_TOKEN_SECRET"
           fi
       - name: 部署後台函式
-        run: supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+        run: supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
 
   site:
     name: 發布網站
