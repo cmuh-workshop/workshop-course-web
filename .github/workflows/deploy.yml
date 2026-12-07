@@ -34,7 +34,7 @@ jobs:
       - name: 連結 Supabase 專案
         run: supabase link --project-ref "$PROJECT_REF"
       - name: 套用尚未執行的資料表變更
-        run: supabase db push
+        run: supabase db push --remote --yes
 
   site:
     name: 發布網站
