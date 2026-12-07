@@ -1,0 +1,13 @@
+# 資料、試算表與密鑰絕對不能放進這個公開專案
+*.xlsx
+*.xls
+*.csv
+*.sqlite
+.env
+.env.*
+data/
+out/
+# 部署時才產生
+web/config.js
+supabase/.temp/
+supabase/.branches/

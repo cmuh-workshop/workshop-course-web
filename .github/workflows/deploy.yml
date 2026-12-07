@@ -1,0 +1,81 @@
+# 推送到 main 就自動部署：先套用資料庫變更，再產生網頁連線設定並發布到 GitHub Pages。
+# 需要的設定（在 GitHub 專案 Settings → Secrets and variables → Actions）：
+#   Secrets:   SUPABASE_ACCESS_TOKEN（只限本專案的部署金鑰）、SUPABASE_DB_PASSWORD
+#   Variables: SUPABASE_PROJECT_REF
+name: 部署
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  database:
+    name: 套用資料庫變更
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: 連結 Supabase 專案
+        run: supabase link --project-ref "$PROJECT_REF"
+      - name: 套用尚未執行的資料表變更
+        run: supabase db push
+
+  site:
+    name: 發布網站
+    needs: database
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: 產生網頁連線設定（只用可公開的金鑰）
+        run: |
+          supabase projects api-keys --project-ref "$PROJECT_REF" -o json > /tmp/keys.json
+          python3 - <<'PY'
+          import json, base64, os, sys
+          keys = json.load(open('/tmp/keys.json'))
+          pick = next((k for k in keys if k.get('type') == 'publishable' and str(k.get('api_key', '')).startswith('sb_publishable_')), None)
+          if not pick:
+              pick = next((k for k in keys if k.get('name') == 'anon'), None)
+          key = (pick or {}).get('api_key') or ''
+          ok = key.startswith('sb_publishable_')
+          if key.startswith('eyJ'):
+              part = key.split('.')[1]
+              claims = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
+              ok = claims.get('role') == 'anon'
+          if not ok:
+              sys.exit('找不到可公開的金鑰（publishable／anon），停止部署以免放錯金鑰')
+          ref = os.environ['PROJECT_REF']
+          open('web/config.js', 'w').write(
+              'window.APP_CONFIG = { url: "https://%s.supabase.co", key: "%s" };\n' % (ref, key))
+          print('已產生 web/config.js（金鑰類型：%s）' % ('publishable' if key.startswith('sb_') else 'anon'))
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4

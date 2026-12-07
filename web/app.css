@@ -1,0 +1,54 @@
+/* 工作坊課程平台：沿用 Apps Script 版報名首頁的暖色調設計（2026-12 定稿模板） */
+* { box-sizing: border-box; }
+body { margin: 0; background: #fdf8f1; color: #2b2622; font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif; font-size: 16px; line-height: 1.5; }
+.bar { background: #fff; box-shadow: inset 0 -1px 0 #eadfce; }
+.bar-in { max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 12px; }
+.brand { font-size: 20px; font-weight: 800; color: #5c4a3a; letter-spacing: .04em; }
+.sp { flex: 1; }
+.beta { font-size: 13px; font-weight: 700; color: #8a5a00; background: #faeeda; border-radius: 999px; padding: 3px 12px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px 24px 48px; }
+.note-test { background: #faeeda; color: #6b4a00; border-radius: 14px; padding: 12px 16px; font-size: 15px; margin-bottom: 8px; }
+
+.hc-title { font-size: 30px; font-weight: 700; margin: 14px 0 16px; color: #2b2622; }
+.hc-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+.hc-tabs button { border: 0; border-radius: 14px; padding: 12px 22px; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.hc-tabs button b { font-size: 14px; background: rgba(255,255,255,.7); border-radius: 999px; padding: 0 9px; line-height: 22px; }
+.hc-tabs .n { background: #efe9e1; color: #5c4a3a; } .hc-tabs .b { background: #e6f1fb; color: #0c447c; } .hc-tabs .g { background: #eaf3de; color: #27500a; } .hc-tabs .a { background: #faeeda; color: #8a4d00; }
+.hc-tabs .on { color: #fff; box-shadow: 0 3px 10px rgba(40, 30, 10, .18); } .hc-tabs .on b { background: rgba(255,255,255,.25); }
+.hc-tabs .n.on { background: #5c4a3a; } .hc-tabs .b.on { background: #0c447c; } .hc-tabs .g.on { background: #27500a; } .hc-tabs .a.on { background: #a65f00; }
+.hc-tabs button:focus-visible, .hc-go:focus-visible { outline: 3px solid #0c447c; outline-offset: 2px; }
+
+.hc-list { display: flex; flex-direction: column; gap: 14px; }
+.hc-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 22px; align-items: center; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 20px 24px; }
+.hc-cal { width: 84px; border-radius: 14px; overflow: hidden; text-align: center; background: #fff; box-shadow: 0 0 0 1px #d7e6f5, 0 4px 10px rgba(12, 68, 124, .1); }
+.hc-cal .m { background: #0c447c; color: #fff; font-size: 14px; font-weight: 700; padding: 5px 0; }
+.hc-cal .d { font-size: 38px; font-weight: 800; color: #0c447c; line-height: 1.1; padding-top: 4px; }
+.hc-cal .w { font-size: 14px; color: #6b6257; padding-bottom: 8px; }
+.hc-type { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; letter-spacing: .08em; }
+.hc-type::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: currentColor; }
+.hc-type.b { color: #0c447c; } .hc-type.g { color: #27500a; } .hc-type.a { color: #a65f00; } .hc-type.n { color: #5c4a3a; }
+.hc-name { font-size: 22px; font-weight: 700; margin: 6px 0 4px; line-height: 1.35; color: #2b2622; }
+.hc-when { font-size: 16px; color: #0c447c; font-weight: 600; }
+.hc-more { font-size: 13px; color: #6b6257; margin-top: 4px; }
+.hc-cert { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 700; color: #9b2f5a; background: #fbe4ec; border-radius: 999px; padding: 2px 10px; }
+.hc-quota { text-align: center; min-width: 110px; }
+.hc-quota .k { font-size: 13px; color: #6b6257; }
+.hc-quota b { font-size: 32px; font-weight: 800; color: #27500a; line-height: 1.1; }
+.hc-quota small { font-size: 14px; color: #6b6257; }
+.hc-quota.low b { color: #a65f00; } .hc-quota.full b { color: #8a8780; }
+.hc-quota .p { font-size: 13px; color: #6b6257; margin-top: 4px; white-space: nowrap; }
+.hc-go { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; padding: 13px 22px; border-radius: 999px; font-size: 16px; font-weight: 700; text-decoration: none; border: 0; font-family: inherit; background: #a65f00; color: #fff; white-space: nowrap; }
+.hc-go.off { background: #f1efe8; color: #6b6257; cursor: default; }
+.hc-empty { background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 40px; text-align: center; color: #6b6257; font-size: 16px; }
+.hc-empty.err { color: #8a2a1e; }
+
+@media (max-width: 860px) {
+  .wrap, .bar-in { padding-left: 16px; padding-right: 16px; }
+  .hc-title { font-size: 24px; }
+  .hc-card { grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
+  .hc-quota { grid-column: 1 / 2; text-align: left; min-width: 0; }
+  .hc-cal { width: 70px; } .hc-cal .d { font-size: 30px; }
+  .hc-card > div:last-child { grid-column: 2 / 3; justify-self: end; }
+  .hc-name { font-size: 19px; }
+  .hc-tabs button { padding: 10px 16px; font-size: 15px; }
+}

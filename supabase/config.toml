@@ -1,0 +1,5 @@
+# Supabase 專案設定（部署工具用）。實際連線的專案由 GitHub Variables 的 SUPABASE_PROJECT_REF 決定。
+project_id = "workshop-course"
+
+[db]
+major_version = 17
