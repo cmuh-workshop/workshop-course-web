@@ -313,8 +313,8 @@
         (l.title ? ' <span class="lt">' + esc(l.title) + '</span>' : '') + (l.bio ? '<p>' + esc(l.bio) + '</p>' : '') + '</div></div>';
     }).join('') + '</section>' : '';
     var desc = c.description ? '<section class="panel"><h2>課程說明</h2><p class="pre">' + esc(c.description) + '</p></section>' : '';
-    $main.innerHTML = '<a class="back" href="#">‹ 回課程清單</a><div class="cpage">' + head + '<aside class="cside">' + sideHtml(c, m) + '</aside>' +
-      '<div class="cmain">' + sess + lecs + desc + '<div id="reg">' + regBlock(c, m) + '</div></div></div>';
+    $main.innerHTML = '<a class="back" href="#">‹ 回課程清單</a><div class="cpage">' + head + '<aside class="cpside">' + sideHtml(c, m) + '</aside>' +
+      '<div class="cpmain">' + sess + lecs + desc + '<div id="reg">' + regBlock(c, m) + '</div></div></div>';
     if (!me && !cap && !capLoading && canReg(c) && !m) newCaptcha();
   }
   function regBlock(c, m) {
@@ -371,6 +371,13 @@
       steps.push({ s: 'now', b: '等待遞補', t: '目前第 ' + (r.waitlist_no || '–') + ' 位，有名額會立即寄信通知' });
     } else {
       steps.push({ s: 'done', b: '報名成功', t: (t ? t.m + '/' + t.d + ' ' + t.hm : '') + (mt ? '・已寄確認信' : '') });
+    }
+    // 上課提醒（承辦人有開啟時）：顯示會在哪一天寄
+    var rd = (r.remind_days || []).slice().sort(function (a, b) { return b - a; });
+    if (r.status === 'registered' && rd.length && dates.length) {
+      var nextD = dates.filter(function (x) { return x >= today; })[0] || dates[dates.length - 1];
+      var p = nextD.split('-'), sendOn = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] - rd[0])).toISOString().slice(0, 10);
+      steps.push({ s: sendOn <= today ? 'done' : '', b: '上課提醒', t: (sendOn <= today ? '已寄提醒信' : md(sendOn) + ' 會寄提醒信') + (rd.length > 1 ? '，前 1 天再提醒' : '') });
     }
     // 上課：已報名時，還沒開始＝下一步（橘框）、上課期間＝進行中、全部上完＝完成
     steps.push({ s: r.status === 'waitlisted' ? '' : ended ? 'done' : 'now', b: started && !ended ? '上課中' : '上課',

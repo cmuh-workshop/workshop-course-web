@@ -3,18 +3,20 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice';
   name: string;
   course: Course;
   sessions: Session[];
   waitlist_no?: number | null;
   reason?: string;
   by_admin?: boolean;
+  days?: number;                 // 上課提醒：幾天後上課
+  notice?: { subject: string; body: string };  // 公告信
 };
 export type Links = { my: string; course: string; ics?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告',
 };
 const WEEK = '日一二三四五六';
 
@@ -42,12 +44,18 @@ export function subjectOf(d: MailData): string {
     case 'waitlist': return `【候補登記】${t}（候補第 ${d.waitlist_no ?? '–'} 位）`;
     case 'promoted': return `【候補轉正取】${t}`;
     case 'cancelled': return `【取消報名】${t}`;
+    case 'reminder': {
+      const s = d.sessions[0] || {};
+      return `【上課提醒】${t} ${dateText(s.date)}${s.start_time ? ' ' + s.start_time : ''}`;
+    }
+    case 'notice': return `【課程公告】${t}｜${d.notice?.subject || ''}`;
   }
 }
 
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
-  reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'], waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'],
+  reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -115,6 +123,19 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       showSchedule = true;
       btns.push(button(links.course, '查看課程', false));
       break;
+    case 'reminder':
+      lead = (d.days === 1 ? '提醒您<b>明天</b>就要上課了' : `提醒您 <b>${esc(d.days ?? 3)} 天後</b>上課`) + `，以下是${t}的上課資訊：`;
+      btns.push(button(links.my, '查看或取消報名', true));
+      if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
+      note = '請提前到場簽到；如確定無法出席，請盡早取消，把名額留給候補同仁。';
+      break;
+    case 'notice':
+      lead = `以下是${t}的課程公告：</p>` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td style="border-left:4px solid #5b3fa8;padding:4px 0 4px 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">` +
+        `<b>${esc(d.notice?.subject || '')}</b><br>${esc(d.notice?.body || '').replace(/\r?\n/g, '<br>')}</td></tr></table><p style="margin:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">上課資訊：`;
+      btns.push(button(links.my, '查看或取消報名', true));
+      note = '如有疑問，請聯絡教學部 師資培育中心。';
+      break;
   }
   const [bg, fg] = BADGE[d.kind];
   const subject = (opts.test ? '【測試】' : '') + subjectOf(d);
@@ -144,7 +165,8 @@ export function sample(kind: MailData['kind'], name: string): MailData {
   const d = new Date(Date.now() + 10 * 86400000);
   const ymd = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
   return {
-    kind, name: name || '王小明',
+    kind, name: name || '王小明', days: 3,
+    notice: { subject: '上課教室異動', body: '因場地調整，本次課程改至第一醫療大樓 10 樓 第二會議室。\n其他時間不變，請準時出席。' },
     course: { course_id: 'SAMPLE', title: '全人醫療照護下的醫病共享決策', venue: '立夫教學大樓 6 樓 第一講堂', mode: 'onsite', cert_item: '06.醫病溝通', cert_hours: 1.5 },
     sessions: [{ session_id: 'SAMPLE-1', title: '', date: ymd, start_time: '17:30', end_time: '19:00' }],
     waitlist_no: 3, reason: '課程與您的值班時間衝突', by_admin: kind === 'cancelled',

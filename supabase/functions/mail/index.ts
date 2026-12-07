@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
     if (!admin) return json(origin, { ok: false, message: '請用承辦人帳號登入' }, 401);
     if (action === 'status') return json(origin, { ok: true, configured: configured(deps.env), redirect_uri: redirectUri(deps.env) });
     if (action === 'auth_start') return json(origin, { ok: true, url: await authUrl(deps, admin) });
-    if (action === 'preview') return json(origin, { ok: true, ...preview(deps, String(body.kind || ''), String(body.name || '').slice(0, 40)) });
+    if (action === 'preview') return json(origin, { ok: true, ...preview(deps, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined) });
     if (action === 'test') {
       const id = await queueTest(deps, admin, String(body.kind || ''), String(body.name || '').slice(0, 40));
       await tick(deps);

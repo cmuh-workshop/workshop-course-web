@@ -13,7 +13,7 @@ export type Db = (fn: string, args: unknown[]) => Promise<any>;
 export type Deps = { env: Env; db: Db; fetch: typeof fetch };
 
 const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read';
-const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled'] as const;
+const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled', 'reminder', 'notice'] as const;
 
 export const fnBase = (e: Env) => e.supabaseUrl.replace(/\/$/, '') + '/functions/v1/mail';
 export const redirectUri = (e: Env) => fnBase(e) + '/callback';
@@ -24,6 +24,7 @@ const form = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => en
 export class MailError extends Error {
   final: boolean;
   tokenProblem: boolean;
+  throttled = false;
   constructor(message: string, final = false, tokenProblem = false) { super(message); this.final = final; this.tokenProblem = tokenProblem; }
 }
 
@@ -137,7 +138,8 @@ async function sendGraph(d: Deps, access: string, to: string, cc: string, subjec
   const j = await r.json().catch(() => ({}));
   const code = String(j?.error?.code || ''), msg = String(j?.error?.message || '');
   if (r.status === 401) throw new MailError('微軟授權已失效，請重新連結院內信箱', false, true);
-  if (r.status === 429 || r.status >= 500) throw new MailError('微軟寄信服務忙碌，稍後自動重試');
+  if (r.status === 429) { const e = new MailError('寄信速度超過微軟限制，稍後自動續寄'); e.throttled = true; throw e; }
+  if (r.status >= 500) throw new MailError('微軟寄信服務忙碌，稍後自動重試');
   if (/ErrorInvalidRecipients|InvalidRecipients|ErrorInvalidSmtpAddress/i.test(code + msg)) throw new MailError('收件信箱格式不正確', true);
   if (/ErrorQuotaExceeded|SendAsDenied|ErrorMessageSubmissionBlocked/i.test(code)) throw new MailError('院內信箱暫時無法寄信（可能超過每日寄信上限）');
   if (r.status === 403) throw new MailError('院內信箱沒有寄信權限（' + (code || r.status) + '）', true);
@@ -157,7 +159,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     const k = (KINDS as readonly string[]).includes(m.extra?.test_kind) ? m.extra.test_kind : 'reg_ok';
     const data = sample(k, m.to_name);
     const { subject, html } = render(data, { ...linksFor(d, ''), ics: fnBase(d.env) + '/ics?sample=1' }, { test: true });
-    const att = k === 'reg_ok' || k === 'promoted'
+    const att = k === 'reg_ok' || k === 'promoted' || k === 'reminder'
       ? { name: 'course.ics', type: 'text/calendar', text: buildIcs('SAMPLE', data.course, data.sessions, d.env.site + '#my') } : undefined;
     return { to: m.to_email, cc: '', subject, html, att };
   }
@@ -165,14 +167,20 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   if ((m.kind === 'reg_ok' || m.kind === 'promoted') && m.status === 'cancelled') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
   }
+  if ((m.kind === 'reminder' && m.status !== 'registered') || (m.kind === 'notice' && m.status === 'cancelled')) {
+    return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
+  }
   if (m.kind === 'waitlist' && m.status !== 'waitlisted') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.status === 'registered' ? '寄出前已轉為正取，改寄轉正取通知' : '寄出前報名已取消，不需寄出' };
   }
+  let sessions = m.sessions || [];
+  if (m.kind === 'reminder') sessions = sessions.filter((s: any) => s.session_id === m.extra?.session_id);  // 只列要提醒的那一場
   const data: MailData = {
-    kind: m.kind, name: m.to_name, course: m.course, sessions: m.sessions || [],
+    kind: m.kind, name: m.to_name, course: m.course, sessions,
     waitlist_no: m.extra?.waitlist_no ?? m.waitlist_no, reason: m.extra?.reason, by_admin: !!m.extra?.by_admin,
+    days: Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || '') } : undefined,
   };
-  const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted';
+  const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder';
   const links = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
   if (m.kind !== 'cancelled') {
     // 一鍵登入：3 天內有效、只能用一次（資料庫只存雜湊）
@@ -212,6 +220,12 @@ export async function tick(d: Deps): Promise<{ sent: number; failed: number; wai
     } catch (e) {
       const me = e instanceof MailError ? e : new MailError('寄送失敗：' + String((e as Error)?.message || e).slice(0, 150));
       if (me.tokenProblem) await d.db('wcp_mail_token_result', [false, '', me.message]);
+      if (me.throttled) {
+        // 超過微軟每分鐘寄信上限：這封與這批剩下的都放回佇列，不算失敗次數
+        for (const rest of ids.slice(ids.indexOf(id))) await d.db('wcp_mail_done', [rest, false, me.message, false, true]);
+        out.waiting += ids.length - ids.indexOf(id);
+        break;
+      }
       await d.db('wcp_mail_done', [id, false, me.message, me.final, me.tokenProblem]);
       if (me.tokenProblem) out.waiting++; else out.failed++;
     }
@@ -230,9 +244,20 @@ export async function health(d: Deps): Promise<{ ok: boolean }> {
 }
 
 // 承辦人：預覽與寄測試信（寄到承辦人自己的信箱）
-export function preview(d: Deps, kind: string, name: string) {
+export function preview(d: Deps, kind: string, name: string, over?: { title?: string; subject?: string; body?: string; sessions?: unknown[]; venue?: string; mode?: string; cert_item?: string; cert_hours?: number | null }) {
   const k = (KINDS as readonly string[]).includes(kind) ? kind as MailData['kind'] : 'reg_ok';
-  return render(sample(k, name), { ...linksFor(d, ''), ics: k === 'reg_ok' || k === 'promoted' ? '#' : undefined });
+  const data = sample(k, name);
+  // 公告信預覽：用承辦人正在寫的主旨與內容
+  if (over?.title) data.course.title = String(over.title).slice(0, 120);
+  if (Array.isArray((over as any)?.sessions)) {
+    const o = over as any;
+    data.sessions = o.sessions.slice(0, 20).map((x: any) => ({ session_id: String(x.session_id || ''), title: String(x.title || '').slice(0, 80), date: x.date || null,
+      start_time: String(x.start_time || '').slice(0, 5) || null, end_time: String(x.end_time || '').slice(0, 5) || null, venue: String(x.venue || '').slice(0, 120) }));
+    data.course.venue = String(o.venue || '').slice(0, 120); data.course.mode = String(o.mode || 'onsite');
+    data.course.cert_item = String(o.cert_item || '').slice(0, 60); data.course.cert_hours = o.cert_hours ?? null;
+  }
+  if (k === 'notice' && (over?.subject || over?.body)) data.notice = { subject: String(over.subject || '').slice(0, 80), body: String(over.body || '').slice(0, 3000) };
+  return render(data, { ...linksFor(d, ''), ics: k === 'reg_ok' || k === 'promoted' || k === 'reminder' ? '#' : undefined });
 }
 export async function queueTest(d: Deps, adminEmail: string, kind: string, name: string): Promise<number> {
   const k = (KINDS as readonly string[]).includes(kind) ? kind : 'reg_ok';

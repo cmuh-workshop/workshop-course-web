@@ -11,7 +11,7 @@
   var CERT_ITEMS = { teaching: ['教學技巧(基礎)', '課程設計(基礎)', '輔導技巧', 'AI應用類課程', '教學技巧', '教學能力提升-其他'],
     general: ['01.病人安全', '02.醫療品質', '04.醫學倫理', '05.醫事法規', '06.感染管制', '09.資訊素養', '10.因應醫療環境變化概念課程'] };
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
-  var session = null, me = null, courses = null, cur = null, st = { filter: 'all', tab: 'regs', regFilter: 'active', q: '', ask: '', msg: '', err: '', open: {} };
+  var session = null, me = null, courses = null, cur = null, st = { filter: 'all', tab: 'regs', regFilter: 'active', q: '', ask: '', msg: '', err: '', open: {}, sel: {}, stats: false, notice: false };
   var mail = { ov: null, fn: null, log: null, more: false, f: { kind: '', status: '', course_id: '' }, kind: 'reg_ok', pv: null, busy: '', note: '', noteErr: '' };
   try { session = JSON.parse(localStorage.getItem('wcp-admin') || 'null'); } catch (e) { session = null; }
 
@@ -184,7 +184,7 @@
     $main.innerHTML = mailBanner() + '<div class="adm-head"><h1 class="hc-title">課程</h1><span class="sp"></span><button type="button" class="btn primary" data-act="new">＋ 開新課程</button></div>' +
       '<div class="kpis"><div class="kp"><div class="l">報名中課程</div><b>' + open.length + '</b><small>門</small></div>' +
         '<div class="kp"><div class="l">報名中課程的報名人數</div><b>' + regs + '</b><small>人</small></div>' +
-        '<div class="kp"><div class="l">草稿</div><b>' + cnt('draft') + '</b><small>門</small></div></div>' +
+        '<div class="kp"><div class="l">草稿</div><b>' + cnt('draft') + '</b><small>門</small></div></div>' + dashHtml() +
       '<div class="fpills">' + FILTERS.map(function (f) {
         return '<button type="button" class="fp' + (st.filter === f[0] ? ' on' : '') + '" data-act="filter" data-v="' + f[0] + '">' + f[1] + ' <b>' + cnt(f[0]) + '</b></button>';
       }).join('') + '</div>' +
@@ -195,6 +195,43 @@
           '<div class="cname">' + esc(c.title) + '</div></div>' +
           '<div class="cnum"><b>' + esc(c.reg_count) + '</b><small> / ' + esc(c.capacity) + '</small><div class="l">報名人數' + (+c.wait_count ? '．候補 ' + c.wait_count : '') + '</div></div></a>';
       }).join('') + '</div>' : '<div class="hc-empty">沒有' + (st.filter === 'all' ? '' : esc(STATUS[st.filter])) + '課程</div>');
+  }
+
+  /* ---------- 首頁儀表板 ---------- */
+  var dash = null;
+  function loadDash() { return rpc('admin_dashboard').then(function (d) { dash = d; }, function () { dash = null; }); }
+  function trendSvg(daily) {
+    var max = Math.max(1, Math.max.apply(null, daily.map(function (x) { return x.n; }))), W = 600, H = 120, bw = W / daily.length;
+    return '<svg class="trend" viewBox="0 0 ' + W + ' ' + (H + 22) + '" role="img" aria-label="近 30 天每天報名人數">' +
+      daily.map(function (x, i) {
+        var h = Math.round(x.n / max * (H - 16)), y = H - h, t = String(x.d).slice(5).replace('-', '/');
+        return '<g><title>' + esc(t + '：報名 ' + x.n + ' 人' + (x.c ? '（之後取消 ' + x.c + ' 人）' : '')) + '</title>' +
+          '<rect x="' + (i * bw + 2) + '" y="' + (x.n ? y : H - 2) + '" width="' + (bw - 4) + '" height="' + (x.n ? h : 2) + '" rx="3" fill="' + (x.n ? '#a65f00' : '#eadfce') + '"></rect>' +
+          (x.n && x.n === max ? '<text x="' + (i * bw + bw / 2) + '" y="' + (y - 4) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#5c4a3a">' + x.n + '</text>' : '') + '</g>';
+      }).join('') +
+      '<text x="0" y="' + (H + 16) + '" font-size="12" fill="#6b6257">' + esc(String(daily[0].d).slice(5).replace('-', '/')) + '</text>' +
+      '<text x="' + W + '" y="' + (H + 16) + '" font-size="12" fill="#6b6257" text-anchor="end">今天</text></svg>';
+  }
+  var ALERT_ICON = { draft_soon: '📝', closing: '⏰', almost: '🔥', waitlist: '⏳' };
+  function dashHtml() {
+    if (!dash) return '';
+    var daily = dash.daily || [], total = daily.reduce(function (n, x) { return n + x.n; }, 0), today = daily.length ? daily[daily.length - 1].n : 0;
+    var week = daily.slice(-7).reduce(function (n, x) { return n + x.n; }, 0);
+    var al = dash.alerts || [], up = dash.upcoming || [];
+    return '<div class="dash">' +
+      '<section class="panel dchart"><div class="dh"><b>近 30 天報名</b><span class="sp"></span><span class="muted">共 ' + total + ' 人・近 7 天 ' + week + ' 人・今天 ' + today + ' 人</span></div>' + trendSvg(daily) + '</section>' +
+      '<section class="panel dalert"><div class="dh"><b>需要注意</b>' + (al.length ? '<span class="cnt">' + al.length + '</span>' : '') + '</div>' +
+        (al.length ? '<ul>' + al.map(function (a) {
+          return '<li class="' + esc(a.kind) + '"><a href="#c/' + encodeURIComponent(a.course_id) + '"><span class="ic" aria-hidden="true">' + (ALERT_ICON[a.kind] || '•') + '</span>' +
+            '<span class="t">' + esc(a.title) + '</span><span class="x">' + esc(a.text) + '</span></a></li>';
+        }).join('') + '</ul>' : '<p class="ok-empty">✓ 目前沒有需要處理的事項</p>') + '</section></div>' +
+      (up.length ? '<section class="panel dup"><div class="dh"><b>接下來 45 天的課程</b><span class="sp"></span><span class="muted">' + up.length + ' 場</span></div>' +
+        up.slice(0, 12).map(function (u) {
+          var pct = u.capacity ? Math.min(100, Math.round(u.reg_count / u.capacity * 100)) : 0;
+          return '<a class="urow" href="#c/' + encodeURIComponent(u.course_id) + '"><span class="ud">' + esc(dayText(u.date)) + '<small>' + esc(u.start_time || '') + '</small></span>' +
+            '<span class="ut">' + stChip(u.status) + ' ' + esc(u.title) + '</span>' +
+            '<span class="ub"><span class="bar"><i style="width:' + pct + '%"></i></span><small>' + u.reg_count + ' / ' + u.capacity + (+u.wait_count ? '・候補 ' + u.wait_count : '') + '</small></span></a>';
+        }).join('') + (up.length > 12 ? '<p class="muted small" style="margin:8px 0 0">另有 ' + (up.length - 12) + ' 場</p>' : '') + '</section>' : '');
   }
 
   /* ---------- 單一課程 ---------- */
@@ -219,6 +256,8 @@
     else if (c.status === 'closed') out = b('open', '重新開放報名') + b('running', '標示為進行中');
     else if (c.status === 'running') out = b('done', '結案');
     if (c.status === 'open' || c.status === 'closed') out += b('draft', '改回草稿', 'ghost');
+    out += '<span class="sp"></span><button type="button" class="btn" data-act="notice-open">✉ 寄公告信</button>' +
+      '<button type="button" class="btn ghost" data-act="ask-copy">複製成新課程</button>';
     var ask = '';
     if (st.ask && st.ask.indexOf('status:') === 0) {
       var v = st.ask.slice(7), txt = { open: '發布後學員就能在報名頁看到並報名。確定發布？', closed: '停止後學員不能再報名，已報名的不受影響。確定停止？',
@@ -226,6 +265,8 @@
       ask = '<div class="ask" role="alert">' + esc(txt) + '<span class="sp"></span><button type="button" class="btn" data-act="no">取消</button>' +
         '<button type="button" class="btn primary" data-act="do-status" data-v="' + v + '">確定</button></div>';
     }
+    if (st.ask === 'copy') ask = '<div class="ask" role="alert">會複製課程內容、講師與場次時間（場次日期清空），建立一門新的草稿。確定？<span class="sp"></span>' +
+      '<button type="button" class="btn" data-act="no">取消</button><button type="button" class="btn primary" data-act="do-copy">複製</button></div>';
     return '<div class="cact">' + out + '</div>' + ask;
   }
   function courseView(id) {
@@ -233,13 +274,102 @@
     var c = cur;
     var tabs = '<div class="ctabs"><button type="button" class="ct' + (st.tab === 'regs' ? ' on' : '') + '" data-act="tab" data-v="regs">報名名單 <b>' +
       c.registrations.filter(function (r) { return r.status !== 'cancelled'; }).length + '</b></button>' +
-      '<button type="button" class="ct' + (st.tab === 'edit' ? ' on' : '') + '" data-act="tab" data-v="edit">課程設定</button></div>';
-    $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a>' + mailBanner() + headHtml(c) + actionsHtml(c) + msgHtml() + tabs +
-      (st.tab === 'edit' ? editorHtml(c) : regsHtml(c));
+      '<button type="button" class="ct' + (st.tab === 'edit' ? ' on' : '') + '" data-act="tab" data-v="edit">課程設定</button>' +
+      '<button type="button" class="ct' + (st.tab === 'audit' ? ' on' : '') + '" data-act="tab" data-v="audit">變更紀錄</button></div>';
+    $main.innerHTML = '<a class="back" href="#">‹ 回課程列表</a>' + mailBanner() + headHtml(c) + actionsHtml(c) + msgHtml() +
+      (st.notice ? noticeHtml(c) : '') + tabs +
+      (st.tab === 'edit' ? editorHtml(c) : st.tab === 'audit' ? auditHtml() : regsHtml(c));
+    var nf = document.getElementById('npv'); if (nf && notice.pv) nf.srcdoc = notice.pv.html;
   }
   function msgHtml() {
     return (st.err ? '<div class="err" role="alert">' + esc(st.err) + '</div>' : '') + (st.msg ? '<div class="okmsg" role="status">' + esc(st.msg) + '</div>' : '');
   }
+
+  /* ---------- 公告信、複製課程、變更紀錄、名單統計 ---------- */
+  var notice = { subject: '', body: '', wait: false, pv: null, busy: false };
+  function noticeHtml(c) {
+    var regs = (c.registrations || []), nReg = regs.filter(function (r) { return r.status === 'registered'; }).length,
+      nWait = regs.filter(function (r) { return r.status === 'waitlisted'; }).length, n = nReg + (notice.wait ? nWait : 0);
+    var ready = mail.ov && mail.ov.enabled && mail.ov.linked;
+    return '<section class="panel notice"><div class="adm-head"><h2 class="sec-t">寄公告信給報名者</h2><span class="sp"></span><button type="button" class="btn sm ghost" data-act="notice-close">關閉</button></div>' +
+      (ready ? '' : '<div class="err">寄信尚未啟用，請先到 <a href="#mail">寄信設定</a> 連結院內信箱並開始寄送。</div>') +
+      '<form class="form one" id="noticeForm"><label>主旨<small>會顯示為「【課程公告】' + esc(c.title) + '｜主旨」</small><input name="subject" maxlength="80" required value="' + esc(notice.subject) + '" placeholder="上課教室異動"></label>' +
+      '<label>內容<small>例：時間、地點、攜帶物品的異動說明；信中會自動附上課資訊與「查看或取消報名」按鈕</small><textarea name="body" rows="5" maxlength="3000" required>' + esc(notice.body) + '</textarea></label>' +
+      '<label class="chk2"><input type="checkbox" name="wait"' + (notice.wait ? ' checked' : '') + '> 也寄給候補中的 ' + nWait + ' 人</label>' +
+      '<div class="row"><button type="button" class="btn" data-act="notice-pv">預覽</button>' +
+        (st.ask === 'notice-send' ? '<span class="ask-inline">確定寄給 ' + n + ' 人？<button type="button" class="btn sm" data-act="no">不要</button><button type="button" class="btn sm primary" data-act="notice-do"' + (notice.busy ? ' disabled' : '') + '>寄出</button></span>'
+          : '<button type="button" class="btn primary" data-act="notice-ask"' + (ready && n ? '' : ' disabled') + '>寄給 ' + n + ' 人</button>') + '</div></form>' +
+      (notice.pv ? '<div class="pv" style="margin-top:12px"><div class="pv-subj">主旨：' + esc(notice.pv.subject) + '</div><iframe title="公告信預覽" sandbox="" id="npv"></iframe></div>' : '') + '</section>';
+  }
+  function readNotice() {
+    var fm = document.getElementById('noticeForm'); if (!fm) return;
+    notice.subject = fm.elements.subject.value; notice.body = fm.elements.body.value; notice.wait = fm.elements.wait.checked;
+  }
+  var FIELD = { title: '課程名稱', description: '課程說明', course_type: '課程類型', mode: '上課形式', venue: '地點', online_url: '線上連結', capacity: '名額',
+    waitlist_on: '候補', reg_open_at: '開放報名', reg_close_at: '報名截止', cert_category: '認證類別', cert_item: '認證項目', cert_hours: '認證時數',
+    elearning_course_no: '教學系統課號', status: '狀態', lecturers: '講師', date: '日期', start_time: '開始', end_time: '結束', hours: '時數', seq: '順序' };
+  var SKIP = { updated_at: 1, created_at: 1, created_by: 1, seq: 1 };
+  function valText(k, v) {
+    if (v == null || v === '') return '（空白）';
+    if (k === 'status') return STATUS[v] || REG_STATUS[v] || v;
+    if (k === 'waitlist_on') return v ? '開放' : '不開放';
+    if (k === 'reg_open_at' || k === 'reg_close_at') { var t = tp(v); return t ? t.m + '/' + t.d + ' ' + t.hm : v; }
+    if (k === 'lecturers') return (v || []).map(function (l) { return l.name; }).join('、') || '（無）';
+    if (typeof v === 'object') return JSON.stringify(v);
+    var s = String(v); return s.length > 40 ? s.slice(0, 40) + '…' : s;
+  }
+  function auditText(a) {
+    var b = a.before || {}, n = a.after || {};
+    if (a.table === 'registrations') {
+      var who = '<b>' + esc(n.name || b.name || '') + '</b>';
+      if (a.action === 'insert') return who + ' 報名（' + esc(REG_STATUS[n.status] || n.status) + (n.waitlist_no ? ' 第 ' + n.waitlist_no + ' 位' : '') + '）';
+      if (a.action === 'update' && b.status !== n.status) return who + '：' + esc(REG_STATUS[b.status]) + ' → ' + esc(REG_STATUS[n.status]) + (n.status === 'cancelled' && n.cancel_reason ? '（' + esc(n.cancel_reason) + '）' : '');
+      if (a.action === 'delete') return who + ' 的報名資料被刪除';
+      return who + ' 的報名資料更新';
+    }
+    var what = a.table === 'sessions' ? '場次 ' + esc((n.date || b.date || '') + ' ' + (n.title || b.title || '')) : '課程';
+    if (a.action === 'insert') return '新增' + what;
+    if (a.action === 'delete') return '刪除' + what;
+    var ch = Object.keys(n).filter(function (k) { return !SKIP[k] && JSON.stringify(b[k]) !== JSON.stringify(n[k]); });
+    if (!ch.length) return null;
+    return what + '：' + ch.map(function (k) { return esc(FIELD[k] || k) + ' <span class="muted">' + esc(valText(k, b[k])) + '</span> → ' + esc(valText(k, n[k])); }).join('；');
+  }
+  var audit = null;
+  function auditHtml() {
+    if (!audit) return '<section class="panel"><div class="hc-empty">載入中…</div></section>';
+    var rows = audit.map(function (a) { var t = auditText(a); return t ? { a: a, t: t } : null; }).filter(Boolean);
+    return '<section class="panel"><p class="muted">這門課的課程設定、場次與報名異動，系統自動記錄，無法修改或刪除。</p>' + (rows.length ? '<ul class="audit">' + rows.map(function (x) {
+      var t = tp(x.a.at);
+      return '<li><span class="at">' + (t ? t.m + '/' + t.d + ' ' + t.hm : '') + '</span><span class="who2">' + esc(x.a.actor === 'system' ? '學員／系統' : x.a.actor.split('@')[0]) + '</span><span class="tx">' + x.t + '</span></li>';
+    }).join('') + '</ul>' : '<div class="hc-empty">還沒有變更紀錄</div>') + '</section>';
+  }
+  function statsHtml(c) {
+    var act = (c.registrations || []).filter(function (r) { return r.status !== 'cancelled'; });
+    if (!act.length) return '';
+    function group(key, label) {
+      var m = {}; act.forEach(function (r) { var k = String(r[key] || '').trim() || '未填'; if (key === 'unit') k = k.split(/\s+/)[0]; m[k] = (m[k] || 0) + 1; });
+      var ks = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }), max = m[ks[0]];
+      return '<div class="sg"><b>' + label + '</b>' + ks.slice(0, 10).map(function (k) {
+        return '<div class="sr"><span class="sl">' + esc(k) + '</span><span class="sb"><i style="width:' + Math.round(m[k] / max * 100) + '%"></i></span><span class="sn">' + m[k] + '</span></div>';
+      }).join('') + (ks.length > 10 ? '<small class="muted">另有 ' + (ks.length - 10) + ' 類</small>' : '') + '</div>';
+    }
+    return '<div class="stats">' + group('unit', '依單位') + group('job_category', '依職類') + '</div>';
+  }
+  // 停在報名名單時每 15 秒更新（有人報名就出現，新的那一列會標示）
+  var newRegs = {};
+  setInterval(function () {
+    var h = location.hash || '';
+    if (!me || !me.is_admin || !cur || h.indexOf('#c/') !== 0 || st.tab !== 'regs' || st.ask || document.hidden) return;
+    var ae = document.activeElement; if (ae && ae.id && ae.id !== 'rq' && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+    var before = {}; (cur.registrations || []).forEach(function (r) { before[r.reg_id] = r.status; });
+    rpc('admin_course', { p_course: cur.course_id }).then(function (d) {
+      if (!d || !cur || d.course_id !== cur.course_id) return;
+      var diff = false, now = Date.now();
+      (d.registrations || []).forEach(function (r) { if (before[r.reg_id] !== r.status) { diff = true; if (!before[r.reg_id]) newRegs[r.reg_id] = now; } });
+      if (!diff && (d.registrations || []).length === (cur.registrations || []).length) return;
+      cur = d; rerenderKeepFocus();
+    }, function () { /* 下次再試 */ });
+  }, 15000);
 
   /* ---------- 報名名單 ---------- */
   function regsHtml(c) {
@@ -253,16 +383,27 @@
     });
     var sname = {}; (c.sessions || []).forEach(function (s, i) { sname[s.session_id] = (c.sessions.length > 1 ? '第' + (i + 1) + '次' : ''); });
     var F = [['active', '有效', by('registered') + by('waitlisted') + by('pending')], ['registered', '已報名', by('registered')], ['waitlisted', '候補', by('waitlisted')], ['cancelled', '已取消', by('cancelled')]];
+    var sel = Object.keys(st.sel).filter(function (id) { return st.sel[id] && all.some(function (r) { return r.reg_id === id; }); });
+    var selAct = sel.filter(function (id) { return all.some(function (r) { return r.reg_id === id && r.status !== 'cancelled'; }); });
+    var allOn = rows.length && rows.every(function (r) { return st.sel[r.reg_id]; });
+    var batch = sel.length ? '<div class="batch" role="region" aria-label="批次操作"><b>已選 ' + sel.length + ' 人</b><span class="sp"></span>' +
+      (st.ask === 'batch-cancel' ? '<span class="ask-inline">確定代為取消 ' + selAct.length + ' 人的報名？候補會依序遞補。<button type="button" class="btn sm" data-act="no">不要</button>' +
+        '<button type="button" class="btn sm danger" data-act="batch-cancel-do">取消報名</button></span>'
+        : (selAct.length ? '<button type="button" class="btn sm ghost" data-act="batch-cancel">代為取消（' + selAct.length + '）</button>' : '') +
+          '<button type="button" class="btn sm" data-act="csv-sel">匯出選取的 CSV</button><button type="button" class="btn sm ghost" data-act="sel-clear">清除選取</button>') + '</div>' : '';
     return '<section class="panel">' +
       '<div class="rtools"><div class="fpills">' + F.map(function (f) {
         return '<button type="button" class="fp' + (st.regFilter === f[0] ? ' on' : '') + '" data-act="rfilter" data-v="' + f[0] + '">' + f[1] + ' <b>' + f[2] + '</b></button>';
       }).join('') + '</div><span class="sp"></span>' +
       '<input type="search" id="rq" placeholder="搜尋姓名、代號、單位、信箱" value="' + esc(st.q) + '" aria-label="搜尋報名名單">' +
-      '<button type="button" class="btn" data-act="csv"' + (all.length ? '' : ' disabled') + '>匯出 CSV</button></div>' +
-      (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>姓名</th><th>員工代號</th><th>單位</th><th>信箱</th><th>狀態</th><th>報名時間</th>' +
+      '<button type="button" class="btn' + (st.stats ? ' on' : '') + '" data-act="stats"' + (all.length ? '' : ' disabled') + '>統計</button>' +
+      '<button type="button" class="btn" data-act="csv"' + (all.length ? '' : ' disabled') + '>匯出 CSV</button><span class="live2">即時更新</span></div>' +
+      (st.stats ? statsHtml(c) : '') + batch +
+      (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="ck"><input type="checkbox" data-sel="all" aria-label="全選"' + (allOn ? ' checked' : '') + '></th><th>#</th><th>姓名</th><th>員工代號</th><th>單位</th><th>信箱</th><th>狀態</th><th>報名時間</th>' +
         ((c.sessions || []).length > 1 ? '<th>單元</th>' : '') + '<th>通知信</th><th></th></tr></thead><tbody>' + rows.map(function (r, i) {
-          var t = tp(r.created_at), asking = st.ask === 'cancel:' + r.reg_id, ncol = (c.sessions || []).length > 1 ? 9 : 8;
-          return '<tr class="' + esc(r.status) + '"><td>' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b>' + (r.in_staff ? '' : ' <span class="tag warn" title="全院名冊中查不到這個員工代號">名冊外</span>') + '</td>' +
+          var t = tp(r.created_at), asking = st.ask === 'cancel:' + r.reg_id, ncol = (c.sessions || []).length > 1 ? 10 : 9;
+          var fresh = newRegs[r.reg_id] && Date.now() - newRegs[r.reg_id] < 120000;
+          return '<tr class="' + esc(r.status) + (fresh ? ' newrow' : '') + (st.sel[r.reg_id] ? ' selrow' : '') + '"><td class="ck"><input type="checkbox" data-sel="' + esc(r.reg_id) + '" aria-label="選取 ' + esc(r.name) + '"' + (st.sel[r.reg_id] ? ' checked' : '') + '></td><td>' + (i + 1) + (fresh ? ' <span class="tag new">新</span>' : '') + '</td><td><b>' + esc(r.name) + '</b>' + (r.in_staff ? '' : ' <span class="tag warn" title="全院名冊中查不到這個員工代號">名冊外</span>') + '</td>' +
             '<td>' + esc(r.emp_id) + '</td><td>' + esc(r.unit) + '</td><td class="mail">' + esc(r.email) + (r.alt_email ? '<br><small>' + esc(r.alt_email) + '</small>' : '') + '</td>' +
             '<td><span class="st ' + esc(r.status) + '">' + esc(REG_STATUS[r.status]) + (r.status === 'waitlisted' && r.waitlist_no ? ' ' + r.waitlist_no : '') + '</span></td>' +
             '<td>' + (t ? t.m + '/' + t.d + ' ' + t.hm : '') + '</td>' +
@@ -276,10 +417,10 @@
         }).join('') + '</tbody></table></div>' : '<div class="hc-empty">' + (all.length ? '沒有符合條件的報名' : '還沒有人報名') + '</div>') +
       '</section>';
   }
-  function exportCsv(c) {
+  function exportCsv(c, only) {
     var head = ['報名編號', '姓名', '員工代號', '單位', '職類', '院內信箱', '個人信箱', '狀態', '候補序號', '報名時間', '單元', '特殊需求', '取消原因', '在名冊中'];
     var sname = {}; (c.sessions || []).forEach(function (s) { sname[s.session_id] = (s.date || '') + ' ' + (s.title || ''); });
-    var lines = [head].concat((c.registrations || []).map(function (r) {
+    var lines = [head].concat((c.registrations || []).filter(function (r) { return !only || only[r.reg_id]; }).map(function (r) {
       var t = tp(r.created_at);
       return [r.reg_id, r.name, r.emp_id, r.unit, r.job_category, r.email, r.alt_email, REG_STATUS[r.status], r.waitlist_no || '', t ? t.ymd + ' ' + t.hm : '',
         (r.session_ids || []).map(function (s) { return sname[s] || s; }).join('；'), r.needs, r.cancel_reason, r.in_staff ? '是' : '否'];
@@ -384,7 +525,7 @@
   }
 
   /* ---------- 寄信設定 ---------- */
-  var KIND = { reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信' };
+  var KIND = { reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告' };
   var MST = { queued: '等待寄出', sending: '寄送中', sent: '已寄出', failed: '寄送失敗', held: '未寄出', skipped: '不需寄出' };
   function whenText(iso) {
     var t = tp(iso); if (!t) return '';
@@ -421,7 +562,7 @@
         (o.linked ? (st.ask === 'unlink' ? '<span class="ask-inline">解除後通知信會暫停寄出。確定？<button type="button" class="btn sm" data-act="no">不要</button><button type="button" class="btn sm danger" data-act="m-unlink">解除連結</button></span>'
           : '<button type="button" class="btn ghost" data-act="ask-unlink">解除連結</button>') : '') + '</div>' +
       '<p class="hint">若微軟畫面顯示「需要系統管理員核准」，請截圖給資訊室。</p>');
-    var kinds = ['reg_ok', 'waitlist', 'promoted', 'cancelled'];
+    var kinds = ['reg_ok', 'waitlist', 'promoted', 'cancelled', 'reminder', 'notice'];
     var s2 = step(!!o.test_sent_at, '預覽信件並寄測試信給自己',
       '<p class="muted">' + (o.test_sent_at ? whenText(o.test_sent_at) + ' 已寄出測試信。' : '寄一封到您的院內信箱，確認收件匣收得到、樣式正確。') + '</p>' +
       '<div class="fpills">' + kinds.map(function (k) { return '<button type="button" class="fp' + (mail.kind === k ? ' on' : '') + '" data-act="m-kind" data-v="' + k + '">' + KIND[k] + '</button>'; }).join('') + '</div>' +
@@ -437,6 +578,11 @@
       '<div class="adm-head"><h1 class="hc-title">寄信設定</h1>' + health + '</div>' +
       (mail.note ? '<div class="' + (mail.noteErr ? 'err' : 'okmsg') + '" role="status">' + esc(mail.note) + '</div>' : '') +
       '<section class="panel mset"><div class="mstate">' + state + '</div><ol class="msteps">' + s1 + s2 + s3 + '</ol></section>' +
+      '<section class="panel"><h2 class="sec-t">上課提醒</h2><p class="muted">開課前自動寄提醒信給已報名的學員（台灣時間早上 9 點左右寄出）。候補中、已取消的人不會收到。</p>' +
+        '<div class="rmrow"><label class="sw"><input type="checkbox" data-rm="remind_d3"' + (o.remind_d3 ? ' checked' : '') + '> 課前 3 天提醒</label>' +
+        '<label class="sw"><input type="checkbox" data-rm="remind_d1"' + (o.remind_d1 ? ' checked' : '') + '> 課前 1 天提醒</label></div>' +
+        (o.enabled ? '' : '<p class="muted small" style="margin-top:8px">需要先「開始寄送通知信」，提醒才會寄出。</p>') +
+        '<p class="muted small" style="margin-top:8px">臨時異動（換教室、改時間）請到課程頁按「寄公告信」，寄給全部報名者。</p></section>' +
       '<section class="panel"><div class="adm-head"><h2 class="sec-t">寄信紀錄</h2><span class="sp"></span><span class="muted small" id="mlive"></span></div><div id="mlog"></div></section>';
     fillPreview(); renderMailLog();
   }
@@ -453,15 +599,18 @@
     };
     var courseMap = { '': '全部課程' }; (o.courses || []).forEach(function (c) { courseMap[c.course_id] = c.course_id + ' ' + c.title; });
     var rows = mail.log;
+    var kindMap = { '': '全部類型' }; Object.keys(KIND).forEach(function (k) { kindMap[k] = KIND[k]; });
     box.innerHTML = '<div class="kpis k4">' + kp('今天寄出', o.sent_today, '', 'sent') + kp('等待寄出', o.queued, '', 'queued') + kp('寄送失敗', o.failed, +o.failed ? 'bad' : '', 'failed') + kp('未寄出（當時尚未啟用）', o.held, '', 'held') + '</div>' +
-      '<div class="rtools">' + sel('kind', { '': '全部類型', reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信' }, f.kind) +
+      '<div class="rtools">' + sel('kind', kindMap, f.kind) +
         sel('status', { '': '全部狀態', sent: '已寄出', queued: '等待寄出', failed: '寄送失敗', held: '未寄出', skipped: '不需寄出' }, f.status) + sel('course_id', courseMap, f.course_id) +
         '<span class="sp"></span>' + (+o.failed ? '<button type="button" class="btn" data-act="m-retry-all">失敗的全部重寄（' + o.failed + '）</button>' : '') + '</div>' +
       (!rows ? '<div class="hc-empty">載入中…</div>' : rows.length ? '<div class="tbl-wrap"><table class="tbl mtbl"><thead><tr><th>建立時間</th><th>類型</th><th>收件人</th><th>課程</th><th>狀態</th><th></th></tr></thead><tbody>' +
         rows.map(function (m) {
           return '<tr class="m-' + esc(m.status) + '"><td>' + esc(whenText(m.created_at)) + '</td><td>' + esc(KIND[m.kind] || m.kind) +
             (m.kind === 'test' && m.extra && m.extra.label ? '<br><small class="muted">' + esc(m.extra.label) + '</small>' : '') +
-            (m.kind === 'cancelled' && m.extra && m.extra.by_admin ? '<br><small class="muted">承辦人代取消</small>' : '') + '</td>' +
+            (m.kind === 'cancelled' && m.extra && m.extra.by_admin ? '<br><small class="muted">承辦人代取消</small>' : '') +
+            (m.kind === 'reminder' && m.extra ? '<br><small class="muted">課前 ' + esc(m.extra.days) + ' 天</small>' : '') +
+            (m.kind === 'notice' && m.extra ? '<br><small class="muted">' + esc(m.extra.subject) + '</small>' : '') + '</td>' +
             '<td><b>' + esc(m.to_name) + '</b><br><small class="mail">' + esc(m.to_email) + '</small></td>' +
             '<td>' + (m.course_id ? '<a href="#c/' + encodeURIComponent(m.course_id) + '">' + esc(m.course_title || m.course_id) + '</a>' : '<span class="muted">—</span>') + '</td>' +
             '<td>' + mstChip(m) + (m.last_error ? '<div class="merr">' + esc(m.last_error) + '</div>' : '') + '</td>' +
@@ -538,14 +687,14 @@
     } else if (h.indexOf('#c/') === 0) courseView(decodeURIComponent(h.slice(3)));
     else listView();
   }
-  function loadCourses() { return rpc('admin_courses').then(function (d) { courses = d || []; }); }
+  function loadCourses() { return Promise.all([rpc('admin_courses').then(function (d) { courses = d || []; }), loadDash()]); }
   function loadCourse(id) { return rpc('admin_course', { p_course: id }).then(function (d) { cur = d; if (!d) st.err = '找不到這門課程'; render(); }); }
   function onRoute() {
     st.ask = ''; draft = null;
     var h = location.hash || '';
     if (!me || !me.is_admin) { render(); return; }
     if (/^#mail/.test(h)) { renderBar(); openMail(); return; }
-    if (h.indexOf('#c/') === 0) { var id = decodeURIComponent(h.slice(3)); if (!cur || cur.course_id !== id) { cur = null; st.tab = 'regs'; st.q = ''; st.regFilter = 'active'; } render(); loadCourse(id).catch(fail); }
+    if (h.indexOf('#c/') === 0) { var id = decodeURIComponent(h.slice(3)); if (!cur || cur.course_id !== id) { cur = null; st.tab = 'regs'; st.q = ''; st.regFilter = 'active'; st.sel = {}; st.notice = false; audit = null; notice = { subject: '', body: '', wait: false, pv: null, busy: false }; if (st.nextTab) { st.tab = st.nextTab; st.nextTab = ''; } } render(); loadCourse(id).catch(fail); }
     else if (h === '#new') { st.msg = ''; st.err = ''; render(); }
     else { st.msg = ''; st.err = ''; render(); loadCourses().then(render, fail); }
   }
@@ -571,7 +720,10 @@
     }
     else if (act === 'filter') { st.filter = v; listView(); }
     else if (act === 'new') { location.hash = '#new'; }
-    else if (act === 'tab') { st.tab = v; st.msg = ''; st.err = ''; draft = null; render(); }
+    else if (act === 'tab') {
+      st.tab = v; st.msg = ''; st.err = ''; draft = null; render();
+      if (v === 'audit') { audit = null; rpc('admin_course_audit', { p_course: cur.course_id }).then(function (d) { audit = d || []; render(); }, fail); }
+    }
     else if (act === 'rfilter') { st.regFilter = v; render(); }
     else if (act === 'no') { st.ask = ''; render(); }
     else if (act === 'ask-status') { st.ask = 'status:' + v; render(); }
@@ -590,6 +742,50 @@
       }, fail);
     }
     else if (act === 'csv') exportCsv(cur);
+    else if (act === 'csv-sel') exportCsv(cur, st.sel);
+    else if (act === 'sel-clear') { st.sel = {}; st.ask = ''; render(); }
+    else if (act === 'stats') { st.stats = !st.stats; render(); }
+    else if (act === 'batch-cancel') { st.ask = 'batch-cancel'; render(); }
+    else if (act === 'batch-cancel-do') {
+      t.disabled = true; st.err = ''; st.msg = '';
+      var ids = Object.keys(st.sel).filter(function (id) { return st.sel[id] && (cur.registrations || []).some(function (r) { return r.reg_id === id && r.status !== 'cancelled'; }); });
+      var okN = 0, bad = [];
+      ids.reduce(function (p, id) {
+        return p.then(function () { return rpc('admin_cancel_registration', { p_reg: id, p_reason: '承辦人取消' }).then(function (d) { if (d && d.ok) okN++; else bad.push(id); }, function () { bad.push(id); }); });
+      }, Promise.resolve()).then(function () {
+        st.ask = ''; st.sel = {}; st.msg = '已代為取消 ' + okN + ' 人' + (bad.length ? '，' + bad.length + ' 人沒有成功' : '') + (mail.ov && mail.ov.enabled ? '；取消通知信已排入寄送' : '');
+        loadMailOv().catch(function () { /* 略過 */ });
+        return loadCourse(cur.course_id);
+      });
+    }
+    else if (act === 'ask-copy') { st.ask = 'copy'; render(); }
+    else if (act === 'do-copy') {
+      t.disabled = true;
+      rpc('admin_copy_course', { p_course: cur.course_id }).then(function (d) {
+        st.ask = ''; st.msg = '已複製成新課程草稿（' + d.course_id + '）。請設定場次日期後再發布。'; courses = null; draft = null;
+        st.nextTab = 'edit'; location.hash = '#c/' + d.course_id;
+      }, fail);
+    }
+    else if (act === 'notice-open') { st.notice = true; st.ask = ''; if (!mail.ov) loadMailOv().then(render, function () { render(); }); else render(); }
+    else if (act === 'notice-close') { readNotice(); st.notice = false; st.ask = ''; render(); }
+    else if (act === 'notice-pv') {
+      readNotice();
+      fnCall({ action: 'preview', kind: 'notice', name: (me && me.name) || '', over: { title: cur.title, subject: notice.subject, body: notice.body, venue: cur.venue, mode: cur.mode, cert_item: cur.cert_item, cert_hours: cur.cert_hours,
+        sessions: (cur.sessions || []).map(function (x) { return { session_id: x.session_id, title: x.title, date: x.date, start_time: hm(x.start_time), end_time: hm(x.end_time), venue: x.venue }; }) } })
+        .then(function (d) { if (d && d.html) { notice.pv = d; render(); } }, fail);
+    }
+    else if (act === 'notice-ask') {
+      readNotice();
+      if (!notice.subject.trim() || !notice.body.trim()) { st.err = '請填寫公告主旨與內容'; render(); return; }
+      st.err = ''; st.ask = 'notice-send'; render();
+    }
+    else if (act === 'notice-do') {
+      notice.busy = true; t.disabled = true;
+      rpc('admin_send_notice', { p_course: cur.course_id, p_subject: notice.subject, p_body: notice.body, p_include_wait: notice.wait }).then(function (d) {
+        st.ask = ''; st.notice = false; st.msg = '已排入 ' + d.count + ' 封公告信，幾分鐘內陸續寄出，可在寄信設定的紀錄查看。';
+        notice = { subject: '', body: '', wait: false, pv: null, busy: false }; render();
+      }, function (e) { notice.busy = false; st.ask = ''; fail(e); });
+    }
     else if (act === 'r-mails') { st.open[v] = !st.open[v]; render(); }
     else if (act === 'm-kind') { mail.kind = v; mail.pv = null; mailView(); loadPreview(); }
     else if (act === 'm-link') {
@@ -633,6 +829,17 @@
       .then(function () { renderBar(); mailView(); }, function (e) { mail.note = e.message; mail.noteErr = true; mailView(); });
   }
   document.addEventListener('change', function (ev) {
+    var sk = ev.target.getAttribute && ev.target.getAttribute('data-sel');
+    if (sk) {
+      if (sk === 'all') {
+        document.querySelectorAll('[data-sel]').forEach(function (x) { var id = x.getAttribute('data-sel'); if (id !== 'all') st.sel[id] = ev.target.checked; });
+      } else st.sel[sk] = ev.target.checked;
+      st.ask = ''; render(); return;
+    }
+    if (ev.target.getAttribute && ev.target.getAttribute('data-rm')) {
+      var o = {}; o[ev.target.getAttribute('data-rm')] = ev.target.checked;
+      mailDo(rpc('admin_mail_settings_set', { p: o }), '上課提醒設定已更新。'); return;
+    }
     var k = ev.target.getAttribute && ev.target.getAttribute('data-mf'); if (!k) return;
     mail.f[k] = ev.target.value; mail.log = null; renderMailLog(); loadMailLog().then(renderMailLog, fail);
   });
@@ -647,10 +854,12 @@
   document.addEventListener('compositionend', function (e) { if (e.target.id === 'rq') { composing = false; st.q = e.target.value; rerenderKeepFocus(); } });
   document.addEventListener('input', function (e) { if (e.target.id === 'rq' && !composing && !e.isComposing) { st.q = e.target.value; rerenderKeepFocus(); } });
   function rerenderKeepFocus() {
-    var pos = document.getElementById('rq').selectionStart;
+    var a = document.activeElement, id = a && a.id, pos = a && a.selectionStart;
     render();
-    var el = document.getElementById('rq'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* 忽略 */ } }
+    var el = id && document.getElementById(id);
+    if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) { /* 忽略 */ } }
   }
+
 
   if (!CFG.url || !CFG.key) { $main.innerHTML = '<div class="hc-empty err">網站設定尚未完成（缺少連線設定）。</div>'; return; }
   takeLinkTokens();

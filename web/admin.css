@@ -137,3 +137,44 @@
 
 .lrow .wide2 { flex: 1 1 100%; } .lrow textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1.5px solid #e3d6c3; background: #fffdf9; resize: vertical; }
 .sessions legend small { font-weight: 400; color: #6b6257; }
+
+/* ---------- 總控台升級：儀表板、名單、公告信、變更紀錄 ---------- */
+.dash { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; margin-bottom: 0; }
+.dash .panel, .dup { margin-bottom: 14px; }
+.dh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .dh b { font-size: 17px; } .dh .sp { flex: 1; }
+.dh .cnt { background: #a3361e; color: #fff; border-radius: 999px; font-size: 12px; font-weight: 800; padding: 1px 8px; }
+.trend { width: 100%; height: auto; display: block; }
+.dalert ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dalert li a { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 8px; padding: 8px 10px; border-radius: 12px; text-decoration: none; color: inherit; background: #fbf8f3; }
+.dalert li a:hover { background: #f6efe4; } .dalert .ic { grid-row: span 2; font-size: 18px; } .dalert .t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dalert .x { font-size: 13px; color: #6b6257; } .dalert li.draft_soon .x, .dalert li.closing .x { color: #a65f00; font-weight: 700; }
+.ok-empty { color: #0f5c4a; font-weight: 700; margin: 6px 0 0; }
+.urow { display: grid; grid-template-columns: 110px minmax(0, 1fr) 200px; gap: 12px; align-items: center; padding: 9px 4px; border-top: 1px solid #f0e7da; text-decoration: none; color: inherit; }
+.urow:first-of-type { border-top: 0; } .urow:hover { background: #fbf8f3; }
+.urow .ud { font-weight: 700; } .urow .ud small { display: block; font-weight: 400; color: #6b6257; } .urow .ut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.urow .ub small { font-size: 13px; color: #6b6257; } .urow .bar { display: block; height: 8px; border-radius: 999px; background: #efe9e1; overflow: hidden; margin-bottom: 3px; }
+.urow .bar i { display: block; height: 100%; background: #0c447c; border-radius: 999px; }
+.cact .sp { flex: 1; }
+.ct:nth-child(3) { background: #f1efe8; color: #5c4a3a; } .ct:nth-child(3).on { background: #5c4a3a; color: #fff; }
+.live2 { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #0f5c4a; }
+.live2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #1f9e6b; }
+.btn.on { background: #5c4a3a; color: #fff; box-shadow: none; }
+.tbl th.ck, .tbl td.ck { width: 36px; } .tbl td.ck input, .tbl th.ck input { width: 18px; height: 18px; }
+.tbl tr.selrow td { background: #f3f8fd; } .tbl tr.newrow td { background: #fffaf1; }
+.tag.new { font-size: 11px; font-weight: 800; color: #fff; background: #a65f00; border-radius: 999px; padding: 0 6px; }
+.batch { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #e6f1fb; color: #0c447c; border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; }
+.batch .sp { flex: 1; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; background: #fbf8f3; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.sg b { display: block; margin-bottom: 6px; } .sr { display: grid; grid-template-columns: 120px minmax(0, 1fr) 36px; gap: 8px; align-items: center; font-size: 14px; padding: 2px 0; }
+.sr .sl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sr .sb { height: 10px; background: #efe9e1; border-radius: 999px; overflow: hidden; }
+.sr .sb i { display: block; height: 100%; background: #a65f00; border-radius: 999px; } .sr .sn { text-align: right; font-weight: 700; }
+.panel.notice { box-shadow: inset 0 0 0 2px #cfc3ee; background: #fbfaff; }
+.panel.notice textarea, .panel.notice input[name=subject] { font: inherit; }
+.panel.notice .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.audit { list-style: none; margin: 0; padding: 0; } .audit li { display: grid; grid-template-columns: 96px 130px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid #f0e7da; font-size: 14px; }
+.audit li:first-child { border-top: 0; } .audit .at { color: #6b6257; white-space: nowrap; } .audit .who2 { font-weight: 700; color: #5c4a3a; overflow: hidden; text-overflow: ellipsis; }
+.rmrow { display: flex; gap: 18px; flex-wrap: wrap; } .sw { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; cursor: pointer; } .sw input { width: 20px; height: 20px; }
+@media (max-width: 860px) {
+  .dash { grid-template-columns: 1fr; } .urow { grid-template-columns: 90px minmax(0, 1fr); } .urow .ub { grid-column: 2; }
+  .stats { grid-template-columns: 1fr; } .audit li { grid-template-columns: 1fr; gap: 2px; }
+}

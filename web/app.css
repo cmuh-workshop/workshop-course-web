@@ -146,8 +146,8 @@ h2.sub { font-size: 18px; color: #6b6257; margin: 18px 0 10px; }
 /* 課程頁 */
 .cpage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .cpage .chd { grid-column: 1 / -1; margin: 0; grid-template-columns: auto minmax(0, 1fr); }
-.cside { grid-column: 2; grid-row: 2; position: sticky; top: 12px; }
-.cmain { grid-column: 1; grid-row: 2; min-width: 0; }
+.cpside { grid-column: 2; grid-row: 2; position: sticky; top: 12px; }
+.cpmain { grid-column: 1; grid-row: 2; min-width: 0; }
 .side-q .sq-h { display: flex; justify-content: space-between; align-items: center; }
 .qbig { text-align: center; padding: 8px 0 14px; } .qbig b { font-size: 46px; font-weight: 800; color: #27500a; line-height: 1.1; } .qbig small { font-size: 15px; color: #6b6257; }
 .qbig.full b { color: #8a8780; }
@@ -183,7 +183,7 @@ h2.sub { font-size: 18px; color: #6b6257; margin: 18px 0 10px; }
 .pwa-go { border: 0; background: #0c447c; color: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; }
 .pwa-x { border: 0; background: none; color: #0c447c; font-size: 20px; cursor: pointer; padding: 0 4px; }
 @media (max-width: 860px) {
-  .cpage { grid-template-columns: 1fr; } .cside { grid-column: 1; grid-row: 2; position: static; } .cmain { grid-row: 3; }
+  .cpage { grid-template-columns: 1fr; } .cpside { grid-column: 1; grid-row: 2; position: static; } .cpmain { grid-row: 3; }
   .cc { min-height: 54px; padding: 4px; } .ev .tt, .ev .lf { display: none; } .ev { font-size: 11px; padding: 2px 4px; text-align: center; }
   .cgrid { gap: 3px; } .calv { padding: 10px; }
   .tl { grid-template-columns: 1fr; gap: 0; } .tl li { text-align: left; padding: 0 0 14px 38px; } .tl li::before { top: 0; bottom: 0; left: 12px; right: auto; width: 3px; height: auto; }
