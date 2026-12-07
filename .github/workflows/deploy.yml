@@ -60,6 +60,13 @@ jobs:
             supabase secrets set --project-ref "$PROJECT_REF" LEARNER_TOKEN_SECRET="$S" --yes >/dev/null
             echo "已建立 LEARNER_TOKEN_SECRET"
           fi
+      - name: 設定承辦人登入（網站網址、確認信連結、密碼長度）
+        run: |
+          SITE="https://cmuh-workshop.github.io/workshop-course-web/"
+          curl -sS -f -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"site_url\":\"$SITE\",\"uri_allow_list\":\"${SITE}admin.html\",\"mailer_autoconfirm\":false,\"disable_signup\":false,\"password_min_length\":10,\"external_email_enabled\":true}" \
+            -o /dev/null -w "登入設定已更新（HTTP %{http_code}）\n"
       - name: 部署後台函式
         run: supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
 
