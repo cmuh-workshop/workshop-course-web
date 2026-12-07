@@ -31,6 +31,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - name: 部署工具版本
+        run: supabase --version
       - name: 檢查部署設定（只顯示有無、長度與格式，不顯示內容）
         run: |
           python3 - <<'PY'
