@@ -60,17 +60,8 @@ jobs:
             supabase secrets set --project-ref "$PROJECT_REF" LEARNER_TOKEN_SECRET="$S" --yes >/dev/null
             echo "已建立 LEARNER_TOKEN_SECRET"
           fi
-      - name: 設定承辦人登入（網站網址、確認信連結、密碼長度）
-        run: |
-          SITE="https://cmuh-workshop.github.io/workshop-course-web/"
-          BODY="{\"site_url\":\"$SITE\",\"uri_allow_list\":\"${SITE}admin.html\",\"mailer_autoconfirm\":false,\"password_min_length\":10}"
-          CODE=$(curl -sS -o /tmp/auth.json -w "%{http_code}" -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" -d "$BODY")
-          if [ "$CODE" = "200" ]; then
-            python3 -c "import json; d=json.load(open('/tmp/auth.json')); print('登入設定已更新：', d.get('site_url'), d.get('uri_allow_list'), '確認信', not d.get('mailer_autoconfirm'), '密碼至少', d.get('password_min_length'))"
-          else
-            echo "登入設定更新失敗（HTTP $CODE）："; head -c 400 /tmp/auth.json; echo; exit 1
-          fi
+      # 承辦人登入的網址設定（Site URL、Redirect URLs）在 Supabase 網站手動設定一次：
+      # 部署金鑰沒有「專案設定」寫入權限，刻意不擴大。
       - name: 部署後台函式
         run: supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
 
