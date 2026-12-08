@@ -380,6 +380,107 @@
   }, 15000);
   var app = $('app');
 
+  /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
+  var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',
+    survey_responses: 'SurveyResponses', pre_confirms: 'PreConfirms', lecturer_prep: 'LecturerPrep', materials: 'Materials', lecturer_replies: 'LecturerReplies' };
+  var LEGACY_TEXT = { lecturers: '講師', courses: '課程', sessions: '單元', registrations: '報名', attendance: '出席', survey_responses: '課後問卷',
+    pre_confirms: '課前確認單', lecturer_prep: '講師課前確認', materials: '講義', lecturer_replies: '講師回覆' };
+  window.wcpLoadXlsx = function () { return loadXlsx(); };
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = function () { ok(window.XLSX); }; sc.onerror = function () { no(new Error('讀取 Excel 的元件載入失敗，請檢查網路後再試')); };
+      document.head.appendChild(sc);
+    });
+  }
+  // 讀一個分頁：日期／時間儲存格用 Excel 序號自行換算（不經時區），其餘照文字
+  function readSheet(X, ws) {
+    if (!ws || !ws['!ref']) return [];
+    var rg = X.utils.decode_range(ws['!ref']), p2 = function (n) { return ('0' + n).slice(-2); };
+    var val = function (c) {
+      if (!c) return '';
+      if (c.t === 'n' && c.z && X.SSF.is_date(c.z)) {
+        var days = Math.floor(c.v), mins = Math.round((c.v - days) * 1440);
+        if (mins === 1440) { days++; mins = 0; }
+        var hm = p2(Math.floor(mins / 60)) + ':' + p2(mins % 60);
+        if (days === 0) return hm;
+        var d = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+        var ymd = d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+        return mins ? ymd + ' ' + hm : ymd;
+      }
+      if (c.t === 'b') return c.v ? 'TRUE' : 'FALSE';
+      return c.v === null || c.v === undefined ? '' : String(c.v);
+    };
+    var head = [];
+    for (var cc = rg.s.c; cc <= rg.e.c; cc++) head.push(String(val(ws[X.utils.encode_cell({ r: rg.s.r, c: cc })])).trim());
+    var out = [];
+    for (var r = rg.s.r + 1; r <= rg.e.r; r++) {
+      var o = {}, any = false;
+      for (var c2 = rg.s.c; c2 <= rg.e.c; c2++) {
+        if (!head[c2 - rg.s.c]) continue;
+        var v = val(ws[X.utils.encode_cell({ r: r, c: c2 })]); o[head[c2 - rg.s.c]] = v; if (v !== '') any = true;
+      }
+      if (any) out.push(o);
+    }
+    return out;
+  }
+  window.wcpReadSheet = readSheet;
+  function legacyCard() {
+    var L = S.legacy || {};
+    var head = '<div class="row" style="justify-content:space-between"><h2 style="margin:0;font-size:17px">從舊系統匯入</h2><button class="btn sm ghost" data-act="wcpLegacyClose">關閉</button></div>';
+    var how = '<p class="small muted" style="margin:0">1. 開啟舊系統的試算表「工作坊課程平台」，選「檔案 → 下載 → Microsoft Excel（.xlsx）」。2. 在下方選擇下載的檔案，確認內容後按「開始匯入」。' +
+      '可以重複匯入：已搬過的不會重複建立，報名狀態會更新成舊系統最新的樣子；不會寄任何通知信。新平台已有的課程（例如 C2026-002）保留新平台的課程與報名。</p>';
+    var body = '';
+    if (L.busy) body = '<div class="empty">' + e(L.busy) + '</div>';
+    else if (L.result) {
+      var r = L.result;
+      body = '<div class="alert ok" role="status">匯入完成：新課程 ' + r.courses + ' 門（' + e((r.new_courses || []).join('、') || '無') + '）、單元 ' + r.sessions + '、新講師 ' + r.lecturers +
+        '、報名新增 ' + r.registrations + ' 筆（更新 ' + r.registrations_updated + ' 筆）、出席 ' + r.attendance + '、課後問卷 ' + r.survey_responses + '、課前確認單 ' + r.pre_confirms +
+        '、講師課前確認 ' + r.lecturer_prep + '、講義 ' + r.materials + '</div>' +
+        ((r.skipped || []).length ? '<ul class="small">' + r.skipped.map(function (x) { return '<li>' + e(x.course_id + ' ' + x.title) + '：' + e(x.reason) + '</li>'; }).join('') + '</ul>' : '');
+    } else if (L.data) {
+      var d = L.data;
+      body = '<div class="small"><b>' + e(L.file) + '</b>　' + Object.keys(LEGACY_SHEETS).map(function (k) { return LEGACY_TEXT[k] + ' ' + (d[k] || []).length; }).join('・') + '</div>' +
+        '<div class="table-wrap"><table><thead><tr><th>課程</th><th>名稱</th><th>上課日</th><th>報名</th><th>新平台</th></tr></thead><tbody>' +
+        (d.courses || []).map(function (c) {
+          var dates = (d.sessions || []).filter(function (s) { return s.course_id === c.course_id; }).map(function (s) { return String(s.date).slice(0, 10); }).join('、');
+          var n = (d.registrations || []).filter(function (r) { return r.course_id === c.course_id; }).length;
+          var has = (S.courses || []).some(function (x) { return x.course_id === c.course_id; });
+          return '<tr><td>' + e(c.course_id) + '</td><td>' + e(c.title) + '</td><td>' + e(dates) + '</td><td>' + n + '</td><td>' + (has ? '已有，保留新平台版本' : '新搬入') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="row"><button class="btn primary" data-act="wcpLegacyGo">開始匯入</button><button class="btn" data-act="wcpLegacyReset">重新選擇檔案</button></div>';
+    } else body = '<label class="f"><span>舊系統試算表（.xlsx）</span><input type="file" id="legacy-file" accept=".xlsx"></label>';
+    return '<div class="card stack" id="wcp-legacy">' + head + how + (L.err ? '<div class="alert err">' + e(L.err) + '</div>' : '') + body + '</div>';
+  }
+  var renderList1 = window.renderList;
+  window.renderList = function () {
+    renderList1.apply(this, arguments);
+    var bar = document.querySelector('.topbar2');
+    if (bar && !bar.querySelector('[data-act="wcpLegacy"]')) {
+      var b = document.createElement('button'); b.className = 'btn' + (S.showLegacy ? ' on' : ''); b.setAttribute('data-act', 'wcpLegacy'); b.textContent = '舊系統匯入';
+      var ref = bar.querySelector('[data-act="staffImport"]'); if (ref) ref.after(b); else bar.appendChild(b);
+    }
+    if (S.showLegacy) {
+      var pills = document.querySelector('.fp2s');
+      if (pills && !document.getElementById('wcp-legacy')) pills.insertAdjacentHTML('beforebegin', legacyCard());
+      var f = document.getElementById('legacy-file');
+      if (f) f.onchange = function () {
+        var file = f.files[0]; if (!file) return;
+        S.legacy = { busy: '讀取檔案中…' }; window.renderList();
+        Promise.all([loadXlsx(), file.arrayBuffer()]).then(function (r) {
+          var wb = r[0].read(r[1], { type: 'array', cellNF: true }), data = {}, miss = [];
+          Object.keys(LEGACY_SHEETS).forEach(function (k) {
+            var ws = wb.Sheets[LEGACY_SHEETS[k]];
+            if (!ws) { if (k === 'courses' || k === 'registrations') miss.push(LEGACY_SHEETS[k]); data[k] = []; return; }
+            data[k] = readSheet(r[0], ws);
+          });
+          if (miss.length) throw new Error('這個檔案找不到分頁：' + miss.join('、') + '（請確認是舊系統的「工作坊課程平台」試算表）');
+          S.legacy = { data: data, file: file.name }; window.renderList();
+        }).catch(function (er) { S.legacy = { err: er.message || String(er) }; window.renderList(); });
+      };
+    }
+  };
   /* ---------- 修改報名：員工代號可更正（填錯或名冊找不到時） ---------- */
   var renderCourse1 = window.renderCourse;
   window.renderCourse = function () {
@@ -483,6 +584,18 @@
     }
     if (act === 'exportResp') {
       API.api_exportBoard('', el.getAttribute('data-id')).then(function (r) { window.downloadText(r.filename, r.csv, 'text/csv;charset=utf-8'); }, window.showError);
+      return;
+    }
+    if (act === 'wcpLegacy') { S.showLegacy = !S.showLegacy; if (!S.showLegacy) S.legacy = null; window.renderList(); return; }
+    if (act === 'wcpLegacyClose') { S.showLegacy = false; S.legacy = null; window.renderList(); return; }
+    if (act === 'wcpLegacyReset') { S.legacy = null; window.renderList(); return; }
+    if (act === 'wcpLegacyGo') {
+      var data = S.legacy && S.legacy.data; if (!data) return;
+      S.legacy = { busy: '匯入中，請稍候（約 10–30 秒）…', file: S.legacy.file }; window.renderList();
+      A.rpc('admin_lg_legacy_import', { p: data }).then(function (r) {
+        S.legacy = { result: r }; window.toast('舊系統資料已匯入');
+        window.loadList();
+      }, function (er) { S.legacy = { err: (er.details && er.details.join('、')) || er.message }; window.renderList(); });
       return;
     }
     if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }
