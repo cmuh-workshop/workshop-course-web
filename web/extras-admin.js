@@ -175,6 +175,19 @@
   window.exportTab = function () { return soon('匯出', '時數清冊、評鑑匯出與結案報告，'); };
   window.lecturerCloseCard = function () { return ''; };
   window.svAiCard = function () { return ''; };  // AI 整理意見：轉換後再開放
+  // 課後問卷填寫期間：承辦人可設定整個單元的開放與截止時間（空白開放時間＝單元開始時）
+  var surveyTab0 = window.surveyTab;
+  window.surveyTab = function () {
+    var html = surveyTab0.apply(this, arguments), t = S.sv;
+    if (!t || S.svEdit) return html;
+    var dt = function (v) { return v ? String(v).replace(' ', 'T') : ''; };
+    var row = '<div class="row sv-win" style="align-items:flex-end;gap:10px">' +
+      '<label class="f" style="max-width:230px"><span>開放填寫</span><input type="datetime-local" id="sv-open" value="' + e(dt(t.open_at)) + '"></label>' +
+      '<label class="f" style="max-width:230px"><span>截止</span><input type="datetime-local" id="sv-due" value="' + e(dt(t.due_at)) + '"></label>' +
+      '<button class="btn sm primary" data-act="wcpSvWin">儲存填寫期間</button>' +
+      '<span class="small muted">目前第 ' + t.version + ' 版．' + (t.open_custom ? '' : '開放時間預設為單元開始時．') + '個別學員仍可在下方延長</span></div>';
+    return html.replace(/<div class="row"><span class="small muted">截止 [^<]*．目前第 \d+ 版<\/span><\/div>/, row);
+  };
   window.lecturerPrepCard = function () {
     var rows = S.lecDash || [];
     if (!rows.length) return '';
@@ -421,6 +434,16 @@
       API.api_sendNotice('', S.detail.course.course_id, n.subject, n.body, n.wait).then(function (r) {
         S.wcpNt = null; S.wcpPanel = null; window.toast('公告信已排入寄送：' + r.count + ' 封，約 1 分鐘內寄出'); window.renderCourse();
       }, function (er) { el.disabled = false; el.textContent = '寄出公告信'; window.showError(er); });
+      return;
+    }
+    if (act === 'wcpSvWin') {
+      var o = $('sv-open').value.replace('T', ' '), d = $('sv-due').value.replace('T', ' ');
+      if (!d) return window.toast('請填截止時間');
+      el.disabled = true;
+      API.api_surveyWindow('', S.svSid, o, d).then(function (r) {
+        S.sv.open_at = r.open_at; S.sv.due_at = r.due_at; S.sv.open_custom = !!o; window.renderCourse();
+        window.toast('已更新填寫期間：' + r.open_at + ' ～ ' + r.due_at);
+      }, function (er) { el.disabled = false; window.showError({ message: (er.details && er.details.join('、')) || er.message }); });
       return;
     }
     if (act === 'wcpCsvSel') {

@@ -386,7 +386,7 @@
         return { version: v, current: v === current, responses: byV[v].length, questions: qs.map(function (q) { return questionStats(q, byV[v]); }), comments: comments(qs, byV[v]) };
       });
       var checked = svCheckedIn(d), denom = Number(s.denom) || checked;
-      return { session_id: s.session_id, session_title: s.title || ('第 ' + s.seq + ' 單元'), due_at: s.due_at, checked_in: checked,
+      return { session_id: s.session_id, session_title: s.title || ('第 ' + s.seq + ' 單元'), due_at: s.due_at, open_at: s.open_at, open_custom: !!s.open_custom, checked_in: checked,
         denom: denom, denom_source: s.denom ? '實到人數（手動設定）' : '簽到人數', responses: rows.length,
         rate: denom ? Math.round(rows.length / denom * 1000) / 10 : 0, tag_counts: tagCounts, kpi: kpi(s.questions || [], byV[current]), legacy_unit: 0,
         questions: s.questions || [], version: current, versions: versions };
@@ -429,6 +429,7 @@
   API.api_surveyRemind = function (t, sid, ids, subject, body) {
     return rpc('admin_lg_survey_remind', { p_session: sid, p_regs: ids || [], p_subject: subject, p_body: body, p_link: svLink(sid) });
   };
+  API.api_surveyWindow = function (t, sid, open, due) { return rpc('admin_lg_survey_window', { p_session: sid, p_open: str(open), p_due: str(due) }); };
   API.api_surveyDenominator = function (t, sid, n) { return rpc('admin_lg_survey_denom', { p_session: sid, p_n: Math.floor(Number(n) || 0) }); };
   API.api_surveyReset = function (t, sid) { return rpc('admin_lg_survey_reset', { p_session: sid }); };
   API.api_reopenSurvey = function (t, sid, empId, date) { return rpc('admin_lg_survey_reopen', { p_session: sid, p_emp: empId, p_date: date }); };
