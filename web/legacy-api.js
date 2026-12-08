@@ -251,4 +251,8 @@
   window.google = window.google || {};
   window.google.script = { run: runner(null, null), url: null };
   window.WCP_API = API; // 新功能（即時名額等）直接用
+  // 可加到手機主畫面：只快取畫面，不快取報名資料
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* 不影響使用 */ }); });
+  }
 })();

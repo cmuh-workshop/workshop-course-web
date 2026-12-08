@@ -1,5 +1,5 @@
 // 加到主畫面用：網頁一律先從網路取得最新版本，沒有網路時才用上次存下的畫面（不快取任何報名資料）
-var CACHE = 'wcp-shell-v1', SHELL = ['./', './index.html', './app.css', './app.js', './config.js', './manifest.webmanifest', './icon-192.png'];
+var CACHE = 'wcp-shell-v2', SHELL = ['./', './index.html', './register.html', './my.html', './legacy-api.js', './catalog.js', './wcp-pages.js', './extras-home.js', './extras-register.js', './extras-my.js', './config.js', './manifest.webmanifest', './icon-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
