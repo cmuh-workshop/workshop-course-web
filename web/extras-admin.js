@@ -770,8 +770,8 @@
     window.toast('圖片上傳中…');
     rtUpload(file).then(function (u) { q.insertEmbed(at, 'image', u, 'user'); q.setSelection(at + 1); window.toast('已插入圖片'); }, function (er) { window.toast(er.message); });
   }
-  var renderForm0 = window.renderForm;
-  if (renderForm0) window.renderForm = function () { var r = renderForm0.apply(this, arguments); rtMount(); return r; };
+  var rtRenderForm0 = window.renderForm;
+  if (rtRenderForm0) window.renderForm = function () { var r = rtRenderForm0.apply(this, arguments); rtMount(); return r; };
 
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',
