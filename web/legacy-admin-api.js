@@ -291,6 +291,106 @@
     });
   };
 
+  /* ---------- 迷你 Excel 產生器：sheets = [{ name, rows: [[...]] }]，第一列為表頭（粗體、凍結） ---------- */
+  window.wcpXlsx = function (sheets) {
+    var enc = new TextEncoder();
+    var x = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''); };
+    var col = function (i) { var s = ''; i++; while (i) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
+    var sheetXml = function (rows) {
+      var w = [];
+      rows.forEach(function (r) { r.forEach(function (v, i) { var l = String(v == null ? '' : v).length; w[i] = Math.min(60, Math.max(w[i] || 6, l * 1.6 + 2)); }); });
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+        (w.length ? '<cols>' + w.map(function (n, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.round(n) + '" customWidth="1"/>'; }).join('') + '</cols>' : '') +
+        '<sheetData>' + rows.map(function (r, ri) {
+          return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
+            var ref = col(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : '';
+            if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
+            if (v == null || v === '') return '';
+            return '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + x(v) + '</t></is></c>';
+          }).join('') + '</row>';
+        }).join('') + '</sheetData></worksheet>';
+    };
+    var files = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+        sheets.map(function (s, i) { return '<sheet name="' + x(String(s.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+        '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>']
+    ].concat(sheets.map(function (s, i) { return ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s.rows)]; }));
+    // ZIP（不壓縮）
+    var T = window.wcpXlsx.crcT || (window.wcpXlsx.crcT = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })());
+    var crc = function (b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    var parts = [], central = [], off = 0;
+    var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; }, u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = enc.encode(f[1]), c = crc(data);
+      var common = [].concat(u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c), u32(data.length), u32(data.length), u16(name.length), u16(0));
+      var head = new Uint8Array([0x50, 0x4b, 3, 4].concat(common));
+      parts.push(head, name, data);
+      central.push(new Uint8Array([0x50, 0x4b, 1, 2].concat(u16(20), common, u16(0), u16(0), u16(0), u32(0), u32(off))), name);
+      off += head.length + name.length + data.length;
+    });
+    var cdSize = central.reduce(function (n, b) { return n + b.length; }, 0);
+    var end = new Uint8Array([0x50, 0x4b, 5, 6].concat(u16(0), u16(0), u16(files.length), u16(files.length), u32(cdSize), u32(off), u16(0)));
+    return new Blob(parts.concat(central, [end]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  };
+
+  /* ---------- 匯出：時數清冊（CSV）、評鑑匯出（Excel，瀏覽器直接產生） ---------- */
+  var ST_TEXT = { ok: '符合', not_ok: '未達 80%', in: '已簽到、未簽退', absent: '未到' };
+  function hoursData(f) { return rpc('admin_lg_hours', { p_course: f.course_id || null, p_from: f.from || null, p_to: f.to || null }); }
+  var ROSTER_HEAD = ['員工代號', '姓名', '單位', '職類', '信箱', '課程代碼', '課程名稱', '單元', '日期', '時間', '認證類別', '認證項目', '單元時數',
+    '出席狀態', '簽到時間', '簽退時間', '在場分鐘', '是否符合', '核給時數', '課後問卷'];
+  function certLabel(k) { var c = (window.WCP_CATALOG || {}).CERT_CATALOG || {}; return c[k] ? c[k].label : k || ''; }
+  function rosterRows(d) {
+    var by = {}; d.sessions.forEach(function (s) { by[s.session_id] = s; });
+    return d.rows.map(function (r) {
+      var s = by[r.session_id] || {};
+      return [r.emp_id, r.name, r.unit, String(r.job_category || '').replace(/（.*）$/, ''), r.email, s.course_id, s.course_title,
+        s.unit_label || s.session_title || '', s.date, s.time, certLabel(s.cert_category), s.cert_item, Number(s.hours) || 0,
+        ST_TEXT[r.state] || r.state, r.check_in, r.check_out, r.minutes === '' ? '' : Number(r.minutes), r.qualified ? '是' : '否', Number(r.earned) || 0,
+        r.survey_done ? '已填' : '未填'];
+    });
+  }
+  API.api_hoursRoster = function (t, f) {
+    return hoursData(f).then(function (d) {
+      var lines = [ROSTER_HEAD.map(csvCell).join(',')].concat(rosterRows(d).map(function (r) { return r.map(csvCell).join(','); }));
+      return { filename: (f.course_id || f.from + '_' + f.to) + '_時數清冊.csv', csv: '﻿' + lines.join('\r\n') + '\r\n', count: d.rows.length };
+    });
+  };
+  API.api_evaluationExport = function (t, f) {
+    return hoursData(f).then(function (d) {
+      if (!d.sessions.length) { var e = new Error('這段期間沒有已發布課程的單元'); e.details = [e.message]; throw e; }
+      var pct = function (a, b) { return b ? Math.round(a / b * 1000) / 10 : ''; };
+      var list = [['日期', '時間', '課程代碼', '課程名稱', '單元', '認證類別', '認證項目', '單元時數', '報名人數', '出席人數', '符合時數人數', '出席率 %', '問卷回收', '回收率 %（以出席計）', '滿意度平均（1–5）']]
+        .concat(d.sessions.map(function (s) {
+          return [s.date, s.time, s.course_id, s.course_title, s.unit_label || s.session_title || '', certLabel(s.cert_category), s.cert_item, Number(s.hours) || 0,
+            s.registered, s.attended, s.qualified, pct(s.attended, s.registered), s.responses, pct(s.responses, s.attended), s.satisfaction == null ? '' : Number(s.satisfaction)];
+        }));
+      var ppl = {}, order = [];
+      d.rows.forEach(function (r) {
+        var k = r.emp_id; if (!ppl[k]) { ppl[k] = [r.emp_id, r.name, r.unit, String(r.job_category || '').replace(/（.*）$/, ''), 0, 0, 0, 0]; order.push(k); }
+        var p = ppl[k]; p[4]++; if (r.state !== 'absent') p[5]++; if (r.qualified) p[6]++; p[7] = Math.round((p[7] + (Number(r.earned) || 0)) * 100) / 100;
+      });
+      var sum = [['員工代號', '姓名', '單位', '職類', '報名單元數', '出席單元數', '符合單元數', '核給時數合計']].concat(order.map(function (k) { return ppl[k]; }));
+      var blob = window.wcpXlsx([
+        { name: '課程清單', rows: list }, { name: '出席與時數', rows: [ROSTER_HEAD].concat(rosterRows(d)) }, { name: '個人時數彙總', rows: sum }]);
+      return { blob: blob, filename: '評鑑匯出_' + (f.course_id ? f.course_id : f.from + '_' + f.to) + '.xlsx', sessions: d.sessions.length };
+    });
+  };
+
   /* ---------- 課後問卷：統計沿用舊系統 SurveyService 的算法（資料由 admin_lg_survey_raw 一次取回） ---------- */
   var SV_TYPES = ['text', 'single', 'scale', 'prepost', 'textarea'];
   function svRaw(sid) { return rpc('admin_lg_survey_raw', { p_session: sid }); }

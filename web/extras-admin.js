@@ -172,7 +172,21 @@
   };
   // 出席分頁的連結：舊系統是「網址?page=qr」，新平台由 index.html 轉到對應的檔案
   window.siteBase = function () { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); };
-  window.exportTab = function () { return soon('匯出', '時數清冊、評鑑匯出與結案報告，'); };
+  window.exportTab = function () {
+    var d = S.detail, dates = d.sessions.map(function (s) { return s.date; }).filter(String).sort();
+    var from = S.evFrom || dates[0] || '', to = S.evTo || dates[dates.length - 1] || '';
+    var h = function (t) { return '<h2 style="font-size:16px;margin:0">' + t + '</h2>'; };
+    return '<div class="card stack">' + h('時數清冊') +
+        '<p class="small muted" style="margin:0">這門課每位報名者每個單元一列：員工代號、姓名、單位、職類、課程、單元、日期、認證類別、單元時數、簽到簽退時間、在場分鐘、是否符合（在場達 80%）、核給時數、問卷是否已填。未到的人也會列出，核給 0 小時。</p>' +
+        '<div><button class="btn primary" data-act="roster">下載時數清冊（CSV）</button></div></div>' +
+      '<div class="card stack">' + h('評鑑匯出') +
+        '<p class="small muted" style="margin:0">下載一份 Excel：「課程清單」（各單元報名、出席、符合人數、出席率、問卷回收率、滿意度平均）、「出席與時數」（同時數清冊）、「個人時數彙總」（每人核給時數合計）。取消勾選「只含這門課」可匯出起訖日期間的所有課程。</p>' +
+        '<div class="row"><label class="f" style="max-width:180px"><span>起日</span><input type="date" id="ev-from" value="' + e(from) + '"></label>' +
+        '<label class="f" style="max-width:180px"><span>迄日</span><input type="date" id="ev-to" value="' + e(to) + '"></label>' +
+        '<label class="toggle"><input type="checkbox" id="ev-only"' + (S.evAll ? '' : ' checked') + '>只含這門課</label></div>' +
+        '<div><button class="btn primary" data-act="wcpEvExport">下載評鑑匯出（Excel）</button></div></div>' +
+      soon('結案報告', '課程基本資料、出席與時數、問卷統計整理成文件，');
+  };
   window.lecturerCloseCard = function () { return ''; };
   window.svAiCard = function () { return ''; };  // AI 整理意見：轉換後再開放
   // 課後問卷填寫期間：承辦人可設定整個單元的開放與截止時間（空白開放時間＝單元開始時）
@@ -463,6 +477,18 @@
         S.sv.open_at = r.open_at; S.sv.due_at = r.due_at; S.sv.open_custom = !!o; window.renderCourse();
         window.toast('已更新填寫期間：' + r.open_at + ' ～ ' + r.due_at);
       }, function (er) { el.disabled = false; window.showError({ message: (er.details && er.details.join('、')) || er.message }); });
+      return;
+    }
+    if (act === 'wcpEvExport') {
+      S.evFrom = $('ev-from').value; S.evTo = $('ev-to').value; S.evAll = !$('ev-only').checked;
+      var f = S.evAll ? { from: S.evFrom, to: S.evTo } : { course_id: S.detail.course.course_id };
+      if (S.evAll && (!f.from || !f.to)) return window.toast('請選擇起訖日期');
+      el.disabled = true; el.textContent = '產生中…';
+      API.api_evaluationExport('', f).then(function (r) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.filename; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        window.toast('已下載（' + r.sessions + ' 個單元）'); window.renderCourse();
+      }, function (er) { window.renderCourse(); window.showError({ message: (er.details && er.details.join('、')) || er.message }); });
       return;
     }
     if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }
