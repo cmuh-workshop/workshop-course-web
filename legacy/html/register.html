@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+</head>
+<body>
+<div class="wrap pub" id="app" data-base="<?= data.base ?>" data-c="<?= data.c ?>">
+  <div class="empty">載入中…</div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var COURSE_ID = app.getAttribute('data-c') || '';
+var info = null, busy = false;
+
+function bar() {
+  return '<div class="brandbar"><a href="' + esc(pageUrl('home')) + '">← 所有課程</a><span class="row">' + (loggedIn() ? whoHtml() : '') +
+    '<a class="btn sm" href="' + esc(pageUrl('my')) + '">我的學習專區</a></span></div>';
+}
+// 課程表：課程名稱、日期、時間、認證、講師、報名期間、剩餘名額
+function courseHtml() {
+  var c = info.course, ss = info.sessions, multi = ss.length > 1;
+  var rule = (c.audience_rule.job_categories || []).concat(c.audience_rule.units || []);
+  var row = function (k, v) { return v ? '<tr><th scope="row">' + esc(k) + '</th><td>' + v + '</td></tr>' : ''; };
+  var each = function (fn) {
+    return ss.map(function (s) { var v = fn(s); return v ? '<div class="unit">' + (multi ? '<span class="sub">第 ' + esc(s.seq) + ' 單元</span>' : '') + v + '</div>' : ''; }).join('');
+  };
+  var dates = each(function (s) { return esc(dateWk(s.date) || '日期待定'); });
+  var times = each(function (s) { return esc(s.start_time ? s.start_time + '-' + s.end_time : '—') + (s.hours ? '<span class="sub">' + esc(s.hours) + ' 小時</span>' : ''); });
+  var units = multi ? each(function (s) { return esc(s.title); }) : '';
+  var lect = each(function (s) { return s.lecturers ? esc(s.lecturers) : ''; });
+  return '<div class="card ct-wrap"><table class="ct"><tbody>' +
+      row('課程名稱', '<strong>' + esc(c.title) + '</strong>') +
+      row('課程日期', dates) +
+      row('課程時間', times) +
+      (multi ? row('單元', units) : '') +
+      row('課程認證', esc(c.cert_text || '')) +
+      row('課程講師', lect) +
+      row('上課方式', esc([MODE_TEXT[c.mode] || '', c.venue || ''].filter(String).join('．'))) +
+      row('報名對象', esc(rule.join('、'))) +
+      row('報名期間', esc((c.reg_open_at || '—') + ' ～ ' + (c.reg_close_at || '—'))) +
+      row('剩餘名額', '<div class="seats-cell">' + esc(Math.max(0, c.seats_left)) + ' <small>/ ' + esc(c.capacity) + '</small></div>') +
+    '</tbody></table>' +
+    (c.description ? '<div class="ct-desc">' + esc(c.description) + '</div>' : '') + '</div>';
+}
+function formHtml(err) {
+  var me = getMe(), c = info.course;
+  if (info.window === 'not_open') return '<div class="alert warn">報名尚未開放，開放時間：' + esc(c.reg_open_at) + '</div>';
+  if (info.window === 'closed') return '<div class="alert warn">報名已截止</div>';
+  var full = c.seats_left <= 0;
+  if (full && !c.waitlist_on) return '<div class="alert warn">名額已滿</div>';
+  if (!loggedIn()) return loginFormHtml(err, '填寫報名資料');
+  if (me.verified && me.unit && me.job) { // 全院名冊相符：只顯示個人資料，按「我要報名」即可
+    var r = function (k, v) { return '<div class="pf-row"><span class="pf-k">' + k + '</span><span class="pf-v">' + esc(v || '—') + '</span></div>'; };
+    return '<form id="f" class="card stack pf" novalidate><h2 class="pf-h">報名資料</h2>' +
+      (full ? '<div class="alert warn">名額已滿，送出後會登記為候補，有人取消時依序遞補並寄信通知。</div>' : '') +
+      (err ? errorHtml(err) : '') +
+      '<div class="pf-box">' + r('員工代號', me.emp_id) + r('姓名', me.name) + r('院內信箱', me.email) + r('單位', me.unit) + r('職稱', me.title) + '</div>' +
+      '<p class="small muted" style="margin:0">資料由全院名冊帶入；送出後由承辦人審核，通過後會寄報名確認信到院內信箱。</p>' +
+      '<button class="cl-go pf-go" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '送出中…' : (full ? '確認候補' : '確認報名')) + '</button></form>';
+  }
+  return '<form id="f" class="card stack" novalidate><h2 style="font-size:17px;margin:0">' + (full ? '登記候補' : '我要報名') + '</h2>' +
+    (full ? '<div class="alert warn">名額已滿，送出後會登記為候補，有人取消時依序遞補並寄信通知。</div>' : '') +
+    (err ? errorHtml(err) : '') +
+    '<div class="grid2">' +
+    '<div class="f"><span class="small muted">報名者</span><div>' + esc(me.name) + '（' + esc(me.emp_id) + '）<div class="small muted">' + esc(me.email) + '</div></div></div>' +
+    field('unit', '單位', me.unit, 'text') +
+    '<label class="f"><span>職類</span><select name="job_category"><option value="">請選擇</option>' +
+      info.job_categories.map(function (j) { return '<option' + (j === me.job_category ? ' selected' : '') + '>' + esc(j) + '</option>'; }).join('') + '</select></label>' +
+    '</div>' +
+    '<p class="small muted" style="margin:0">送出後由承辦人審核，審核通過會寄報名確認信到您的院內信箱。</p>' +
+    '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '送出中…' : (full ? '登記候補' : '送出報名')) + '</button></form>';
+}
+function field(name, label, val, type) {
+  return '<label class="f"><span>' + esc(label) + '</span><input type="' + type + '" name="' + name + '" value="' + esc(val || '') + '" autocomplete="off"></label>';
+}
+function render(err) { app.innerHTML = bar() + '<div class="stack">' + courseHtml() + formHtml(err) + '</div>'; bind(); }
+function bind() {
+  bindLogin(function () { render(); }, function (e) { render(e); });
+  var f = document.getElementById('f'); if (!f) return;
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault(); if (busy) return;
+    var me = getMe(), input = { course_id: COURSE_ID, emp_id: me.emp_id, name: me.name, email: me.email };
+    if (f.elements.unit) ['unit', 'job_category'].forEach(function (k) { input[k] = f.elements[k].value.trim(); });
+    else { input.unit = ''; input.job_category = me.job || ''; } // 名冊帶入（伺服器端再以名冊補齊單位）
+    busy = true; render();
+    call('pub_register', input).then(function (r) {
+      busy = false;
+      if (f.elements.unit) setMe(Object.assign(getMe(), { unit: input.unit, job_category: input.job_category }));
+      done(r);
+    }, function (e) {
+      busy = false;
+      if (e.code === 'FULL' || e.code === 'CLOSED') return load(e);
+      render(e);
+      var f2 = document.getElementById('f');
+      if (f2) ['unit', 'job_category'].forEach(function (k) { var el = f2.elements[k]; if (el) el.value = input[k]; });
+    });
+  });
+}
+function done(r) {
+  if (r.status === 'pending') {
+    app.innerHTML = bar() + '<div class="card big-ok stack"><div class="mark">📨</div>' +
+      '<h1 style="font-size:20px;margin:0">已送出報名，待承辦人審核</h1>' +
+      '<p class="muted">' + esc(info.course.title) + '<br>審核通過後會寄報名確認信到您的院內信箱。</p>' +
+      '<div class="row" style="justify-content:center"><a class="btn primary" href="' + esc(pageUrl('my')) + '">前往我的學習專區</a></div></div>';
+    return;
+  }
+  var waiting = r.status === 'waitlisted';
+  app.innerHTML = bar() + '<div class="card big-ok stack"><div class="mark">' + (waiting ? '⏳' : '✅') + '</div>' +
+    '<h1 style="font-size:20px;margin:0">' + (waiting ? '已登記候補（第 ' + esc(r.waitlist_no) + ' 位）' : '報名成功') + '</h1>' +
+    '<p class="muted">' + esc(info.course.title) + '<br>確認信已寄到您的院內信箱。' + (waiting ? '有名額釋出時會依序遞補並寄信通知。' : '') + '</p>' +
+    '<div class="row" style="justify-content:center"><a class="btn primary" href="' + esc(pageUrl('my')) + '">前往我的學習專區</a></div></div>';
+}
+function load(err) {
+  call('pub_courseInfo', COURSE_ID).then(function (d) { info = d; render(err); },
+    function (e) { app.innerHTML = bar() + errorHtml(e.code === 'NOT_FOUND' ? { message: '找不到這門課程，請確認網址是否正確' } : e); });
+}
+if (!COURSE_ID) app.innerHTML = bar() + errorHtml({ message: '網址缺少課程編號' }); else load();
+</script>
+</body>
+</html>

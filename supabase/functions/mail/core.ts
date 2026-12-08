@@ -150,7 +150,7 @@ export async function icsUrl(d: Deps, regId: string): Promise<string> {
   return fnBase(d.env) + '/ics?r=' + encodeURIComponent(regId) + '&s=' + await sign(d.env.key, 'ics|' + regId, 22);
 }
 function linksFor(d: Deps, courseId: string) {
-  return { my: d.env.site + '#my', course: d.env.site + '#c/' + encodeURIComponent(courseId) };
+  return { my: d.env.site + 'my.html', course: d.env.site + 'register.html?cid=' + encodeURIComponent(courseId) };
 }
 
 // 依佇列資料組成一封信（測試信用示範資料）
@@ -160,7 +160,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     const data = sample(k, m.to_name);
     const { subject, html } = render(data, { ...linksFor(d, ''), ics: fnBase(d.env) + '/ics?sample=1' }, { test: true });
     const att = k === 'reg_ok' || k === 'promoted' || k === 'reminder'
-      ? { name: 'course.ics', type: 'text/calendar', text: buildIcs('SAMPLE', data.course, data.sessions, d.env.site + '#my') } : undefined;
+      ? { name: 'course.ics', type: 'text/calendar', text: buildIcs('SAMPLE', data.course, data.sessions, d.env.site + 'my.html') } : undefined;
     return { to: m.to_email, cc: '', subject, html, att };
   }
   if (!m.course) return { to: m.to_email, cc: '', subject: '', html: '', skip: '這筆報名已被刪除，未寄出' };
@@ -186,11 +186,11 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     // 一鍵登入：3 天內有效、只能用一次（資料庫只存雜湊）
     const tok = randomToken();
     await d.db('wcp_login_link_new', [await sha256hex(tok), m.reg_id]);
-    links.my = d.env.site + '#my/k=' + tok;
+    links.my = d.env.site + 'my.html?tok=' + tok;
   }
   const { subject, html } = render(data, links);
   const att = withIcs && data.sessions.some((s) => s.date)
-    ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + '#my') } : undefined;
+    ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + 'my.html') } : undefined;
   return { to: m.to_email, cc: String(m.alt_email || '').toLowerCase(), subject, html, att };
 }
 
@@ -268,11 +268,11 @@ export async function queueTest(d: Deps, adminEmail: string, kind: string, name:
 export async function ics(d: Deps, q: URLSearchParams): Promise<{ status: number; body: string }> {
   if (q.get('sample') === '1') {
     const s = sample('reg_ok', '');
-    return { status: 200, body: buildIcs('SAMPLE', s.course, s.sessions, d.env.site + '#my') };
+    return { status: 200, body: buildIcs('SAMPLE', s.course, s.sessions, d.env.site + 'my.html') };
   }
   const reg = String(q.get('r') || '').slice(0, 40);
   if (!reg || !(await verifySig(d.env.key, 'ics|' + reg, q.get('s') || '', 22))) return { status: 404, body: '找不到行事曆' };
   const x = await d.db('wcp_mail_ics', [reg]);
   if (!x || x.status === 'cancelled') return { status: 404, body: '這筆報名已取消' };
-  return { status: 200, body: buildIcs(reg, x.course, x.sessions, d.env.site + '#my') };
+  return { status: 200, body: buildIcs(reg, x.course, x.sessions, d.env.site + 'my.html') };
 }

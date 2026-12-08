@@ -1,0 +1,254 @@
+// 舊系統版面移植：把舊頁面呼叫的 google.script.run.pub_xxx(...) 轉給新平台（Supabase 資料庫與後台函式），
+// 並把回傳資料整理成舊頁面原本的格式。舊頁面（index／register／my）的畫面與互動程式不需要改。
+(function () {
+  'use strict';
+  var CFG = window.APP_CONFIG || {};
+  var CAT = window.WCP_CATALOG || { CERT_CATALOG: {}, COURSE_TYPES: [] };
+
+  /* ---------- 連線 ---------- */
+  function err(code, message, details) { return { ok: false, code: code || 'INTERNAL', message: message || '系統發生錯誤，請稍後再試', details: details || [] }; }
+  function rpc(fn, args) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}),
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (d) {
+        if (!r.ok) throw err('NETWORK', (d && d.message) || '連線失敗，請稍後再試');
+        return d;
+      });
+    });
+  }
+  function learner(action, body) {
+    body = Object.assign({ action: action }, body || {});
+    return fetch(CFG.url + '/functions/v1/learner', {
+      method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (d && d.ok === false) {
+          var e = err(d.code, d.message, d.details || (d.message ? [d.message] : []));
+          if (d.code === 'UNAUTHORIZED' || d.code === 'TOKEN') e.code = 'UNAUTHENTICATED';
+          throw e;
+        }
+        if (!r.ok) throw err('NETWORK', '連線失敗，請稍後再試');
+        return d;
+      });
+    });
+  }
+
+  /* ---------- 時間與格式（一律台灣時間） ---------- */
+  function p2(n) { return ('0' + n).slice(-2); }
+  function tpStr(iso) { // timestamptz → 'YYYY-MM-DD HH:mm'
+    if (!iso) return '';
+    var d = new Date(iso); if (isNaN(d)) return String(iso);
+    var t = new Date(d.getTime() + 8 * 3600000);
+    return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + ' ' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes());
+  }
+  function nowStr() { return tpStr(new Date().toISOString()); }
+  function plusDays(s, days) {
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + days * 86400000);
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+  }
+  function at(d, t) { return d ? d + ' ' + (t || '00:00') : ''; }
+  function rocYear(ymd) { var y = Number(String(ymd || '').slice(0, 4)); return y > 1911 ? y - 1911 : 0; }
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  var MODE_TEXT = { onsite: '實體課程', online: '線上直播', async: '線上自學', hybrid: '混合課程' };
+  function typeText(c) {
+    var t = (CAT.COURSE_TYPES || []).filter(function (x) { return x[0] === c.course_type; })[0];
+    return t ? t[1] : (MODE_TEXT[c.mode] || '課程');
+  }
+  function certText(cat, item, hours) {
+    var C = CAT.CERT_CATALOG[cat], h = Number(hours) > 0 ? ' ' + Number(hours) + ' 小時' : '';
+    if (!item) return '';
+    return C ? C.label + h + '－' + item : item + h;
+  }
+  function lecText(c) {
+    return (c.lecturers || []).map(function (l) { return [l.name, l.title].filter(Boolean).join(' '); }).join('、');
+  }
+  function page(p, q) { return window.wcpPageUrl ? window.wcpPageUrl(p, q) : '?page=' + p; }
+
+  /* ---------- 課程清單（快取 10 秒，課程頁與我的學習專區共用） ---------- */
+  var oc = null, ocAt = 0;
+  function openCourses(fresh) {
+    if (!fresh && oc && Date.now() - ocAt < 10000) return Promise.resolve(oc);
+    return rpc('open_courses').then(function (list) { oc = Array.isArray(list) ? list : []; ocAt = Date.now(); return oc; });
+  }
+  function byId(list) { var m = {}; list.forEach(function (c) { m[c.course_id] = c; }); return m; }
+  function sortedSessions(c) { return (c.sessions || []).slice().sort(function (a, b) { return num(a.seq) - num(b.seq); }); }
+
+  var API = {};
+  API.pub_captcha = function () { return learner('captcha').then(function (r) { return { id: r.id, svg: r.svg }; }); };
+  API.pub_login = function (empId, name, email, capId, capAnswer) {
+    return learner('login', { emp_id: empId, name: name, email: email, cap_id: capId, cap_answer: capAnswer }).then(function (r) {
+      return { emp_id: r.emp_id, name: r.name, email: r.email || '', unit: r.unit || '', title: r.title || '', job: r.job || '', verified: !!r.verified, token: r.token };
+    });
+  };
+  // 信件按鈕的一鍵登入（3 天內有效、只能用一次）：換回身分與學員權杖
+  API.pub_tokenMe = function (t) {
+    return learner('link', { k: t }).then(function (r) {
+      return { emp_id: r.emp_id, name: r.name, email: r.email || '', token: r.token, unit: r.unit || '', title: r.title || '', job: r.job || '', verified: !!r.verified };
+    });
+  };
+  API.pub_openCourses = function () {
+    return openCourses(true).then(function (list) {
+      return list.filter(function (c) { return c.status === 'open'; }).map(function (c) {
+        var ss = sortedSessions(c), dates = ss.map(function (s) { return s.date || ''; }).filter(String).sort();
+        return {
+          course_id: c.course_id, title: c.title, first_date: dates[0] || '', last_date: dates[dates.length - 1] || '',
+          sessions: ss.map(function (s) { return { date: s.date || '', start_time: s.start_time || '', end_time: s.end_time || '' }; }),
+          venue: c.venue || '', mode: c.mode, course_type: c.course_type, seats_left: c.seats_left, capacity: num(c.capacity),
+          waitlist_on: !!c.waitlist_on, window: c.window, reg_open_at: tpStr(c.reg_open_at), reg_close_at: tpStr(c.reg_close_at),
+          register_url: page('register', { cid: c.course_id }),
+          // 新平台加的欄位（找課篩選用）
+          lecturers: c.lecturers || [], cert_item: c.cert_item || '', description: c.description || '',
+        };
+      }).sort(function (a, b) { return a.first_date < b.first_date ? -1 : a.first_date > b.first_date ? 1 : 0; });
+    });
+  };
+  API.pub_courseInfo = function (courseId) {
+    return openCourses(true).then(function (list) {
+      var c = byId(list)[String(courseId || '')];
+      if (!c) throw err('NOT_FOUND', '找不到課程');
+      var ss = sortedSessions(c), lt = lecText(c);
+      return {
+        course: {
+          course_id: c.course_id, title: c.title, description: c.description || '', mode: c.mode, venue: c.venue || '',
+          capacity: num(c.capacity), seats_left: c.seats_left, waitlist_on: !!c.waitlist_on,
+          reg_open_at: tpStr(c.reg_open_at), reg_close_at: tpStr(c.reg_close_at), audience_rule: { job_categories: [], units: [] },
+          cert_text: certText(c.cert_category, c.cert_item, c.cert_hours != null && c.cert_hours !== '' ? c.cert_hours
+            : ss.reduce(function (t, s) { return t + num(s.hours); }, 0)),
+          lecturers: c.lecturers || [], // 新平台：講師簡介
+        },
+        sessions: ss.map(function (s) {
+          return { session_id: s.session_id, seq: s.seq, title: s.title || '', date: s.date || '', start_time: s.start_time || '', end_time: s.end_time || '',
+            hours: s.hours, venue: s.venue || c.venue || '', lecturers: lt };
+        }),
+        window: c.window,
+        job_categories: ['醫師', '護理', '醫事職類（含醫技、藥師、治療師等）', '行政', '其他'],
+      };
+    });
+  };
+  function myToken() { try { return (JSON.parse(localStorage.getItem('wcp_me') || '{}') || {}).ltoken || ''; } catch (e) { return ''; } }
+  API.pub_register = function (input) {
+    input = input || {};
+    return learner('register', { token: myToken(), course_id: input.course_id, email: input.email, alt_email: input.alt_email || '',
+      unit: input.unit || '', job: input.job_category || '', needs: input.needs || '', session_ids: input.session_ids || null }).then(function (r) {
+      return { reg_id: r.reg_id, status: r.status, waitlist_no: r.waitlist_no || '' };
+    });
+  };
+  API.pub_cancelMine = function (token, regId) { return learner('cancel', { token: token, reg_id: regId }); };
+  API.pub_setAltEmail = function (token, email) {
+    return learner('alt_email', { token: token, email: email }).then(function (r) { return { alt_email: r.alt_email, updated: r.updated }; });
+  };
+
+  /* ---------- 我的學習專區（舊系統 LearnerService.dashboard 的新平台版：出席、問卷、課前確認單之後轉換） ---------- */
+  API.pub_dashboard = function (token) {
+    return Promise.all([learner('mine', { token: token }), openCourses(), learner('me', { token: token })]).then(function (res) {
+      var regs = res[0].list || [], cmap = byId(res[1]), who = res[2] || {};
+      var me = {}; try { me = JSON.parse(localStorage.getItem('wcp_me') || '{}') || {}; } catch (e) { /* 忽略 */ }
+      var now = nowStr(), today = now.slice(0, 10), thisYear = rocYear(today);
+      var cards = [], tasks = [], upcoming = [], records = [], earnedYear = 0, pendingYear = 0, byItem = {};
+      regs.forEach(function (r) {
+        var cc = cmap[r.course_id] || {};
+        var c = { course_id: r.course_id, title: r.title, course_type: r.course_type, mode: r.mode, venue: r.venue || cc.venue || '',
+          cert_category: cc.cert_category || '', cert_item: r.cert_item || '', cert_hours: r.cert_hours };
+        var ss = (r.sessions || []).slice().sort(function (a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
+        var first = ss.length ? at(ss[0].date, ss[0].start_time) : '';
+        var last = ss.length ? at(ss[ss.length - 1].date, ss[ss.length - 1].end_time || '23:59') : '';
+        var registered = r.status === 'registered';
+        var sessions = ss.map(function (s) {
+          var end = at(s.date, s.end_time || '23:59');
+          if ((registered || r.status === 'waitlisted' || r.status === 'pending') && end > now) {
+            upcoming.push({ course_id: c.course_id, title: c.title, session_title: s.title || '', date: s.date || '', start_time: s.start_time || '',
+              end_time: s.end_time || '', venue: s.venue || c.venue, status: r.status, waitlist_no: r.waitlist_no,
+              remind_days: r.remind_days || [], mail_sent_at: r.mail_sent_at || '' });
+          }
+          return { title: s.title || '', date: s.date || '', start_time: s.start_time || '', end_time: s.end_time || '', venue: s.venue || c.venue,
+            hours: num(s.hours), check_in: '', check_out: '', minutes: '', qualified: false, checked: false };
+        });
+        var stage;
+        if (r.status === 'cancelled') stage = 'cancelled';
+        else if (r.status === 'waitlisted') stage = 'waitlist';
+        else if (r.status === 'pending') stage = 'pending';
+        else if (!first || now < first) stage = 'registered';
+        else if (now < last) stage = ss.some(function (s) { return s.date === today; }) ? 'today' : 'ongoing';
+        else stage = 'not_ok'; // 出席紀錄轉換前，上完的課先顯示為「待確認」
+        var planned = ss.reduce(function (sum, s) { return sum + num(s.hours); }, 0);
+        var C = CAT.CERT_CATALOG[c.cert_category];
+        cards.push({
+          reg_id: r.reg_id, course_id: c.course_id, title: c.title, type_text: typeText(c), status: r.status, stage: stage,
+          waitlist_no: r.waitlist_no, waitlist_ahead: r.status === 'waitlisted' ? Math.max(0, num(r.waitlist_no) - 1) : 0,
+          cert_item: c.cert_item, cert_label: c.cert_item ? (C ? C.label + '．' : '') + c.cert_item : '',
+          hours: num(c.cert_hours) || planned, earned: 0, pending: 0, first: first, last: last, sessions: sessions,
+          preconfirm: null, pre_reply: null, survey: null,
+          course_url: page('register', { cid: c.course_id }),
+          can_cancel: r.status !== 'cancelled' && !(first && now >= first), attended: false,
+          remind_days: r.remind_days || [], mail_sent_at: r.mail_sent_at || '', created_at: r.created_at,
+        });
+      });
+      upcoming.sort(function (a, b) { var x = a.date + a.start_time, y = b.date + b.start_time; return x < y ? -1 : x > y ? 1 : 0; });
+      var ORDER = { today: 0, prep: 1, after: 2, ongoing: 3, registered: 4, pending: 5, waitlist: 6, done: 7, not_ok: 8, cancelled: 9 };
+      cards.sort(function (a, b) {
+        var d = ORDER[a.stage] - ORDER[b.stage]; if (d) return d;
+        var x = a.first || '9999', y = b.first || '9999', past = ORDER[a.stage] >= ORDER.done;
+        return x === y ? 0 : (x < y) !== past ? -1 : 1;
+      });
+      var breakdown = Object.keys(CAT.CERT_CATALOG).map(function (cat) {
+        var C = CAT.CERT_CATALOG[cat];
+        return { key: cat, label: C.label, earned: 0, pending: 0, groups: C.groups.map(function (g) {
+          return { name: g.name, earned: 0, items: g.items.map(function (it) { return { name: it, earned: 0, pending: 0, courses: [] }; }) };
+        }) };
+      });
+      var regsUp = {};
+      upcoming.forEach(function (u) { if (u.status === 'registered') regsUp[u.course_id] = true; });
+      var nextUp = upcoming.filter(function (u) { return u.status === 'registered'; })[0] || null;
+      var latest = regs.slice().sort(function (a, b) { return String(a.created_at) < String(b.created_at) ? 1 : -1; })[0] || {};
+      return {
+        profile: { emp_id: who.emp_id || me.emp_id, name: me.name || who.name, unit: me.unit || '', title: me.title || '', email: me.email || '', alt_email: latest.alt_email || '' },
+        year: thisYear, now: now,
+        stats: { earned: Math.round(earnedYear * 10) / 10, pending: Math.round(pendingYear * 10) / 10, upcoming: Object.keys(regsUp).length,
+          next: nextUp, tasks: tasks.length, soon: 0 },
+        tasks: tasks, upcoming: upcoming, courses: cards, records: records, breakdown: breakdown,
+      };
+    });
+  };
+  // 當天課程（我的學習專區點開某一天）：講師由課程資料帶入；講義、簽到、問卷之後轉換
+  API.pub_coursePage = function (courseId) {
+    return openCourses().then(function (list) {
+      var c = byId(list)[courseId];
+      if (!c) throw err('NOT_FOUND', '找不到課程');
+      return { sessions: sortedSessions(c).map(function (s) {
+        return { session_id: s.session_id, seq: s.seq, title: s.title, date: s.date, start_time: s.start_time, end_time: s.end_time, hours: num(s.hours),
+          lecturers: (c.lecturers || []).map(function (l) { return { name: l.name, title: l.title || '', unit: '' }; }),
+          venue: s.venue || c.venue || '', online_url: '', recording_url: '', phase: 'before', materials: [], survey: { url: '', done: false }, attendance: null };
+      }) };
+    });
+  };
+
+  /* ---------- 模擬 google.script.run ---------- */
+  function runner(ok, fail) {
+    var target = {
+      withSuccessHandler: function (f) { return runner(f, fail); },
+      withFailureHandler: function (f) { return runner(ok, f); },
+      withUserObject: function () { return runner(ok, fail); },
+    };
+    return new Proxy(target, {
+      get: function (t, name) {
+        if (name in t) return t[name];
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          var fn = API[name];
+          var p = fn ? Promise.resolve().then(function () { return fn.apply(null, args); })
+            : Promise.reject(err('NOT_READY', '這項功能正在轉換到新平台，暫時無法使用'));
+          p.then(function (data) { if (ok) ok({ ok: true, data: data }); }, function (e) {
+            if (e && e.ok === false) { if (ok) ok(e); }
+            else if (fail) fail(e); else if (ok) ok(err('NETWORK', '連線失敗，請檢查網路後再試'));
+          });
+        };
+      },
+    });
+  }
+  window.google = window.google || {};
+  window.google.script = { run: runner(null, null), url: null };
+  window.WCP_API = API; // 新功能（即時名額等）直接用
+})();

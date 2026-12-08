@@ -1,0 +1,229 @@
+<style>
+.pub { max-width: 720px; }
+.brandbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.brandbar .name { font-weight: 700; font-size: 24px; letter-spacing: .04em; color: var(--md-on-surface); }
+.brandbar a:not(.btn) { color: var(--md-primary); font-weight: 500; text-decoration: none; }
+.hero h1 { font-size: 22px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.sess { display: grid; grid-template-columns: 96px 1fr; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sess:last-child { border-bottom: 0; }
+.sess .d { font-weight: 600; }
+.seats { font-size: 22px; font-weight: 700; color: var(--brand); }
+/* 報名頁：課程表 */
+.ct-wrap { padding: 0; overflow: hidden; }
+table.ct tr:first-child th, table.ct tr:first-child td { border-top: 0; }
+table.ct td strong { font-size: 18px; font-weight: 600; }
+.ct-title { padding: 20px 24px 14px; }
+.ct-title h1 { font-size: 22px; margin: 6px 0 0; overflow-wrap: anywhere; }
+table.ct { width: 100%; border-collapse: collapse; background: var(--md-surface-container-lowest); }
+table.ct th, table.ct td { padding: 14px 18px; border-top: 1px solid var(--md-outline-variant); vertical-align: top; text-align: left; }
+table.ct th { width: 120px; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--md-on-surface-variant); background: var(--md-surface-container); letter-spacing: .02em; }
+table.ct td { font-size: 16px; }
+table.ct td .sub { display: block; font-size: 13px; color: var(--md-on-surface-variant); margin-top: 2px; }
+table.ct td .unit + .unit { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--md-outline-variant); }
+table.ct .seats-cell { font-size: 26px; font-weight: 700; color: var(--brand); line-height: 1.2; }
+table.ct .seats-cell small { font-size: 15px; font-weight: 500; color: var(--md-on-surface-variant); }
+.ct-desc { padding: 16px 24px 20px; white-space: pre-line; color: var(--md-on-surface-variant); border-top: 1px solid var(--md-outline-variant); }
+@media (max-width: 560px) { table.ct th { width: 84px; padding: 12px; } table.ct td { padding: 12px; font-size: 15px; } }
+.alert.ok { color: var(--ok); }
+.alert.warn { color: var(--warn); }
+.badge.registered { color: var(--brand); }
+.badge.waitlisted { color: var(--warn); }
+.badge.cancelled { color: var(--muted); }
+.badge.pending { background: #d6e3ff; color: #001b3e; }
+.who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.who .who-name { font-size: 17px; font-weight: 500; color: var(--md-on-surface); }
+.login-alt { text-align: center; margin: 0; }
+.stack > .login { margin-top: 16px; }
+/* 報名首頁：左欄課程類型（淺綠側欄，選中項目綠底深綠字） */
+.home-grid { display: grid; grid-template-columns: 196px 1fr; gap: 20px; align-items: start; }
+.home-grid > section { min-width: 0; }
+.home-grid > section > .top { margin: 4px 0 16px; padding: 0; background: none; border-radius: 0; }
+.side { --sd-bg: var(--md-surface-container-low); --sd-ink: var(--md-on-surface); --sd-sub: var(--md-on-surface-variant); --sd-on-bg: var(--md-primary-container); --sd-on-ink: var(--md-on-primary-container);
+  position: sticky; top: 16px; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px; border-radius: 20px; background: var(--sd-bg); color: var(--sd-ink); }
+.side-label { font-size: 18px; font-weight: 700; color: var(--sd-ink); padding: 2px 8px 8px; letter-spacing: .04em; }
+.side-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--sd-ink); font-size: 17px; font-weight: 500; text-align: left; cursor: pointer; text-decoration: none; }
+.side-item:hover { background: rgba(138,84,0,.08); }
+.side-item.on { background: var(--sd-on-bg); color: var(--sd-on-ink); font-weight: 700; }
+.side-item .cnt { font-size: 15px; color: var(--sd-sub); font-variant-numeric: tabular-nums; }
+.side-item.on .cnt { color: var(--sd-on-ink); }
+.side-item:focus-visible { outline: 2px solid var(--sd-on-ink); outline-offset: 2px; }
+.side-item.my { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-radius: 24px; justify-content: center; font-weight: 600; }
+.side-item.my:hover { filter: brightness(.96); }
+.cap { display: flex; gap: 8px; align-items: center; }
+.cap .img { line-height: 0; border-radius: 6px; overflow: hidden; flex: 0 0 auto; }
+.cap input { flex: 1; min-width: 0; letter-spacing: 4px; }
+.cap input::placeholder { letter-spacing: normal; }
+.btn.my-top { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; text-decoration: none; }
+.side-sep { height: 1px; background: var(--md-outline-variant); margin: 6px 8px; }
+@media (max-width: 760px) {
+  .home-grid { grid-template-columns: 1fr; gap: 12px; }
+  .side { position: static; flex-direction: row; overflow-x: auto; padding: 8px; gap: 6px; border-radius: 16px; }
+  .side-label, .side-sep { display: none; }
+  .side-item { flex: 0 0 auto; min-height: 42px; padding: 0 14px; font-size: 15px; gap: 8px; }
+}
+.pub.wide { max-width: 1280px; }
+/* 報名頁：名冊帶入的個人資料卡 */
+.pf .pf-h { font-size: 18px; margin: 0; }
+.pf-box { background: #fff; border: 1px solid #e3d2c1; border-radius: 14px; overflow: hidden; }
+.pf-row { display: grid; grid-template-columns: 120px 1fr; border-bottom: 1px solid #e3d2c1; }
+.pf-row:last-child { border-bottom: 0; }
+.pf-k { padding: 12px 16px; background: #f7ebdf; color: #5a4332; font-weight: 600; font-size: 15px; }
+.pf-v { padding: 12px 16px; font-size: 16px; overflow-wrap: anywhere; }
+.pf-go { width: 100%; min-height: 52px; font-size: 17px; border: 0; cursor: pointer; }
+.pf-go:disabled { opacity: .6; cursor: default; }
+/* 報名首頁：長條式課程清單（一列一門課，最右邊「我要報名」） */
+.cl { display: flex; flex-direction: column; gap: 10px; }
+.cl-row { display: grid; grid-template-columns: minmax(150px,1fr) 128px 108px minmax(100px,.6fr) 86px 168px 112px; gap: 12px; align-items: center;
+  padding: 16px 18px; border-radius: 16px; background: var(--md-surface-container-lowest); border: 1px solid var(--md-outline-variant); }
+.cl-row.cl-head { padding: 12px 18px; background: var(--md-surface-container); border: 0; border-radius: 12px; font-size: 15px; font-weight: 700; color: var(--md-on-surface); letter-spacing: .03em; }
+.cl-row:not(.cl-head):hover { border-color: #e3b47a; box-shadow: 0 1px 4px rgba(138,84,0,.10); }
+.cl-row .t { font-size: 19px; font-weight: 600; color: var(--md-on-surface); overflow-wrap: anywhere; line-height: 1.4; }
+.cl-row .t .tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 8px; background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 12px; font-weight: 500; vertical-align: 2px; }
+.cl-row .v { font-size: 17px; color: var(--md-on-surface); }
+.cl-row .v .ln { white-space: nowrap; }
+.cl-row .v .ln + .ln { margin-top: 4px; }
+.cl-row .v .sub { display: block; font-size: 12px; color: var(--md-on-surface-variant); }
+.cl-row .q { font-size: 22px; font-weight: 700; color: var(--md-primary); font-variant-numeric: tabular-nums; }
+.cl-row .q small { font-size: 15px; font-weight: 500; color: var(--md-on-surface-variant); }
+.cl-row .q.full { color: var(--warn); }
+.cl-go { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; white-space: nowrap;
+  background: var(--md-primary); color: var(--md-on-primary); font-size: 16px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 3px rgba(138,84,0,.25); }
+.cl-go:hover { background: #6f4300; }
+.cl-go.off { background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); box-shadow: none; }
+.cl-go:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+.cl-row .lbl { display: none; }
+.home-grid > section { container-type: inline-size; }
+@container (max-width: 960px) {
+  .cl-head { display: none !important; }
+  .cl-row { grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  .cl-row .t, .cl-row .go { grid-column: 1 / -1; }
+  .cl-row .lbl { display: block; font-size: 13px; color: var(--md-on-surface-variant); }
+  .cl-go { width: 100%; }
+}
+.big-ok { text-align: center; padding: 24px 8px; }
+.big-ok .mark { font-size: 40px; line-height: 1; }
+@media (max-width: 560px) { .sess { grid-template-columns: 1fr; } }
+/* ---------- 學員頁共用：互動白板風格（淺底＋白色區塊＋各類別色塊） ---------- */
+.lw { max-width: 980px; display: grid; gap: 18px; color: #2b2116; }
+.lw-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lw-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #f3e6d2; color: #5c3800; font-weight: 700; font-size: 14px; text-decoration: none; }
+.lw-back:hover { background: #ecdcc2; }
+.lw-bar .ttl { font-size: 14px; font-weight: 700; color: #6b5a45; display: flex; align-items: center; gap: 8px; }
+.lw-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--t, #f6e4c3); color: var(--c, #8a5400); white-space: nowrap; }
+.lw-card { background: #fff; border-radius: 24px; padding: 24px 28px; box-shadow: 0 1px 0 #ecd9bd, inset 0 0 0 1px #f0e2cc; display: grid; gap: 16px; }
+.lw-card h1 { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.35; }
+.lw-card h2 { margin: 0; font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.lw-h2n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; background: var(--c, #a66a10); flex: none; }
+.lw-who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: #6b5a45; }
+.lw-av { width: 30px; height: 30px; border-radius: 50%; background: #ece6fa; color: #4f3794; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.lw-who b { color: #2b2116; font-size: 15px; }
+.lw-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.lw-fact { border-radius: 16px; padding: 14px 16px; background: var(--t); display: grid; gap: 4px; align-content: start; }
+.lw-fact .k { font-size: 13px; font-weight: 700; color: var(--c); display: flex; align-items: center; gap: 6px; }
+.lw-fact .v { font-size: 18px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.lw-fact .s { font-size: 13px; color: #5f5243; line-height: 1.5; }
+.t-blue { --c: #2b6a9b; --t: #e3eef8; } .t-teal { --c: #0f6f68; --t: #dcefec; } .t-amber { --c: #8a5400; --t: #f6e4c3; }
+.t-purple { --c: #5b3fa8; --t: #ece6fa; } .t-pink { --c: #b42357; --t: #fbe4ec; } .t-green { --c: #1f6b33; --t: #dff0e2; } .t-gray { --c: #5f5243; --t: #efe9e0; }
+.lw-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 999px; padding: 10px 20px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; background: #a66a10; color: #fff; white-space: nowrap; }
+.lw-pill:hover { background: #8a5400; } .lw-pill.soft { background: #f3e6d2; color: #5c3800; } .lw-pill.soft:hover { background: #ecdcc2; }
+.lw-pill.sm { padding: 6px 14px; font-size: 13px; } .lw-pill:disabled { opacity: .55; cursor: default; }
+.lw-todo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; border-radius: 20px; padding: 16px 20px; background: var(--t); box-shadow: inset 0 0 0 1.5px var(--b, transparent); }
+.lw-todo .ic { width: 44px; height: 44px; border-radius: 14px; background: #fff; color: var(--c); display: grid; place-items: center; flex: none; }
+.lw-todo .tx { flex: 1; min-width: 200px; } .lw-todo b { display: block; font-size: 17px; color: var(--c); } .lw-todo span { font-size: 14px; color: #5f5243; }
+@media (max-width: 560px) { .lw-card { padding: 18px 16px; border-radius: 20px; } .lw-card h1 { font-size: 22px; } .lw-facts { grid-template-columns: 1fr 1fr; } .lw-fact .v { font-size: 16px; } }
+</style>
+<script>
+// 學員頁共用：記住員工代號與姓名（只存在這台裝置）、日期時間文字、頁面網址。
+var ME_KEY = 'wcp_me';
+function getMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function setMe(me) { try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) { /* 私密模式等情況存不了就算了 */ } }
+var JOB_CATEGORIES = ['醫師', '護理', '醫事職類（含醫技、藥師、治療師等）', '行政', '其他'];
+var MODE_TEXT ={ onsite: '實體', online: '線上直播', async: '線上自學', hybrid: '混合' };
+var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+function dateText(ymd) {
+  if (!ymd) return '日期待定';
+  var p = String(ymd).split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]);
+  return (+p[1]) + '/' + (+p[2]) + '（' + WEEK[d.getDay()] + '）';
+}
+// 2026-12-03(四)
+function dateWk(ymd) {
+  if (!ymd) return '';
+  var p = String(ymd).split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return ymd + '(' + '日一二三四五六'.charAt(d.getDay()) + ')';
+}
+function timeText(s) { return s.start_time ? s.start_time + '–' + s.end_time : ''; }
+function pageUrl(page, params) {
+  var base = document.getElementById('app').getAttribute('data-base') || '';
+  var q = '?page=' + encodeURIComponent(page);
+  Object.keys(params || {}).forEach(function (k) { q += '&' + k + '=' + encodeURIComponent(params[k]); });
+  return base + q;
+}
+// 報名者登入（員工代號＋姓名＋圖形驗證碼，與全院名冊比對）。登入結果只存在這台裝置（me.login = true，me.ltoken 供我的學習專區使用）。
+function loggedIn() { var m = getMe(); return !!(m.login && m.emp_id && m.name && m.email); }
+// 信件按鈕帶來的個人通行碼（網址上的 tok）：換回身分後存在這台裝置，課程頁、課前確認單、我的學習專區都不用再登入。
+function adoptTok(t) {
+  if (!t) return Promise.resolve(false);
+  return call('pub_tokenMe', t).then(function (r) {
+    var cur = getMe();
+    setMe(Object.assign(cur, { emp_id: r.emp_id, name: r.name, email: r.email || cur.email || '', login: !!(r.email || cur.email), ltoken: r.token }));
+    return true;
+  }, function () { return false; });
+}
+function logout() { var m = getMe(); setMe({ unit: m.unit, job_category: m.job_category }); }
+function loginFormHtml(err, title) {
+  var m = getMe();
+  return '<form id="login-form" class="card stack login" style="margin-top:0" novalidate>' +
+    '<h1 style="font-size:20px;margin:0">' + esc(title || '報名者登入') + '</h1>' +
+    '<p class="small muted" style="margin:0">' + (m.needEmail ? '全院名冊中找不到相符的資料，請再填寫信箱（院內信箱優先，確認信會寄到這個信箱）。'
+      : '請輸入員工代號與姓名，系統會自動帶入您的院內信箱與單位。') + '</p>' +
+    (err && err.code !== 'NEED_EMAIL' ? errorHtml(err) : '') +
+    '<label class="f"><span>員工代號</span><input type="text" name="emp_id" autocomplete="username" value="' + esc(m.emp_id || '') + '"></label>' +
+    '<label class="f"><span>姓名</span><input type="text" name="name" autocomplete="name" value="' + esc(m.name || '') + '"></label>' +
+    (m.needEmail ? '<label class="f"><span>信箱</span><input type="email" name="email" autocomplete="email" value="' + esc(m.email || '') + '"></label>' : '') +
+    '<label class="f"><span>驗證碼</span><div class="cap"><span class="img" id="cap-img"><span class="small muted">載入中…</span></span>' +
+      '<button type="button" class="btn sm" data-cap-refresh="1" aria-label="換一組驗證碼">↻</button>' +
+      '<input type="text" name="cap" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="請輸入左側 4 碼"></div></label>' +
+    '<button class="btn primary" type="submit">登入</button>' +
+    '<p class="small login-alt"><a href="' + esc(pageUrl('admin')) + '">承辦人／管理者登入 →</a></p></form>';
+}
+var LCAP = null; // 目前這組驗證碼（一組只能用一次，錯了就換）
+function loadCaptcha() {
+  return call('pub_captcha').then(function (c) { LCAP = c; var el = document.getElementById('cap-img'); if (el) el.innerHTML = c.svg; }, function () {});
+}
+document.addEventListener('click', function (ev) {
+  if (ev.target.closest && ev.target.closest('[data-cap-refresh]')) loadCaptcha();
+});
+// 綁定登入表單：成功後存到這台裝置並呼叫 onDone()；失敗時以 onError(e) 重畫表單。
+function bindLogin(onDone, onError) {
+  var f = document.getElementById('login-form'); if (!f) return;
+  loadCaptcha();
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var v = function (k) { return f.elements[k].value.trim(); };
+    var b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = '登入中…';
+    var em = f.elements.email ? v('email') : '';
+    if (!v('cap')) { b.disabled = false; b.textContent = '登入'; f.elements.cap.focus(); toast('請輸入驗證碼'); return; }
+    call('pub_login', v('emp_id'), v('name'), em, LCAP && LCAP.id, v('cap')).then(function (me) {
+      var cur = getMe(); // 名冊相符時帶入院內信箱、單位、職稱、職類
+      setMe(Object.assign(cur, { emp_id: me.emp_id, name: me.name, email: me.email, login: true, ltoken: me.token, needEmail: false, verified: !!me.verified,
+        unit: me.verified ? me.unit : (cur.unit || ''), title: me.verified ? me.title : '', job: me.verified ? me.job : '' }));
+      onDone(me);
+    }, function (e) {
+      setMe(Object.assign(getMe(), { emp_id: v('emp_id'), name: v('name'), email: em, login: false, ltoken: '', needEmail: e.code === 'NEED_EMAIL' || !!em }));
+      onError(e);
+    });
+  });
+}
+function whoHtml() {
+  var m = getMe();
+  return '<span class="who"><span class="who-name">' + esc(m.name) + '（員代：' + esc(m.emp_id) + '）</span><button class="btn sm" type="button" data-logout="1">登出</button></span>';
+}
+document.addEventListener('click', function (ev) {
+  if (ev.target.closest && ev.target.closest('[data-logout]')) { logout(); location.href = pageUrl('home'); }
+});
+function errorHtml(e) {
+  return '<div class="alert err">' + esc(e.message || '發生錯誤') +
+    (e.details && e.details.length ? '<ul>' + e.details.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+}
+</script>

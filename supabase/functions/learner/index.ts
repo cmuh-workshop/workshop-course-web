@@ -67,6 +67,7 @@ async function handle(body: Record<string, unknown>) {
       ids, str(body.needs, 500), str(body.unit, 80), str(body.job, 40)]);
   }
   if (action === 'cancel') return await call('wcp_cancel', [who.emp_id, str(body.reg_id, 40), str(body.reason, 200)]);
+  if (action === 'alt_email') return await call('wcp_set_alt_email', [who.emp_id, str(body.email, 120)]);
   return fail('BAD_ACTION', '不支援的操作');
 }
 

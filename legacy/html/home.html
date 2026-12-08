@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+/* 2026-12 定稿模板：彩色類型頁籤＋桌曆課程卡 */
+.wrap.pub.wide { max-width: 1240px; }
+.hc-title { font-size: 30px; font-weight: 700; margin: 6px 0 16px; color: #2b2622; }
+.hc-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+.hc-tabs button { border: 0; border-radius: 14px; padding: 12px 22px; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.hc-tabs button b { font-size: 14px; background: rgba(255,255,255,.7); border-radius: 999px; padding: 0 9px; line-height: 22px; }
+.hc-tabs .n { background: #efe9e1; color: #5c4a3a; } .hc-tabs .b { background: #e6f1fb; color: #0c447c; } .hc-tabs .g { background: #eaf3de; color: #27500a; } .hc-tabs .a { background: #faeeda; color: #8a4d00; }
+.hc-tabs .on { color: #fff; box-shadow: 0 3px 10px rgba(40, 30, 10, .18); } .hc-tabs .on b { background: rgba(255,255,255,.25); }
+.hc-tabs .n.on { background: #5c4a3a; } .hc-tabs .b.on { background: #0c447c; } .hc-tabs .g.on { background: #27500a; } .hc-tabs .a.on { background: #a65f00; }
+.hc-list { display: flex; flex-direction: column; gap: 14px; }
+.hc-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 22px; align-items: center; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 20px 24px; }
+.hc-card.mine { box-shadow: inset 0 0 0 2px #c9dcef; background: #fbfdff; }
+.hc-cal { width: 84px; border-radius: 14px; overflow: hidden; text-align: center; background: #fff; box-shadow: 0 0 0 1px #d7e6f5, 0 4px 10px rgba(12, 68, 124, .1); }
+.hc-cal .m { background: #0c447c; color: #fff; font-size: 14px; font-weight: 700; padding: 5px 0; } .hc-cal .d { font-size: 38px; font-weight: 800; color: #0c447c; line-height: 1.1; padding-top: 4px; } .hc-cal .w { font-size: 14px; color: #6b6257; padding-bottom: 8px; }
+.hc-type { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 700; letter-spacing: .08em; }
+.hc-type::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: currentColor; }
+.hc-type.b { color: #0c447c; } .hc-type.g { color: #27500a; } .hc-type.a { color: #a65f00; } .hc-type.n { color: #5c4a3a; }
+.hc-go.done { flex-direction: column; gap: 2px; padding: 9px 22px; background: #e6f1fb; color: #0c447c; box-shadow: none; }
+.hc-go.done small { font-size: 13px; font-weight: 600; opacity: .8; }
+.hc-name { font-size: 22px; font-weight: 700; margin: 6px 0 4px; line-height: 1.35; color: #2b2622; }
+.hc-when { font-size: 16px; color: #0c447c; font-weight: 600; } .hc-more { font-size: 13px; color: #6b6257; margin-top: 4px; }
+.hc-quota { text-align: center; min-width: 110px; } .hc-quota .k { font-size: 13px; color: #6b6257; } .hc-quota b { font-size: 32px; font-weight: 800; color: #27500a; line-height: 1.1; } .hc-quota small { font-size: 14px; color: #6b6257; }
+.hc-quota.low b { color: #a65f00; } .hc-quota.full b { color: #8a8780; }
+.hc-quota .p { font-size: 13px; color: #6b6257; margin-top: 4px; white-space: nowrap; }
+.hc-go { display: inline-flex; align-items: center; justify-content: center; min-width: 120px; padding: 13px 22px; border-radius: 999px; font-size: 16px; font-weight: 700; text-decoration: none; background: #a65f00; color: #fff; white-space: nowrap; }
+.hc-go.soft { background: #fff; color: #0c447c; box-shadow: inset 0 0 0 1.5px #c9dcef; } .hc-go.off { background: #f1efe8; color: #8a8780; }
+.hc-empty { background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 40px; text-align: center; color: #6b6257; font-size: 16px; }
+@media (max-width: 860px) {
+  .hc-card { grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; padding: 16px; }
+  .hc-quota { grid-column: 1 / 2; text-align: left; min-width: 0; } .hc-cal { width: 70px; } .hc-cal .d { font-size: 30px; }
+  .hc-card > div:last-child { grid-column: 2 / 3; justify-self: end; } .hc-name { font-size: 19px; } .hc-tabs button { padding: 10px 16px; font-size: 15px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap pub wide" id="app" data-base="<?= data.base ?>">
+  <div class="brandbar"><span class="name">課程報名</span><span class="row" id="barright"></span></div>
+  <div id="main"><div class="empty">載入中…</div></div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var main = document.getElementById('main'), bar = document.getElementById('barright');
+// 課程類型頁籤（每類一個色塊）：全部 咖啡、面授 藍、線上 綠、工作坊 琥珀
+var TYPES = [['all', '全部課程', 'n'], ['lecture', '面授課程', 'b'], ['online', '線上課程', 'g'], ['workshop', '工作坊', 'a']];
+var courses = null, curType = 'all', mine = {};
+try { curType = sessionStorage.getItem('wcp-type') || 'all'; } catch (e) { /* 部分瀏覽器不允許 */ }
+function count(t) { return t === 'all' ? courses.length : courses.filter(function (c) { return c.course_type === t; }).length; }
+function tabsHtml() {
+  return '<div class="hc-tabs" role="tablist">' + TYPES.map(function (t) {
+    return '<button type="button" role="tab" class="' + t[2] + (t[0] === curType ? ' on' : '') + '" data-type="' + t[0] + '" aria-selected="' + (t[0] === curType) + '">' + esc(t[1]) +
+      (courses ? '<b>' + count(t[0]) + '</b>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+var WD = ['日', '一', '二', '三', '四', '五', '六'];
+function calHtml(ymd) {
+  var p = String(ymd || '').split('-');
+  if (p.length !== 3) return '<div class="hc-cal"><div class="m">日期</div><div class="d" style="font-size:22px;padding:10px 0">待定</div><div class="w">&nbsp;</div></div>';
+  return '<div class="hc-cal"><div class="m">' + (+p[1]) + ' 月</div><div class="d">' + (+p[2]) + '</div><div class="w">週' + WD[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</div></div>';
+}
+function md_(x) { var p = String(x || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
+function goBtn(c) {
+  var href = esc(c.register_url), m = mine[c.course_id];
+  if (m) return '<a class="hc-go done" href="' + esc(pageUrl('my')) + '">' + (m === 'waitlisted' ? '候補中' : m === 'pending' ? '待審核' : '✓ 已報名') + '<small>前往查看 ›</small></a>';
+  if (c.window === 'not_open') return '<a class="hc-go off" href="' + href + '">尚未開放</a>';
+  if (c.window === 'closed') return '<a class="hc-go off" href="' + href + '">報名截止</a>';
+  if (c.seats_left <= 0) return c.waitlist_on ? '<a class="hc-go" href="' + href + '">登記候補</a>' : '<a class="hc-go off" href="' + href + '">名額已滿</a>';
+  return '<a class="hc-go" href="' + href + '">我要報名</a>';
+}
+function cardHtml(c) {
+  var ss = c.sessions && c.sessions.length ? c.sessions : [{ date: c.first_date, start_time: '', end_time: '' }], s0 = ss[0];
+  var t = TYPES.filter(function (x) { return x[0] === c.course_type; })[0], m = mine[c.course_id];
+  var left = Math.max(0, c.seats_left), full = c.seats_left <= 0, low = !full && c.capacity && left <= Math.max(3, c.capacity * 0.1);
+  var when = (s0.start_time ? s0.start_time + '–' + s0.end_time : '') + (c.venue || MODE_TEXT[c.mode] ? (s0.start_time ? '．' : '') + (c.venue || MODE_TEXT[c.mode]) : '');
+  return '<div class="hc-card' + (m ? ' mine' : '') + '" role="listitem">' + calHtml(s0.date) +
+    '<div>' + (t ? '<div class="hc-type ' + t[2] + '">' + esc(t[1]) + '</div>' : '') +
+      '<div class="hc-name">' + esc(c.title) + '</div><div class="hc-when">' + esc(when || '時間地點待公告') + '</div>' +
+      (ss.length > 1 ? '<div class="hc-more">共 ' + ss.length + ' 次：' + esc(ss.map(function (x) { return md_(x.date); }).join('、')) + '</div>' : '') + '</div>' +
+    '<div class="hc-quota' + (full ? ' full' : low ? ' low' : '') + '"><div class="k">剩餘名額</div><b>' + esc(left) + '</b><small> / ' + esc(c.capacity) + '</small>' +
+      '<div class="p">' + (c.reg_close_at ? '報名至 ' + esc(md_(c.reg_close_at)) + ' ' + esc(String(c.reg_close_at).slice(11, 16)) : '即日起報名') + '</div></div>' +
+    '<div>' + goBtn(c) + '</div></div>';
+}
+function listHtml() {
+  if (!courses) return '<div class="empty">載入中…</div>';
+  var list = courses.filter(function (c) { return curType === 'all' || c.course_type === curType; });
+  var name = TYPES.filter(function (t) { return t[0] === curType; })[0][1];
+  if (!list.length) return '<div class="hc-empty">目前沒有報名中的' + esc(curType === 'all' ? '課程' : name) + '</div>';
+  return '<div class="hc-list" role="list">' + list.map(cardHtml).join('') + '</div>';
+}
+function renderCourses() {
+  main.innerHTML = '<div class="hc-title">報名中的課程</div>' + tabsHtml() + '<div id="list">' + listHtml() + '</div>';
+}
+function showCourses() {
+  bar.innerHTML = myBtn() + (loggedIn() ? whoHtml() : ''); // 右上角固定顯示「我的學習專區」（手機也看得到）
+  renderCourses();
+  call('pub_openCourses').then(function (list) { courses = list; renderCourses(); },
+    function (e) { var el = document.getElementById('list'); if (el) el.innerHTML = errorHtml(e); });
+  // 已登入：標出自己已報名／候補／審核中的課，按鈕改成「✓ 已報名／前往查看」
+  var me = getMe();
+  if (me && me.ltoken) call('pub_dashboard', me.ltoken).then(function (r) {
+    mine = {}; (r.courses || []).forEach(function (c) { if (c.status !== 'cancelled') mine[c.course_id] = c.status; });
+    if (courses) renderCourses();
+  }, function () { /* 讀不到就照一般清單顯示 */ });
+}
+main.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-type]'); if (!b) return;
+  curType = b.getAttribute('data-type');
+  try { sessionStorage.setItem('wcp-type', curType); } catch (e) { /* 忽略 */ }
+  renderCourses();
+});
+function myBtn() { return '<a class="btn sm my-top" href="' + esc(pageUrl('my')) + '">我的學習專區</a>'; }
+function showLogin(err) {
+  bar.innerHTML = myBtn();
+  main.innerHTML = loginFormHtml(err);
+  bindLogin(showCourses, showLogin);
+}
+if (loggedIn()) showCourses(); else showLogin(); // 先登入（員工代號、姓名、信箱），再看課程清單
+</script>
+</body>
+</html>

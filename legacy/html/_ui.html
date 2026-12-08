@@ -1,0 +1,141 @@
+<script>
+// 共用工具：跳脫、呼叫後端、提示訊息、權杖。
+var TOKEN_KEY = 'wcp_token';
+
+// 單元名稱：標題本身已寫「第X單元」時不再加「第 N 單元：」前綴
+function unitTitle(s) {
+  var t = String(s.title || '');
+  return /^第\s*[一二三四五六七八九十0-9]+\s*單元/.test(t) ? t : '第 ' + s.seq + ' 單元：' + t;
+}
+function esc(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function getToken() { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return window.__wcpToken || ''; } }
+function setToken(t) { try { sessionStorage.setItem(TOKEN_KEY, t); } catch (e) { window.__wcpToken = t; } }
+function clearToken() { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { window.__wcpToken = ''; } }
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(function () { el.hidden = true; }, 2800);
+}
+
+// 呼叫後端 api_*。{ok:false} 變成 reject(錯誤物件)；UNAUTHENTICATED 時清權杖回登入。
+function call(fnName) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.ok) return resolve(res.data);
+        var err = res || { code: 'INTERNAL', message: '系統發生錯誤，請稍後再試' };
+        if (err.code === 'UNAUTHENTICATED') { clearToken(); if (window.onSignedOut) window.onSignedOut(err.message); }
+        reject(err);
+      })
+      .withFailureHandler(function () { reject({ code: 'NETWORK', message: '連線失敗，請檢查網路後再試' }); })
+    [fnName].apply(null, args);
+  });
+}
+
+// 開承辦人頁面（投影 QR、當日看板、白板）的新分頁：附一次性交接碼，新分頁自動登入，不必再輸入帳密。
+function openAuthed(url) {
+  var w = window.open('', '_blank');
+  call('api_handoff', getToken()).then(function (r) {
+    var u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'handoff=' + encodeURIComponent(r.code);
+    if (w) w.location.href = u; else window.open(u, '_blank');
+  }, function (e) { if (w) w.close(); toast(e.message); });
+}
+// 讀網址上的 handoff 參數（Apps Script 頁面在 iframe 裡，要用 google.script.url 讀外層網址）
+function readHandoff(cb) {
+  try {
+    if (window.google && google.script && google.script.url && google.script.url.getLocation) {
+      return google.script.url.getLocation(function (l) { cb(String((l && l.parameter && l.parameter.handoff) || '')); });
+    }
+  } catch (e) { /* 改讀本頁網址 */ }
+  var m = /[?&]handoff=([0-9a-fA-F]+)/.exec(location.search || '');
+  cb(m ? m[1] : '');
+}
+
+function copyText(text, input) {
+  function fallback() { if (input) { input.focus(); input.select(); } toast('請按 Ctrl+C 複製'); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast('已複製網址'); }, fallback);
+  } else fallback();
+}
+</script>
+<script>
+// 講義表單（講師頁與總控台共用）：「上傳檔案」或「貼上連結」二選一。
+var MAT_PHASE = { before: '課前公開', after: '課後公開' };
+var MAT_ICON = { file: '📄', link: '🔗', video: '▶' };
+function matErrHtml(e) { // 不依賴 errorHtml（總控台沒有載入 _public）
+  if (!e) return '';
+  var d = e.details && e.details.length ? '<ul>' + e.details.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '';
+  return '<div class="alert err">' + esc(e.message || '發生錯誤') + d + '</div>';
+}
+// 單元選單文字：標題已寫「第二單元…」就直接用標題（一鍵成真拆課後序號與標題不一致）
+function matUnitLabel(s) {
+  var t = String(s.title || '');
+  if (/^第\s*[一二三四五六七八九十0-9]+\s*單元/.test(t)) return t;
+  return (s.seq ? '第 ' + s.seq + ' 單元' : '') + (t ? '｜' + t : '');
+}
+// v：上一次填的內容（出錯重畫時保留，連結不會不見）
+function matFormHtml(id, sessions, err, busy, v) {
+  v = v || {};
+  var link = v.mode === 'link', sel = function (a, b) { return a === b ? ' selected' : ''; };
+  return '<form id="' + id + '" class="mat-form stack" novalidate>' + matErrHtml(err) +
+    '<div class="seg" role="radiogroup"><label><input type="radio" name="mode" value="file"' + (link ? '' : ' checked') + '><span>上傳檔案</span></label>' +
+      '<label><input type="radio" name="mode" value="link"' + (link ? ' checked' : '') + '><span>貼上連結</span></label></div>' +
+    '<div class="grid2"><label class="f"><span>單元</span><select name="session_id">' + sessions.map(function (s) {
+        return '<option value="' + esc(s.session_id) + '"' + sel(s.session_id, v.session_id) + '>' + esc(matUnitLabel(s)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span>講義名稱</span><input type="text" name="title" value="' + esc(v.title || '') + '" placeholder="未填會用檔名或網址"></label>' +
+      '<label class="f"><span>公開時間</span><select name="visible_phase"><option value="before">課前公開</option><option value="after"' + sel('after', v.visible_phase) + '>課後公開</option></select></label>' +
+      '<label class="f m-file"' + (link ? ' hidden' : '') + '><span>檔案（20 MB 以內）</span><input type="file" name="file"></label>' +
+      '<label class="f m-link"' + (link ? '' : ' hidden') + '><span>連結網址</span><input type="url" name="url" value="' + esc(v.url || '') + '" placeholder="https://… 雲端硬碟、YouTube、簡報網址"></label></div>' +
+    '<p class="small muted m-link"' + (link ? '' : ' hidden') + ' style="margin:0">雲端硬碟的檔案請先把共用設為「知道連結的任何人」，學員才打得開。</p>' +
+    '<label class="toggle"><input type="checkbox" name="video"' + (v.video ? ' checked' : '') + '><span>這是線上自學影片（學員看完要按「我看完了」才算出席）</span></label>' +
+    '<div class="row" style="gap:8px"><button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '處理中…' : '加入講義') + '</button>' +
+    (id !== 'up' ? '<button class="btn" type="button" data-mat-cancel="1">取消</button>' : '') + '</div></form>';
+}
+// 表單目前的內容（出錯時拿來重畫）
+function matFormValues(f) {
+  return { mode: f.querySelector('[name=mode]:checked').value, session_id: f.elements.session_id.value, title: f.elements.title.value,
+    visible_phase: f.elements.visible_phase.value, url: f.elements.url.value, video: f.elements.video.checked };
+}
+// 連結沒填名稱時，用網址最後一段（或網域）當名稱
+function matLinkTitle(url) {
+  var m = String(url).replace(/[?#].*$/, '').replace(/\/+$/, '').match(/^https?:\/\/([^\/]+)(?:\/(.*))?$/i);
+  if (!m) return '講義連結';
+  var last = (m[2] || '').split('/').pop();
+  try { last = decodeURIComponent(last); } catch (e) { /* 保留原字 */ }
+  return last || m[1];
+}
+document.addEventListener('change', function (ev) {
+  var f = ev.target.closest && ev.target.closest('.mat-form');
+  if (!f || ev.target.name !== 'mode') return;
+  var link = ev.target.value === 'link';
+  [].forEach.call(f.querySelectorAll('.m-link'), function (el) { el.hidden = !link; });
+  [].forEach.call(f.querySelectorAll('.m-file'), function (el) { el.hidden = link; });
+});
+// 讀表單 → done(input) 或 fail({message})；檔案會轉成 base64
+function readMatForm(f, done, fail) {
+  var link = f.querySelector('[name=mode]:checked').value === 'link';
+  var input = { session_id: f.elements.session_id.value, title: f.elements.title.value.trim(), visible_phase: f.elements.visible_phase.value,
+    kind: f.elements.video.checked ? 'video' : (link ? 'link' : 'file') };
+  if (link) {
+    input.url = f.elements.url.value.trim();
+    if (!/^https?:\/\//i.test(input.url)) return fail({ message: '請貼上以 http:// 或 https:// 開頭的連結' });
+    if (!input.title) input.title = matLinkTitle(input.url);
+    return done(input);
+  }
+  var file = f.elements.file.files[0];
+  if (!file) return fail({ message: '請選擇檔案' });
+  if (file.size > 20 * 1024 * 1024) return fail({ message: '檔案超過 20 MB，請改用「貼上連結」' });
+  if (!input.title) input.title = file.name.replace(/\.[^.]+$/, '');
+  var rd = new FileReader();
+  rd.onload = function () { input.file_name = file.name; input.mime = file.type; input.base64 = String(rd.result).split(',')[1] || ''; done(input); };
+  rd.onerror = function () { fail({ message: '讀取檔案失敗' }); };
+  rd.readAsDataURL(file);
+}
+</script>

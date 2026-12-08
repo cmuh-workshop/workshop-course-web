@@ -1,0 +1,99 @@
+// 報名頁（舊系統版面）加上的新功能：
+//  ③ 剩餘名額「即時」：每 15 秒更新，有變動時標示（只改這一格，不打斷正在填的報名資料）
+//  ④ 新增一列「行事曆／分享」：加入行事曆、複製連結、寄信分享給同仁
+//  ⑤ 課程講師下方：講師簡介（承辦人有填才顯示）
+(function () {
+  'use strict';
+  var css = document.createElement('style');
+  css.textContent =
+    '.rg-live{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#0f5c4a;margin-left:8px;vertical-align:2px}' +
+    '.rg-live::before{content:"";width:7px;height:7px;border-radius:50%;background:#1f9e6b;box-shadow:0 0 0 3px rgba(31,158,107,.18)}' +
+    '.rg-hot{font-size:13px;color:#a65f00;font-weight:700;margin-left:8px}' +
+    '.rg-acts{display:flex;gap:8px;flex-wrap:wrap}' +
+    '.rg-acts button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;background:#fff;color:#8a5a00;box-shadow:inset 0 0 0 1.5px #e3d6c3}' +
+    '.rg-acts button.cal{color:#0c447c;box-shadow:inset 0 0 0 1.5px #c9dcef}' +
+    '.rg-acts button:hover{background:#fbf6ee}' +
+    '.rg-bio{margin-top:8px;padding-top:8px;border-top:1px dashed #d8c7b4;font-size:14px;color:#5f5243;line-height:1.7}' +
+    '.rg-bio b{color:#2b2116}';
+  document.head.appendChild(css);
+  var hot = '';
+
+  function rowOf(label) {
+    var th = [].slice.call(app.querySelectorAll('table.ct th')).filter(function (x) { return x.textContent.trim() === label; })[0];
+    return th ? th.parentElement : null;
+  }
+  function seatsHtml() {
+    var c = info.course;
+    return esc(Math.max(0, c.seats_left)) + ' <small>/ ' + esc(c.capacity) + '</small><span class="rg-live">即時</span>' +
+      (hot ? '<span class="rg-hot">' + esc(hot) + '</span>' : '');
+  }
+  function patch() {
+    if (!info || !app.querySelector('table.ct')) return;
+    var seats = app.querySelector('.seats-cell'); if (seats) seats.innerHTML = seatsHtml();
+    var sr = rowOf('剩餘名額');
+    if (sr && !app.querySelector('.rg-acts')) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<th scope="row">行事曆／分享</th><td><div class="rg-acts">' +
+        '<button type="button" class="cal" data-rg="ics">📅 加入行事曆</button>' +
+        '<button type="button" data-rg="copy">🔗 複製連結</button>' +
+        '<button type="button" data-rg="mail">✉ 寄信分享給同仁</button></div></td>';
+      sr.after(tr);
+    }
+    var lr = rowOf('課程講師'), bios = (info.course.lecturers || []).filter(function (l) { return l.bio; });
+    if (lr && bios.length && !lr.querySelector('.rg-bio')) {
+      lr.children[1].insertAdjacentHTML('beforeend', '<div class="rg-bio">' + bios.map(function (l) {
+        return '<div><b>' + esc(l.name) + (l.title ? ' ' + esc(l.title) : '') + '</b>：' + esc(l.bio) + '</div>';
+      }).join('') + '</div>');
+    }
+  }
+  var _render = render;
+  render = function (err) { _render(err); patch(); };
+
+  function stamp(d, t) { return String(d).replace(/-/g, '') + 'T' + String(t || '00:00').replace(':', '') + '00'; }
+  function icsEsc(x) { return String(x || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  function ics() {
+    var c = info.course, url = location.href.split('#')[0];
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CMUH CFD//Workshop Course//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VTIMEZONE', 'TZID:Asia/Taipei', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0800', 'TZOFFSETTO:+0800', 'TZNAME:CST', 'END:STANDARD', 'END:VTIMEZONE'];
+    info.sessions.forEach(function (s, i) {
+      if (!s.date) return;
+      L.push('BEGIN:VEVENT', 'UID:' + c.course_id + '-' + (s.seq || i) + '@cmuh-workshop', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'),
+        'DTSTART;TZID=Asia/Taipei:' + stamp(s.date, s.start_time), 'DTEND;TZID=Asia/Taipei:' + stamp(s.date, s.end_time || s.start_time),
+        'SUMMARY:' + icsEsc(c.title + (info.sessions.length > 1 && s.title ? '（' + s.title + '）' : '')), 'LOCATION:' + icsEsc(s.venue || c.venue),
+        'DESCRIPTION:' + icsEsc('教學部 師資培育中心課程：' + url), 'URL:' + url,
+        'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('上課提醒'), 'END:VALARM', 'END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' }));
+    a.download = c.course_id + '.ics'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+  app.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-rg]'); if (!b || !info) return;
+    var c = info.course, url = location.href.split('#')[0];
+    if (b.dataset.rg === 'ics') ics();
+    else if (b.dataset.rg === 'copy') {
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast('已複製課程連結'); },
+        function () { window.prompt('請複製這個連結', url); });
+    } else if (b.dataset.rg === 'mail') {
+      var when = info.sessions.map(function (s) { return dateText(s.date) + (s.start_time ? ' ' + s.start_time + '–' + s.end_time : ''); }).join('、');
+      var body = '推薦一門師資培育中心的課程給你：\n\n' + c.title + '\n時間：' + (when || '待公告') + '\n地點：' + (c.venue || '待公告') +
+        (c.cert_text ? '\n認證：' + c.cert_text : '') + '\n\n報名：' + url;
+      location.href = 'mailto:?subject=' + encodeURIComponent('【課程推薦】' + c.title) + '&body=' + encodeURIComponent(body);
+    }
+  });
+
+  // 即時名額：每 15 秒更新這一格
+  setInterval(function () {
+    if (document.hidden || !info || !app.querySelector('.seats-cell')) return;
+    WCP_API.pub_courseInfo(COURSE_ID).then(function (d) {
+      var before = info.course.seats_left, after = d.course.seats_left;
+      if (before === after) return;
+      hot = after < before ? (after <= 0 ? '剛額滿' : '快額滿・剛有人報名') : '有名額釋出';
+      if (after < before && after > Math.max(3, d.course.capacity * 0.1)) hot = '剛有人報名';
+      info.course.seats_left = after;
+      var el = app.querySelector('.seats-cell'); if (el) el.innerHTML = seatsHtml();
+    }, function () { /* 下次再試 */ });
+  }, 15000);
+})();

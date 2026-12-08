@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+.wrap.learn { max-width: 1240px; }
+.lr-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.lr-hero .hi { font-size: 22px; font-weight: 600; }
+.lr-hero .who { font-size: 13px; color: var(--md-on-surface-variant); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lr-menu-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--md-outline-variant); background: #fff; cursor: pointer; font-size: 16px; line-height: 1; }
+.lr-menu { position: absolute; right: 0; top: 38px; z-index: 5; background: #fff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 6px 0; min-width: 200px; }
+.lr-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.lr-menu button:hover { background: var(--md-surface-container-low); }
+.lr-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--md-outline-variant); margin-bottom: 16px; overflow-x: auto; }
+.lr-tabs button { border: 0; background: none; padding: 10px 14px; font: inherit; font-size: 15px; color: var(--md-on-surface-variant); border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+.lr-tabs button.on { color: var(--md-on-surface); font-weight: 600; border-bottom-color: var(--md-on-surface); }
+.cnt { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #e24b4a; color: #fff; font-size: 12px; line-height: 20px; text-align: center; margin-left: 4px; }
+.lr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.lr-tile { border: 0; text-align: left; border-radius: 16px; padding: 14px 16px; cursor: pointer; font: inherit; display: grid; gap: 2px; }
+.lr-tile .k { font-size: 13px; } .lr-tile .v { font-size: 28px; font-weight: 600; } .lr-tile .v small { font-size: 14px; font-weight: 500; } .lr-tile .s { font-size: 12px; }
+.t-green { background: #eaf3de; color: #27500a; } .t-blue { background: #e6f1fb; color: #0c447c; } .t-amber { background: #faeeda; color: #633806; box-shadow: inset 0 0 0 2px #ef9f27; }
+.lr-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.lr-box { background: #fff; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--md-outline-variant); padding: 14px 16px; }
+.lr-box.warn { box-shadow: inset 0 0 0 1.5px #ef9f27; }
+.lr-box h3 { font-size: 16px; margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lr-more { border: 0; background: none; color: #185fa5; font: inherit; font-size: 13px; cursor: pointer; padding: 0; white-space: nowrap; }
+.lr-task { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #f1efe8; }
+.lr-task:first-of-type { border-top: 0; }
+.lr-task .tt { font-size: 14px; font-weight: 600; } .lr-task .ts { font-size: 12px; color: var(--md-on-surface-variant); }
+.chip-d { font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; font-weight: 500; white-space: nowrap; }
+.d-red { background: #fcebeb; color: #791f1f; } .d-amber { background: #faeeda; color: #633806; } .d-blue { background: #e6f1fb; color: #0c447c; } .d-green { background: #eaf3de; color: #27500a; } .d-grey { background: #f1efe8; color: #444441; }
+.lr-go { border: 0; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; background: #633806; color: #faeeda; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; }
+.lr-tl { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid #f1efe8; cursor: pointer; }
+.lr-tl:first-of-type { border-top: 0; }
+.lr-tl .dd { min-width: 52px; text-align: center; } .lr-tl .dd b { display: block; font-size: 18px; color: #0c447c; } .lr-tl .dd span { font-size: 12px; color: var(--md-on-surface-variant); }
+.lr-tl .bd { border-left: 3px solid #378add; padding-left: 10px; flex: 1; min-width: 0; } .lr-tl .bd.w { border-color: #ef9f27; }
+.lr-tl .bd .n { font-size: 14px; font-weight: 600; } .lr-tl .bd .m { font-size: 12px; color: var(--md-on-surface-variant); }
+.lr-rec { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #f1efe8; font-size: 14px; }
+.lr-rec .h { color: #27500a; white-space: nowrap; font-weight: 500; }
+.lr-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.lr-filters button { border: 1px solid var(--md-outline-variant); background: #fff; border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.lr-filters button.on { background: #2c2c2a; color: #fff; border-color: #2c2c2a; }
+.lr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.lr-card { background: #fff; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--md-outline-variant); padding: 14px 16px; border-top: 5px solid #378add; display: flex; flex-direction: column; gap: 4px; }
+.lr-card.c-amber { border-top-color: #ef9f27; } .lr-card.c-green { border-top-color: #639922; } .lr-card.c-grey { border-top-color: #b4b2a9; }
+.lr-card.focus { box-shadow: 0 0 0 3px #378add; }
+.lr-card .lr-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--md-on-surface-variant); }
+.lr-card .nm { font-size: 16px; font-weight: 600; margin: 4px 0; }
+.lr-card .ln { font-size: 13px; color: #444441; display: flex; gap: 8px; } .lr-card .ln .i { width: 18px; text-align: center; color: #888780; }
+.lr-tip { font-size: 13px; border-radius: 10px; padding: 7px 10px; margin: 6px 0 2px; }
+.lr-act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
+.lr-act .sp { flex: 1; }
+.lr-link { border: 0; background: none; color: #185fa5; font: inherit; font-size: 13px; cursor: pointer; padding: 0; text-decoration: none; }
+.lr-cancel { border: 0; background: none; color: #a32d2d; font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
+.lr-pri { border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+.p-blue { background: #0c447c; color: #e6f1fb; } .p-green { background: #27500a; color: #eaf3de; }
+.lr-cal { display: flex; gap: 10px; background: #f4f8fd; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.hx-hero { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; background: #eaf3de; color: #27500a; border-radius: 16px; padding: 16px 20px; margin-bottom: 18px; }
+.hx-hero .k { font-size: 13px; } .hx-hero .v { font-size: 34px; font-weight: 700; line-height: 1.15; } .hx-hero .v small { font-size: 15px; font-weight: 500; } .hx-hero .s { font-size: 12px; color: #854f0b; }
+.hx-mix .bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #fff; gap: 2px; }
+.hx-mix .bar.empty { background: rgba(255,255,255,.7); }
+.hx-mix .lg { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: #3b4a2c; }
+.hx-mix .lg span { display: inline-flex; align-items: center; gap: 6px; } .hx-mix .lg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.m-teach { background: #3b8a5a; } .m-gen { background: #d18b1f; } .m-oth { background: #9a988f; }
+.hx-cat { margin-bottom: 18px; }
+.hx-cat-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 2px 10px; }
+.hx-cat-h h3 { margin: 0; font-size: 18px; } .hx-cat-h .t { font-size: 17px; font-weight: 700; color: #27500a; white-space: nowrap; }
+.hx-cat-h .pd, .hx-it .pd { font-size: 12px; font-weight: 500; color: #854f0b; margin-left: 8px; }
+.hx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.hx-g { --tone: #378add; --soft: #e6f1fb; --ink: #0c447c; background: #fff; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--md-outline-variant); padding: 14px 16px; border-top: 5px solid var(--tone); display: flex; flex-direction: column; gap: 10px; }
+.hx-g.wide { grid-column: 1 / -1; }
+.g-blue { --tone: #378add; --soft: #e6f1fb; --ink: #0c447c; } .g-green { --tone: #3b8a5a; --soft: #e5f2e9; --ink: #1f5a36; }
+.g-purple { --tone: #7f68c8; --soft: #efebfa; --ink: #45358a; } .g-amber { --tone: #d18b1f; --soft: #faeeda; --ink: #633806; } .g-grey { --tone: #9a988f; --soft: #f1efe8; --ink: #444441; }
+.hx-g-top { display: flex; justify-content: space-between; align-items: baseline; }
+.hx-g-top .nm { font-size: 16px; font-weight: 700; color: var(--ink); } .hx-g-top .hr { font-size: 20px; font-weight: 700; color: var(--ink); }
+.hx-g.none .hx-g-top .hr { color: #b4b2a9; font-weight: 600; }
+.hx-prog { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--md-on-surface-variant); }
+.hx-prog .bar { flex: 1; height: 6px; border-radius: 999px; background: #f1efe8; overflow: hidden; } .hx-prog .bar i { display: block; height: 100%; background: var(--tone); border-radius: 999px; }
+.hx-it { background: var(--soft); border-radius: 12px; padding: 9px 12px; }
+.hx-it .r { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; } .hx-it .r b { font-size: 14px; color: var(--ink); } .hx-it .r .h { font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.hx-it .c { font-size: 12px; color: #5f5e5a; margin-top: 3px; } .hx-it .pd { margin-left: 0; }
+.hx-todo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hx-todo .lb { width: 100%; font-size: 12px; color: #9a988f; }
+.hx-todo span { font-size: 12px; color: #888780; border: 1px dashed #d3d1c7; border-radius: 999px; padding: 2px 10px; background: #fff; }
+@media (max-width: 680px) { .hx-hero { grid-template-columns: 1fr; gap: 10px; } }
+.lr-note { font-size: 12px; color: var(--md-on-surface-variant); background: #f1efe8; border-radius: 10px; padding: 8px 10px; margin-top: 12px; }
+.lr-empty { text-align: center; color: var(--md-on-surface-variant); padding: 26px 10px; font-size: 14px; }
+.lr-bnav { display: none; }
+@media (max-width: 680px) {
+  .lr-tabs { display: none; }
+  .lr-tiles { grid-template-columns: 1fr 1fr; } .lr-tiles .t-blue { grid-column: 1 / -1; }
+  .lr-row2 { grid-template-columns: 1fr; }
+  .lr-cards { grid-template-columns: 1fr; }
+  .wrap.learn { padding-bottom: 80px; }
+  .lr-bnav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--md-outline-variant); z-index: 10; padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); }
+  .lr-bnav button { border: 0; background: none; font: inherit; font-size: 11px; color: var(--md-on-surface-variant); display: grid; justify-items: center; gap: 2px; cursor: pointer; position: relative; }
+  .lr-bnav button .ic { font-size: 19px; line-height: 1; }
+  .lr-bnav button.on { color: var(--md-on-surface); font-weight: 600; }
+  .lr-bnav .cnt { position: absolute; top: -4px; right: 14%; margin: 0; min-width: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
+}
+
+/* ===== 2026-12 改版：首頁「下一堂課」聚焦卡、精簡指標、課程卡片（左側日期塊） ===== */
+.lr-hero { align-items: center; margin-bottom: 14px; }
+.lr-hero .me { display: flex; align-items: center; gap: 12px; }
+.lr-av { width: 44px; height: 44px; border-radius: 50%; background: #e6f1fb; color: #0c447c; display: grid; place-items: center; font-size: 18px; font-weight: 700; flex: none; }
+.lr-hero .hi { font-size: 21px; font-weight: 700; } .lr-hero .sub { font-size: 13px; color: var(--md-on-surface-variant); }
+.lr-tabs { gap: 6px; border-bottom: 0; background: #f4efe7; padding: 5px; border-radius: 14px; margin-bottom: 18px; }
+.lr-tabs button { border: 0; border-radius: 10px; padding: 8px 16px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.lr-tabs button .ic { font-size: 14px; opacity: .7; }
+.lr-tabs button.on { background: #fff; color: #2b2622; box-shadow: 0 1px 3px rgba(60, 40, 10, .12); border-bottom-color: transparent; }
+.mx-date { flex: none; width: 64px; border-radius: 14px; background: #e6f1fb; color: #0c447c; display: grid; justify-items: center; align-content: center; padding: 8px 0; line-height: 1.15; }
+.mx-date .m { font-size: 12px; font-weight: 600; } .mx-date b { font-size: 26px; } .mx-date .w { font-size: 12px; opacity: .8; }
+.mx-date.amber { background: #faeeda; color: #633806; } .mx-date.green { background: #eaf3de; color: #27500a; } .mx-date.grey { background: #f1efe8; color: #6b6a63; }
+.mx-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.mx-chip.when { background: #0c447c; color: #fff; } .mx-chip.when.soon { background: #b25e09; }
+.mx-chip.ok { background: #eaf3de; color: #27500a; } .mx-chip.todo { background: #faeeda; color: #8a4d00; } .mx-chip.mute { background: #f1efe8; color: #5f5e5a; font-weight: 500; }
+.mx-btn { border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mx-btn.pri { background: #0c447c; color: #fff; } .mx-btn.pri.amber { background: #a65f00; } .mx-btn.pri.green { background: #27500a; }
+.mx-btn.soft { background: #fff; color: #0c447c; box-shadow: inset 0 0 0 1px #c9dcef; } .mx-btn.soft:hover { background: #f4f8fd; }
+.mx-btn.ghost { background: none; color: #8a8073; padding: 8px 4px; font-size: 13px; } .mx-btn.ghost:hover { color: #a32d2d; }
+/* 下一堂課 */
+.mx-next { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; background: linear-gradient(135deg, #eef5fc, #f8fbfe); border-radius: 20px; padding: 18px 20px; box-shadow: inset 0 0 0 1px #d7e6f5; margin-bottom: 14px; }
+.mx-next .mx-date { width: 84px; padding: 12px 0; background: #0c447c; color: #fff; } .mx-next .mx-date b { font-size: 34px; }
+.mx-next .k { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #0c447c; font-weight: 600; }
+.mx-next .t { font-size: 20px; font-weight: 700; margin: 4px 0 6px; color: #1d2a3a; }
+.mx-meta { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 13px; color: #4a4a46; }
+.mx-meta span { display: inline-flex; gap: 6px; align-items: center; } .mx-meta i { font-style: normal; color: #8a8780; }
+.mx-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+/* 指標 */
+.mx-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.mx-kpi { border: 0; text-align: left; font: inherit; cursor: pointer; border-radius: 16px; padding: 12px 16px; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: center; background: #fff; box-shadow: inset 0 0 0 1px var(--md-outline-variant); }
+.mx-kpi .ic { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+.mx-kpi .v { font-size: 22px; font-weight: 700; color: #2b2622; } .mx-kpi .v small { font-size: 13px; font-weight: 500; margin-left: 2px; color: #6b6257; }
+.mx-kpi .k { font-size: 12px; color: var(--md-on-surface-variant); }
+.mx-kpi.g .ic { background: #eaf3de; color: #27500a; } .mx-kpi.b .ic { background: #e6f1fb; color: #0c447c; } .mx-kpi.a .ic { background: #faeeda; color: #8a4d00; }
+.mx-kpi.a.hot { box-shadow: inset 0 0 0 2px #ef9f27; }
+.mx-kpi:hover { box-shadow: inset 0 0 0 1px #c9c2b5; } .mx-kpi.a.hot:hover { box-shadow: inset 0 0 0 2px #d98a12; }
+/* 兩欄 */
+.mx-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.mx-sec { background: #fff; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--md-outline-variant); padding: 14px 16px; }
+.mx-sec.todo { background: #fffaf2; box-shadow: inset 0 0 0 1.5px #efc27a; margin-bottom: 14px; }
+.mx-sec h3 { margin: 0 0 6px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mx-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #f1efe8; cursor: pointer; }
+.mx-row:first-of-type { border-top: 0; }
+.mx-row .mx-date { width: 52px; padding: 5px 0; } .mx-row .mx-date b { font-size: 19px; }
+.mx-row .bd { flex: 1; min-width: 0; } .mx-row .n { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-row .m { font-size: 12px; color: var(--md-on-surface-variant); margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mx-done { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #27500a; background: #f3f8ec; border-radius: 12px; padding: 10px 12px; }
+/* 課程卡 */
+.mx-group { font-size: 13px; font-weight: 700; color: #6b6257; margin: 18px 2px 8px; display: flex; gap: 8px; align-items: center; }
+.mx-group:first-child { margin-top: 0; } .mx-group span { font-weight: 500; color: #9a988f; }
+.mx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.mx-card { background: #fff; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--md-outline-variant); padding: 16px; display: grid; grid-template-columns: auto 1fr; gap: 14px; }
+.mx-card.focus { box-shadow: 0 0 0 3px #378add; }
+.mx-card.is-past { background: #fcfbf8; }
+.mx-card .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; color: var(--md-on-surface-variant); }
+.mx-card .nm { font-size: 16px; font-weight: 700; margin: 4px 0 6px; line-height: 1.35; }
+.mx-card .mx-meta { flex-direction: column; gap: 3px; }
+.mx-card .st { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 13px; }
+.mx-card .st a { color: #185fa5; font-size: 13px; text-decoration: none; }
+.mx-card .tip { font-size: 13px; color: #5f5e5a; background: #f6f4ef; border-radius: 10px; padding: 7px 10px; margin-top: 10px; }
+.mx-card .mx-acts { grid-column: 1 / -1; border-top: 1px solid #f1efe8; padding-top: 12px; margin-top: 0; }
+.mx-card .mx-acts .sp { flex: 1; }
+.mx-cal { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; background: #f4f8fd; border-radius: 12px; padding: 8px 10px; font-size: 13px; align-items: center; }
+@media (max-width: 680px) {
+  .mx-kpis { grid-template-columns: 1fr 1fr; } .mx-kpis .mx-kpi.b { grid-column: 1 / -1; }
+  .mx-cols { grid-template-columns: 1fr; } .mx-cards { grid-template-columns: 1fr; }
+  .mx-next { grid-template-columns: 1fr; } .mx-next .mx-date { width: auto; grid-template-columns: auto auto auto; gap: 8px; justify-content: start; padding: 8px 14px; }
+  .mx-next .mx-date b { font-size: 22px; }
+}
+
+/* ===== 2026-12 定稿：課程管理（月曆＋我的總表）、當天課程、任務管理 ===== */
+.cv-wrap { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+.cv-side { flex: 1 1 280px; max-width: 340px; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 22px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; }
+.cv-main { flex: 999 1 560px; min-width: 0; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 20px 22px; }
+.cv-h1 { font-size: 30px; font-weight: 700; color: #2b2622; }
+.cv-h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; } .cv-h2.g, .cd-h.g { color: #27500a; } .cv-h2.a { color: #8a4d00; } .cv-h2.b { color: #0c447c; }
+.cv-blk { border: 0; background: none; padding: 0; text-align: left; font: inherit; cursor: pointer; color: inherit; }
+.cv-big { font-size: 15px; color: #6b6257; } .cv-big b { font-size: 34px; color: #27500a; margin-right: 4px; }
+.cv-bar { height: 10px; border-radius: 999px; background: #f1efe8; margin-top: 8px; display: flex; gap: 2px; overflow: hidden; }
+.cv-bar i { display: block; background: #3b8a5a; } .cv-bar i.p { background: #cfe3d6; }
+.cv-sub { font-size: 13px; color: #6b6257; margin-top: 6px; }
+.cv-todo { display: flex; align-items: center; gap: 10px; background: #f1f7e8; color: #27500a; border-radius: 12px; padding: 12px 14px; font-size: 15px; border: 0; width: 100%; box-sizing: border-box; font-family: inherit; text-align: left; }
+.cv-todo.hot { background: #fff4e0; color: #8a4d00; box-shadow: inset 0 0 0 1.5px #efc27a; cursor: pointer; }
+.cv-up { display: flex; gap: 12px; align-items: center; width: 100%; border: 0; background: none; font: inherit; text-align: left; padding: 12px; border-radius: 14px; cursor: pointer; color: #2b2622; }
+.cv-up:hover { background: #f6f9fd; } .cv-up.on { background: #eef5fc; box-shadow: inset 0 0 0 1px #c9dcef; }
+.cv-up b { width: 52px; flex: none; text-align: center; font-size: 19px; color: #0c447c; } .cv-up span { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-done { border-top: 1px solid #f1efe8; padding-top: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cv-mhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.cv-nav { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #e3d9c9; background: #fff; font-size: 20px; cursor: pointer; }
+.cv-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cv-wk { font-size: 14px; font-weight: 600; color: #6b6257; text-align: center; margin-bottom: 6px; }
+.cv-cell { min-height: 100px; border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 5px; background: #faf7f1; min-width: 0; box-sizing: border-box; }
+.cv-cell.off { background: transparent; } .cv-cell.ev { background: #eef5fc; box-shadow: inset 0 0 0 1px #c9dcef; }
+.cv-cell.today { box-shadow: inset 0 0 0 2px #b25e09; } .cv-cell .n { font-size: 16px; font-weight: 500; } .cv-cell.ev .n, .cv-cell.today .n { font-weight: 700; } .cv-cell.today .n { color: #b25e09; }
+.cv-ev { border: 0; font: inherit; font-size: 12px; line-height: 1.35; color: #fff; background: #0c447c; border-radius: 6px; padding: 4px 6px; text-align: left; overflow: hidden; display: block; cursor: pointer; width: 100%; }
+.cv-ev .x { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cv-ev .t { display: block; font-size: 11px; opacity: .85; }
+.cv-cell.ev { cursor: pointer; }
+.cv-ev.w { background: #a65f00; } .cv-ev.g { background: #3b7a4f; } .cv-ev.x { background: #8a8780; }
+.cv-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: #6b6257; margin-top: 14px; }
+.cv-legend span { display: inline-flex; gap: 6px; align-items: center; } .cv-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.cv-legend i.b { background: #0c447c; } .cv-legend i.w { background: #a65f00; } .cv-legend i.g { background: #3b7a4f; } .cv-legend i.t { box-shadow: inset 0 0 0 2px #b25e09; }
+.cd-wrap { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.cd-back { align-self: flex-start; border: 0; background: #f4efe7; border-radius: 999px; padding: 12px 20px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.cd-head { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px #eadfce; padding: 22px 24px; }
+.cd-cal { width: 104px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #d7e6f5, 0 4px 10px rgba(12, 68, 124, .1); text-align: center; background: #fff; }
+.cd-cal .m { background: #0c447c; color: #fff; font-size: 15px; font-weight: 700; padding: 6px 0; } .cd-cal .d { font-size: 48px; font-weight: 800; color: #0c447c; line-height: 1.1; padding-top: 6px; } .cd-cal .w { font-size: 15px; color: #6b6257; padding-bottom: 10px; }
+.cd-tags { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .cd-title { font-size: 30px; font-weight: 700; margin: 8px 0 0; line-height: 1.35; }
+.cd-when { font-size: 18px; color: #0c447c; font-weight: 600; margin-top: 6px; }
+.cd-sec { border-radius: 20px; padding: 20px 22px; } .cd-sec.b { background: #eef5fc; box-shadow: inset 0 0 0 1px #d7e6f5; } .cd-sec.a { background: #fff8ec; box-shadow: inset 0 0 0 1px #f1dcb6; }
+.cd-sec.g { background: #f1f7e8; box-shadow: inset 0 0 0 1px #d8e8c4; } .cd-sec.w { background: #fff; box-shadow: inset 0 0 0 1px #eadfce; }
+.cd-h { font-size: 30px; font-weight: 700; margin-bottom: 12px; } .cd-sec.b .cd-h { color: #0c447c; } .cd-sec.a .cd-h { color: #8a4d00; } .cd-sec.g .cd-h { color: #27500a; }
+.cd-g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .cd-col { display: flex; flex-direction: column; gap: 12px; }
+.cd-card { background: #fff; border-radius: 14px; padding: 14px 16px; } .cd-card.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cd-k { font-size: 20px; font-weight: 700; } .cd-k.b { color: #0c447c; } .cd-k.a { color: #b25e09; } .cd-k.g { color: #27500a; }
+.cd-v { font-size: 18px; font-weight: 700; margin-top: 4px; } .cd-s { font-size: 14px; color: #6b6257; margin-top: 4px; font-weight: 400; }
+.cd-ok { font-size: 15px; color: #27500a; font-weight: 600; margin-top: 4px; }
+.cd-none { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #faf7f1; border: 1px dashed #e3d9c9; color: #6b6257; font-size: 15px; }
+.cd-mat { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #f6f2fb; color: #45358a; font-size: 15px; font-weight: 600; text-decoration: none; }
+.cd-mat span { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.cd-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mx-btn.soft.g { color: #27500a; box-shadow: inset 0 0 0 1px #cfe3c0; }
+.tk-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tk-kpi { background: #fff; border-radius: 18px; box-shadow: inset 0 0 0 1px #eadfce; padding: 16px 20px; display: flex; align-items: baseline; gap: 12px; }
+.tk-kpi span { font-size: 20px; font-weight: 700; } .tk-kpi b { font-size: 48px; font-weight: 800; line-height: 1; } .tk-kpi .u { font-size: 18px; font-weight: 600; }
+.tk-kpi.a { color: #8a4d00; } .tk-kpi.a.hot { box-shadow: inset 0 0 0 2px #ef9f27; } .tk-kpi.b { color: #0c447c; } .tk-kpi.g { color: #27500a; }
+.tk-wrap .cd-sec + .cd-sec { margin-top: 18px; }
+.tk-row { background: #fff; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tk-row.hot { box-shadow: inset 0 0 0 2px #efc27a; } .tk-row.soft { background: #faf7f1; }
+.tk-tag { border-radius: 10px; padding: 5px 11px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tk-tag.a { background: #faeeda; color: #8a4d00; } .tk-tag.g { background: #eaf3de; color: #27500a; } .tk-tag.b { background: #e6f1fb; color: #0c447c; }
+.tk-name { border: 0; background: none; padding: 0; font: inherit; font-size: 17px; font-weight: 700; color: #2b2622; text-align: left; cursor: pointer; }
+.tk-name:hover { color: #0c447c; text-decoration: underline; }
+.tk-ok { background: #eaf3de; color: #27500a; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tk-note { font-size: 15px; color: #0c447c; font-weight: 600; }
+.tk-dh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+@media (max-width: 680px) {
+  .cv-side { max-width: none; } .cv-main { order: -1; padding: 14px 10px; } .cv-grid { gap: 4px; } .cv-cell { min-height: 56px; padding: 4px; }
+  .cv-ev { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .cv-ev .t, .cv-ev .x { display: none; } .cv-mhead .cv-h1 { font-size: 22px; }
+  .cd-head { grid-template-columns: 1fr; } .cd-g2, .tk-kpis { grid-template-columns: 1fr; } .cd-title { font-size: 24px; } .cd-h { font-size: 24px; }
+}
+
+/* 首頁套用定稿模板；課程管理月曆放大、左欄縮小 */
+.hm-next { margin-bottom: 18px; } .hm-k { font-size: 15px; font-weight: 700; color: #0c447c; } h2.cd-title { font-size: 28px; }
+.hm-kpi { border: 0; font: inherit; cursor: pointer; text-align: left; } .hm-kpi:hover { box-shadow: inset 0 0 0 1px #c9c2b5; } .hm-kpi.a.hot:hover { box-shadow: inset 0 0 0 2px #d98a12; }
+.hm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.cv-up small { display: block; font-size: 13px; font-weight: 400; color: #6b6257; margin-top: 2px; }
+.hm-st { font-style: normal; font-size: 12px; font-weight: 700; color: #8a4d00; background: #faeeda; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.hm-rec { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; }
+.hm-rec + .hm-rec { border-top: 1px solid #f1efe8; border-radius: 0; }
+.hm-rec b { width: 52px; flex: none; text-align: center; font-size: 19px; color: #27500a; } .hm-rec span { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; }
+.hm-rec small { display: block; font-size: 13px; font-weight: 400; color: #6b6257; margin-top: 2px; } .hm-rec i { font-style: normal; font-size: 16px; font-weight: 700; color: #27500a; white-space: nowrap; }
+.cv-side { flex: 1 1 230px; max-width: 270px; padding: 18px; gap: 16px; }
+.cv-side .cv-h1 { font-size: 24px; } .cv-side .cv-h2 { font-size: 17px; } .cv-side .cv-big b { font-size: 28px; }
+.cv-up { padding: 10px; } .cv-up b { width: 46px; font-size: 16px; } .cv-up span { font-size: 14px; }
+.cv-main { padding: 22px 26px; } .cv-grid { gap: 8px; } .cv-cell { min-height: 124px; padding: 10px; } .cv-cell .n { font-size: 18px; }
+.cv-ev { font-size: 13px; padding: 5px 7px; } .cv-ev .t { font-size: 12px; }
+@media (max-width: 680px) { .hm-cols { grid-template-columns: 1fr; } .cv-side { max-width: none; } .cv-cell { min-height: 56px; padding: 4px; } .cv-grid { gap: 4px; } .cv-main { padding: 14px 10px; } }
+
+/* 首頁精簡：即將上課列表用小桌曆 */
+.hm-up { padding: 12px 8px; gap: 14px; } .hm-up + .hm-up { border-top: 1px solid #f1efe8; border-radius: 0; }
+.hm-mini { width: 50px; flex: none; border-radius: 10px; overflow: hidden; text-align: center; box-shadow: 0 0 0 1px #d7e6f5; background: #fff; }
+.hm-mini i { display: block; font-style: normal; background: #0c447c; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 0; }
+.hm-mini b { display: block; width: auto; font-size: 20px; color: #0c447c; padding: 2px 0 3px; }
+.hm-up span { font-size: 16px; } .hm-up small { font-size: 14px; margin-top: 3px; }
+
+/* 頁籤：放大、每頁一個色塊 */
+.lr-tabs { gap: 10px; background: transparent; padding: 0; border-radius: 0; margin-bottom: 22px; flex-wrap: wrap; overflow: visible; }
+.lr-tabs button { padding: 12px 22px; font-size: 17px; font-weight: 600; border-radius: 14px; border: 0; gap: 8px; }
+.lr-tabs button .ic { font-size: 16px; opacity: 1; }
+.lr-tabs .tb-n, .lr-bnav .tb-n.on { background: #efe9e1; color: #5c4a3a; } .lr-tabs .tb-b { background: #e6f1fb; color: #0c447c; }
+.lr-tabs .tb-a { background: #faeeda; color: #8a4d00; } .lr-tabs .tb-g { background: #eaf3de; color: #27500a; }
+.lr-tabs button:hover { filter: brightness(.97); }
+.lr-tabs .tb-n.on { background: #5c4a3a; color: #fff; } .lr-tabs .tb-b.on { background: #0c447c; color: #fff; }
+.lr-tabs .tb-a.on { background: #a65f00; color: #fff; } .lr-tabs .tb-g.on { background: #27500a; color: #fff; }
+.lr-tabs button.on { box-shadow: 0 3px 10px rgba(40, 30, 10, .18); }
+.lr-tabs button.on .cnt { background: #fff; color: #a65f00; }
+.lr-bnav .tb-b.on { color: #0c447c; } .lr-bnav .tb-a.on { color: #8a4d00; } .lr-bnav .tb-g.on { color: #27500a; } .lr-bnav .tb-n.on { background: none; }
+.lr-bnav button.on .ic { transform: scale(1.12); }
+/* 時數與歷程 */
+.tk-wrap .cd-sec.g .hx-cat-h h3 { font-size: 20px; font-weight: 700; color: #27500a; } .tk-wrap .cd-sec.g .hx-g { background: #fff; }
+.hm-mini.g { box-shadow: 0 0 0 1px #d8e8c4; } .hm-mini.g i { background: #27500a; } .hm-mini.g b { color: #27500a; }
+.hs-year { display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; font-weight: 700; color: #2b2622; padding: 6px 8px 8px; border-bottom: 2px solid #eadfce; margin-top: 8px; }
+.hs-year b { color: #27500a; font-size: 17px; } .hs-h { font-style: normal; font-size: 16px; font-weight: 700; color: #27500a; white-space: nowrap; }
+@media (max-width: 680px) { .lr-bnav { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap pub learn" id="app" data-base="<?= data.base ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var me = getMe(), d = null;
+var st = { tab: 'home', filter: 'all', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} };
+// 頁籤：每頁一個色系（首頁 咖啡、課程管理 藍、任務管理 琥珀、時數與歷程 綠）；認證時數與學習歷程已合併
+var TABS = [['home', '首頁', '⌂', 'n', '首頁'], ['courses', '課程管理', '▤', 'b', '課程'], ['tasks', '任務管理', '☑', 'a', '任務'], ['hours', '時數與歷程', '★', 'g', '時數']];
+
+function bar() { return '<div class="brandbar"><a href="' + esc(pageUrl('home')) + '">← 所有課程</a><span class="name">我的學習專區</span></div>'; }
+
+/* ---------- 登入：與首頁、報名頁共用「報名者登入」（員工代號＋姓名＋驗證碼） ---------- */
+function showLogin(err) { d = null; app.innerHTML = bar() + loginFormHtml(err); bindLogin(function () { me = getMe(); load(); }, showLogin); }
+function signOut() { logout(); me = getMe(); st = { tab: 'home', filter: 'all', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} }; showLogin(); }
+
+function load(keepTab) {
+  if (!d) app.innerHTML = bar() + '<div class="empty">載入中…</div>';
+  return call('pub_dashboard', me.ltoken).then(function (r) { d = r; if (!keepTab) st.tab = 'home'; render(); },
+    function (e) { if (e.code === 'LOGIN_REQUIRED') { logout(); me = getMe(); return showLogin(); } app.innerHTML = bar() + errorHtml(e); });
+}
+
+/* ---------- 共用小工具 ---------- */
+function md(ymd) { var p = String(ymd || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
+function wk(ymd) { if (!ymd) return ''; var p = ymd.split('-'); return '週' + WEEK[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
+function daysLeft(due) {
+  if (!due) return null;
+  var a = Date.parse(d.now.replace(' ', 'T') + ':00+08:00'), b = Date.parse(due.replace(' ', 'T') + ':00+08:00');
+  return Math.ceil((b - a) / 86400000);
+}
+function h(n) { n = Math.round(Number(n || 0) * 10) / 10; return n + ' 小時'; }
+function dueChip(t) {
+  if (t.kind === 'preconfirm') return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 上課前</span>';
+  if (!t.due) return '<span class="chip-d d-amber">已上課，請盡快填寫</span>';
+  var n = daysLeft(t.due);
+  return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 截止' + (n !== null && n <= 3 ? '．剩 ' + Math.max(n, 0) + ' 天' : '') + '</span>';
+}
+function taskRow(t) {
+  return '<div class="lr-task"><div><div class="tt">' + (t.kind === 'preconfirm' ? '課前確認單' : '課後問卷') + dueChip(t) + '</div>' +
+    '<div class="ts">' + esc(t.title) + '</div></div><a class="lr-go" href="' + esc(t.url) + '">前往填寫</a></div>';
+}
+function tlRow(u) {
+  var st2 = u.status === 'waitlisted' ? '<span class="chip-d d-amber">候補第 ' + esc(u.waitlist_no) + ' 位</span>' : u.status === 'pending' ? '<span class="chip-d d-amber">待審核</span>' : '<span class="chip-d d-blue">已報名</span>';
+  return '<div class="lr-tl" data-focus="' + esc(u.course_id) + '"><div class="dd"><b>' + esc(md(u.date)) + '</b><span>' + esc(wk(u.date)) + '</span></div>' +
+    '<div class="bd' + (u.status === 'registered' ? '' : ' w') + '"><div class="n">' + esc(u.title) + st2 + '</div>' +
+    '<div class="m">' + esc(u.start_time || '') + (u.venue ? '．' + esc(u.venue) : '') + '</div></div></div>';
+}
+function recRow(r) {
+  return '<div class="lr-rec"><span>' + esc(md(r.date)) + ' ' + esc(r.title) + '</span><span class="h">' + (r.cert_item ? esc(r.cert_item) + ' ' : '') + esc(r.hours) + 'h</span></div>';
+}
+
+/* ---------- 版面 ---------- */
+function head() {
+  var p = d.profile;
+  return '<div class="lr-hero"><div class="me"><div class="lr-av">' + esc(String(p.name || '').slice(0, 1)) + '</div><div><div class="hi">歡迎回來，' + esc(p.name) + '</div>' +
+      '<div class="sub">' + esc(p.emp_id) + (p.unit ? '．' + esc(p.unit) : '') + (p.alt_email ? '．' + esc(p.alt_email) : '') + '</div></div></div>' +
+    '<span style="position:relative"><button class="lr-menu-btn" data-act="menu" aria-label="選單">⋯</button>' +
+    (st.menu ? '<div class="lr-menu"><button data-act="email">修改個人信箱</button><button data-act="logout">登出／換人查詢</button></div>' : '') + '</span></div>' +
+    (st.email ? '<div class="lr-box" style="margin-bottom:12px"><div class="small muted" style="margin-bottom:6px">院內信箱：' + esc(p.email || '（名冊無資料）') + '（以全院名冊為準）</div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><input type="email" id="alt-email" value="' + esc(p.alt_email) + '" placeholder="個人信箱，例如 me@gmail.com" style="flex:1;min-width:200px">' +
+      '<button class="btn primary sm" data-act="emailSave">儲存</button><button class="btn sm" data-act="emailCancel">取消</button></div>' +
+      '<div class="small muted" style="margin-top:6px">課程通知寄到院內信箱，並同時寄副本到個人信箱。</div></div>' : '') +
+    '<div class="lr-tabs">' + TABS.map(function (t) {
+      return '<button data-tab="' + t[0] + '" class="tb-' + t[3] + (st.tab === t[0] ? ' on' : '') + '"><span class="ic">' + t[2] + '</span>' + t[1] + (t[0] === 'tasks' && d.stats.tasks ? '<span class="cnt">' + d.stats.tasks + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+}
+function bottomNav() {
+  return '<nav class="lr-bnav">' + TABS.map(function (t) {
+    return '<button data-tab="' + t[0] + '" class="tb-' + t[3] + (st.tab === t[0] ? ' on' : '') + '"><span class="ic">' + t[2] + '</span>' + t[4] +
+      (t[0] === 'tasks' && d.stats.tasks ? '<span class="cnt">' + d.stats.tasks + '</span>' : '') + '</button>';
+  }).join('') + '</nav>';
+}
+/* ---------- 首頁 ---------- */
+function dayDiff(ymd) { return Math.round((Date.parse(ymd + 'T00:00:00+08:00') - Date.parse(d.now.slice(0, 10) + 'T00:00:00+08:00')) / 86400000); }
+function whenText(ymd) { var n = dayDiff(ymd); return n === 0 ? '今天' : n === 1 ? '明天' : n === 2 ? '後天' : n > 0 ? n + ' 天後' : ''; }
+function whenChip(ymd) { return ''; } // 2026-12 定稿：不顯示倒數
+function dateBlock(ymd, tone) {
+  var p = String(ymd || '').split('-'); if (p.length !== 3) return '<div class="mx-date ' + (tone || '') + '"><b>–</b></div>';
+  return '<div class="mx-date ' + (tone || '') + '"><span class="m">' + (+p[1]) + ' 月</span><b>' + (+p[2]) + '</b><span class="w">' + wk(ymd) + '</span></div>';
+}
+function courseOf(id) { return d.courses.filter(function (c) { return c.course_id === id && c.stage !== 'cancelled'; })[0]; }
+// 課前確認單狀態：已填（可修改）／待填（主要按鈕）
+function preChip(c) {
+  if (!c || !c.preconfirm) return '';
+  if (c.preconfirm.done) return '<span class="mx-chip ok">✓ 課前確認單已填</span><a href="' + esc(c.preconfirm.url) + '">修改</a>';
+  return c.stage === 'prep' ? '<span class="mx-chip todo">課前確認單待填</span>' : '';
+}
+// 首頁（2026-12 定稿模板）：桌曆抬頭的「下一堂課」、一行指標、之後的課程／近期學習紀錄
+function deskCal(ymd) {
+  var p = String(ymd || '').split('-');
+  return '<div class="cd-cal"><div class="m">' + (+p[1] || '') + ' 月</div><div class="d">' + (+p[2] || '') + '</div><div class="w">' + esc(wk(ymd)) + '</div></div>';
+}
+function nextCard() {
+  var u = uniqUpcoming()[0]; if (!u) return '';
+  var c = courseOf(u.course_id) || {}, need = c.stage === 'prep';
+  var tag = u.status === 'waitlisted' ? '<span class="chip-d d-amber" style="margin:0">候補第 ' + esc(u.waitlist_no) + ' 位</span>' : u.status === 'pending' ? '<span class="chip-d d-amber" style="margin:0">待審核</span>' : '';
+  return '<div class="cd-head hm-next">' + deskCal(u.date) + '<div>' +
+    '<div class="cd-tags"><span class="hm-k">下一堂課</span>' + tag + '</div>' +
+    '<h2 class="cd-title">' + esc(u.title) + '</h2>' +
+    '<div class="cd-when">' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + (u.venue ? '．' + esc(u.venue) : '') + '</div>' +
+    '<div class="mx-acts">' +
+      (need ? '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">填寫課前確認單</a>' : '') +
+      (c.reg_id ? '<button class="mx-btn ' + (need ? 'soft' : 'pri') + '" data-day="' + esc(c.reg_id) + '" data-date="' + esc(u.date) + '">查看當天課程</button>' : '') +
+    '</div></div></div>';
+}
+function kpis() {
+  var s = d.stats, hot = s.tasks > 0;
+  var k = function (tab, tone, label, n, unit, extra) {
+    return '<button class="tk-kpi hm-kpi ' + tone + (extra ? ' hot' : '') + '" data-tab="' + tab + '"><span>' + label + '</span><b>' + n + '</b><span class="u">' + unit + '</span></button>';
+  };
+  return '<div class="tk-kpis">' + k('hours', 'g', d.year + ' 年度時數', s.earned, '小時') + k('courses', 'b', '即將參與', s.upcoming, '門') + k('tasks', 'a', '待完成', s.tasks, '項', hot) + '</div>';
+}
+function upRow(u) {
+  var c = courseOf(u.course_id);
+  var p = String(u.date || '').split('-');
+  return '<button class="cv-up hm-up" data-day="' + esc(c ? c.reg_id : '') + '" data-date="' + esc(u.date) + '"><div class="hm-mini"><i>' + (+p[1] || '') + ' 月</i><b>' + (+p[2] || '') + '</b></div><span>' + esc(u.title) +
+    '<small>' + esc(wk(u.date)) + '　' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + '</small></span>' +
+    (u.status === 'waitlisted' ? '<i class="hm-st">候補</i>' : u.status === 'pending' ? '<i class="hm-st">待審核</i>' : '') + '</button>';
+}
+function homeView() {
+  var ups = uniqUpcoming(), rest = ups.slice(1, 5);
+  return nextCard() + kpis() +
+    (d.tasks.length ? '<section class="cd-sec a" style="margin-bottom:18px"><div class="tk-dh"><span class="cd-h" style="font-size:26px;margin:0">待完成</span><button class="lr-link" data-tab="tasks">查看全部 →</button></div><div class="cd-col">' +
+      d.tasks.slice(0, 3).map(function (t) {
+        return '<div class="tk-row hot"><span class="tk-tag ' + (t.kind === 'preconfirm' ? 'a' : 'g') + '">' + (t.kind === 'preconfirm' ? '課前確認單' : '課後問卷') + '</span>' +
+          '<div style="flex:1;min-width:200px"><b style="font-size:17px">' + esc(t.title) + '</b><div class="cd-s">' + dueChip(t) + '</div></div>' +
+          '<a class="mx-btn pri ' + (t.kind === 'preconfirm' ? 'amber' : 'green') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '填寫確認單' : '填寫問卷') + '</a></div>';
+      }).join('') + '</div></section>' : '') +
+    '<div class="hm-cols">' +
+      '<section class="cd-sec w"><div class="tk-dh"><span class="cd-h" style="font-size:26px;margin:0;color:#0c447c">' + '即將上課' + '</span><button class="lr-link" data-tab="courses">月曆 →</button></div>' +
+        (rest.length ? rest.map(upRow).join('') : '<div class="cd-none">' + (ups.length ? '下一堂之後暫時沒有其他課程' : '目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a>') + '</div>') + '</section>' +
+      '<section class="cd-sec w"><div class="tk-dh"><span class="cd-h g" style="font-size:26px;margin:0">近期學習紀錄</span><button class="lr-link" data-tab="hours">學習歷程 →</button></div>' +
+        (d.records.length ? d.records.slice(0, 4).map(function (r) {
+          return '<div class="hm-rec"><b>' + esc(md(r.date)) + '</b><span>' + esc(r.title) + (r.cert_item ? '<small>' + esc(r.cert_item) + '</small>' : '') + '</span><i>+' + esc(r.hours) + ' 小時</i></div>';
+        }).join('') : '<div class="cd-none">完成課程並出席達標後，紀錄會出現在這裡</div>') + '</section>' +
+    '</div>';
+}
+function uniqUpcoming() { var seen = {}; return d.upcoming.filter(function (u) { var k = u.course_id + u.date; if (seen[k]) return false; seen[k] = 1; return true; }); }
+
+var FILTERS = [['all', '全部'], ['up', '待上課'], ['wait', '候補中'], ['done', '已完成'], ['cancel', '已取消']];
+function inFilter(c, f) {
+  if (f === 'all') return true;
+  if (f === 'up') return ['prep', 'registered', 'today', 'ongoing', 'pending'].indexOf(c.stage) >= 0;
+  if (f === 'wait') return c.stage === 'waitlist';
+  if (f === 'done') return ['after', 'done', 'not_ok'].indexOf(c.stage) >= 0;
+  return c.stage === 'cancelled';
+}
+var BADGE = { prep: ['已報名', 'd-blue'], registered: ['已報名', 'd-blue'], today: ['已報名', 'd-blue'], ongoing: ['已報名', 'd-blue'], pending: ['待審核', 'd-amber'],
+  waitlist: ['候補', 'd-amber'], after: ['已上課', 'd-green'], done: ['已完成', 'd-green'], not_ok: ['未達標', 'd-grey'], cancelled: ['已取消', 'd-grey'] };
+var STAGE_TEXT = { prep: '課前準備', registered: '已報名', today: '上課當天', ongoing: '進行中', pending: '待審核', waitlist: '候補', after: '課後待辦', done: '已完成', not_ok: '已結束', cancelled: '已取消' };
+var STRIP = { waitlist: 'c-amber', pending: 'c-amber', after: 'c-green', done: 'c-green', not_ok: 'c-grey', cancelled: 'c-grey' };
+function calRow(c) {
+  var f = c.sessions.filter(function (s) { return (s.date + ' ' + (s.end_time || '23:59')) > d.now; });
+  return '<div class="mx-cal">加入：<a class="lr-link" target="_blank" href="' + esc(gcalUrl(c, f[0])) + '">Google 日曆</a>．<button class="lr-link" data-ics="' + esc(c.reg_id) + '">手機／Outlook（.ics）</button></div>';
+}
+
+/* ---------- 課程管理：左欄「我的總表」＋月曆；點日期進「當天課程」整頁 ---------- */
+function ymOf(x) { return String(x || '').slice(0, 7); }
+function shiftYm(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2); }
+function firstDate(c) { var f = c.sessions.filter(function (s) { return (s.date + ' ' + (s.end_time || '23:59')) > d.now; })[0] || c.sessions[0] || {}; return f.date || ''; }
+function liveCourses() { return d.courses.filter(function (c) { return c.stage !== 'cancelled'; }); }
+function eventsOn(ymd) {
+  var out = [];
+  liveCourses().forEach(function (c) { c.sessions.forEach(function (s) { if (s.date === ymd) out.push({ c: c, s: s }); }); });
+  return out;
+}
+var CV_TONE = { waitlist: 'w', pending: 'w', after: 'g', done: 'g', not_ok: 'x' };
+function sideBar() {
+  var s = d.stats, ups = uniqUpcoming(), recs = d.records.filter(function (r) { return r.year === d.year; });
+  var plan = liveCourses().filter(function (c) { return ['prep', 'registered', 'today', 'ongoing'].indexOf(c.stage) >= 0; })
+    .reduce(function (n, c) { return n + Number(c.hours || 0) - Number(c.earned || 0); }, 0);
+  var earned = Number(s.earned || 0), pct = earned + plan ? Math.round(earned * 100 / (earned + plan)) : 0;
+  var recH = recs.reduce(function (n, r) { return n + Number(r.hours || 0); }, 0);
+  return '<aside class="cv-side"><div class="cv-h1">我的總表</div>' +
+    '<button class="cv-blk" data-tab="hours"><div class="cv-h2 g">年度認證時數</div><div class="cv-big"><b>' + earned + '</b> 小時（' + d.year + ' 年度）</div>' +
+      '<div class="cv-bar"><i style="width:' + pct + '%"></i><i class="p" style="width:' + (100 - pct) + '%"></i></div>' +
+      '<div class="cv-sub">' + (plan > 0 ? '報名中的課都完成後，再 +' + (Math.round(plan * 10) / 10) + ' 小時' : '查看認證時數明細') + '</div></button>' +
+    '<div><div class="cv-h2 a">待辦</div>' + (s.tasks ? '<button class="cv-todo hot" data-tab="tasks"><b>' + s.tasks + '</b> 項待完成' + (s.soon ? '．' + s.soon + ' 項快到期' : '') + ' →</button>'
+      : '<div class="cv-todo"><b>✓</b> 0 項，都完成了</div>') + '</div>' +
+    '<div><div class="cv-h2 b">接下來 ' + ups.length + ' 門</div>' + (ups.length ? ups.slice(0, 5).map(function (u, i) {
+      var c = courseOf(u.course_id);
+      return '<button class="cv-up' + (i === 0 ? ' on' : '') + '" data-day="' + esc(c ? c.reg_id : '') + '" data-date="' + esc(u.date) + '"><b>' + esc(md(u.date)) + '</b><span>' + esc(u.title) + '</span></button>';
+    }).join('') : '<div class="cv-sub" style="padding:8px 0">目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a></div>') + '</div>' +
+    '<div class="cv-done"><span class="cv-h2 g" style="margin:0">已完成 ' + recs.length + ' 門' + (recH ? '　+' + (Math.round(recH * 10) / 10) + ' 小時' : '') + '</span><button class="lr-link" data-tab="hours">學習歷程 →</button></div>' +
+  '</aside>';
+}
+function monthView() {
+  var ym = st.month || d.now.slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+  var first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(), today = d.now.slice(0, 10);
+  var cells = [];
+  for (var i = 0; i < first; i++) cells.push('<div class="cv-cell off"></div>');
+  for (var n = 1; n <= days; n++) {
+    var ymd = ym + '-' + ('0' + n).slice(-2), ev = eventsOn(ymd);
+    cells.push('<div class="cv-cell' + (ev.length ? ' ev' : '') + (ymd === today ? ' today' : '') + '"' + (ev.length ? ' data-day="' + esc(ev[0].c.reg_id) + '" data-date="' + esc(ymd) + '"' : '') + '><span class="n">' + n + '</span>' +
+      ev.map(function (e) {
+        return '<button class="cv-ev ' + (CV_TONE[e.c.stage] || '') + '" data-day="' + esc(e.c.reg_id) + '" data-date="' + esc(ymd) + '" title="' + esc(e.c.title) + '">' +
+          '<span class="t">' + esc(e.s.start_time || '') + '</span><span class="x">' + esc(e.c.title) + '</span></button>';
+      }).join('') + '</div>');
+  }
+  while (cells.length % 7) cells.push('<div class="cv-cell off"></div>');
+  return '<section class="cv-main"><div class="cv-mhead"><button class="cv-nav" data-month="-1" aria-label="上個月">‹</button><div class="cv-h1">' + y + ' 年 ' + m + ' 月</div>' +
+      '<button class="cv-nav" data-month="1" aria-label="下個月">›</button></div>' +
+    (ym !== d.now.slice(0, 7) ? '<div style="text-align:center;margin:-6px 0 10px"><button class="lr-link" data-month="0">回到本月</button></div>' : '') +
+    '<div class="cv-grid cv-wk">' + WEEK.map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div>' +
+    '<div class="cv-grid">' + cells.join('') + '</div>' +
+    '<div class="cv-legend"><span><i class="b"></i>已報名的課（點一下看當天課程）</span><span><i class="w"></i>候補・審核中</span><span><i class="g"></i>已完成</span><span><i class="t"></i>今天</span></div></section>';
+}
+function coursesView() {
+  if (st.day) { var c = d.courses.filter(function (x) { return x.reg_id === st.day; })[0]; if (c) return dayView(c); st.day = ''; }
+  return '<div class="cv-wrap">' + sideBar() + monthView() + '</div>';
+}
+// 當天課程：講師與講義由課程頁資料補上（點開時才讀，讀過就記住）
+function loadDetail(c) {
+  if (st.det[c.course_id] || c.status !== 'registered') return;
+  st.det[c.course_id] = { loading: true };
+  call('pub_coursePage', c.course_id, me.emp_id, me.name).then(function (r) { st.det[c.course_id] = r; if (st.day === c.reg_id) render(); },
+    function () { st.det[c.course_id] = { error: true }; if (st.day === c.reg_id) render(); });
+}
+function dayView(c) {
+  loadDetail(c);
+  var det = st.det[c.course_id] || {}, date = st.dayDate || '';
+  var s = c.sessions.filter(function (x) { return x.date === date; })[0] || c.sessions.filter(function (x) { return (x.date + ' ' + (x.end_time || '23:59')) > d.now; })[0] || c.sessions[0] || {};
+  var ds = (det.sessions || []).filter(function (x) { return x.date === s.date; })[0] || null;
+  var p = String(s.date || '').split('-'), back = p.length === 3 ? (+p[1]) + ' 月' : '月曆';
+  var lec = ds ? ds.lecturers : null, mats = ds ? ds.materials : null;
+  var b = BADGE[c.stage] || ['', ''], multi = c.sessions.length > 1;
+  var box = function (k, v, sub, tone) { return '<div class="cd-card"><div class="cd-k ' + (tone || 'b') + '">' + k + '</div><div class="cd-v">' + v + '</div>' + (sub ? '<div class="cd-s">' + sub + '</div>' : '') + '</div>'; };
+  var lecHtml = c.status !== 'registered' ? '<span class="cd-s">報名成功後顯示</span>' : !ds ? (det.error ? '—' : '載入中…') :
+    lec.length ? lec.map(function (l) { return esc(l.name) + (l.title || l.unit ? '<div class="cd-s">' + esc([l.unit, l.title].filter(String).join('．')) + '</div>' : ''); }).join('<div style="height:6px"></div>') : '—';
+  var matHtml = c.status !== 'registered' ? '<div class="cd-none">報名成功後可看到講義</div>' : !ds ? '<div class="cd-none">' + (det.error ? '暫時讀不到講義，請到課程頁查看' : '載入中…') + '</div>' :
+    mats.length ? mats.map(function (m) { return '<a class="cd-mat" target="_blank" href="' + esc(m.file_url) + '">' + esc(m.title) + '<span>' + (m.kind === 'video' ? '影片' : m.kind === 'link' ? '連結' : '檔案') + ' ↗</span></a>'; }).join('')
+    : '<div class="cd-none">講師尚未上傳講義，上傳後會出現在這裡</div>';
+  var pr = c.pre_reply, preHtml = '';
+  if (c.preconfirm || pr) {
+    preHtml = '<div class="cd-card row"><div style="flex:1;min-width:200px"><div class="cd-k a">課前確認單</div>' +
+      (pr ? '<div class="cd-ok">✓ ' + (pr.at ? esc(md(pr.at)) + ' 填寫：' : '已填寫：') + (pr.attend ? '會出席' : '無法出席') + '</div>' : '<div class="cd-s">還沒填寫，請在上課前完成</div>') + '</div>' +
+      (pr ? (c.preconfirm ? '<a class="mx-btn soft" href="' + esc(pr.url) + '">修改回覆</a>' : '') : '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">填寫課前確認單</a>') + '</div>';
+  }
+  var survey = c.survey ? '<a class="mx-btn pri green" href="' + esc(c.survey.url) + '">填寫課後問卷</a>' : '';
+  var after = ['after', 'done', 'not_ok'].indexOf(c.stage) >= 0;
+  return '<div class="cd-wrap"><button class="cd-back" data-act="dayBack">← 回到 ' + back + '</button>' +
+    '<div class="cd-head"><div class="cd-cal"><div class="m">' + (+p[1] || '') + ' 月</div><div class="d">' + (+p[2] || '') + '</div><div class="w">' + esc(wk(s.date)) + '</div></div>' +
+      '<div><div class="cd-tags"><span class="chip-d ' + b[1] + '" style="margin:0">' + (c.stage === 'waitlist' ? '候補第 ' + esc(c.waitlist_no) + ' 位' : b[0]) + '</span><span class="cd-s">' + esc(c.type_text) + (multi ? '．共 ' + c.sessions.length + ' 次' : '') + '</span></div>' +
+      '<h1 class="cd-title">' + esc(c.title) + '</h1>' + (multi && s.title ? '<div class="cd-s" style="font-size:15px">' + esc(s.title) + '</div>' : '') +
+      '<div class="cd-when">' + esc(s.start_time || '') + (s.end_time ? '–' + esc(s.end_time) : '') + (s.venue ? '．' + esc(s.venue) : '') + '</div></div></div>' +
+    '<section class="cd-sec b"><div class="cd-h">上課資訊</div><div class="cd-g2">' +
+      box('授課時間', esc(dateText(s.date)) + ' ' + esc(s.start_time || '') + (s.end_time ? '–' + esc(s.end_time) : ''), '請提前 30 分鐘到場簽到') +
+      box('授課地點', esc(s.venue || '—')) +
+      box('授課講師', lecHtml) +
+      box('認證時數', c.earned ? '已取得 ' + esc(c.earned) + ' 小時' : (s.hours || c.hours) ? esc(s.hours || c.hours) + ' 小時' : '—', (c.cert_item ? esc(c.cert_item) + '．' : '') + '出席達全程 80% 才認證') +
+    '</div></section>' +
+    '<section class="cd-sec a"><div class="cd-h">課前準備</div><div class="cd-col">' + preHtml +
+      '<div class="cd-card"><div class="cd-k a">課程講義</div>' + matHtml + '</div></div></section>' +
+    '<section class="cd-sec g"><div class="cd-h">上課當天與課後</div><div class="cd-g2">' +
+      '<div class="cd-card"><div class="cd-k g">到場簽到</div>' + (s.check_in ? '<div class="cd-ok">✓ 已簽到 ' + esc(s.check_in) + (s.check_out ? '、已簽退 ' + esc(s.check_out) : '') + '</div>' : '<div class="cd-s" style="font-size:15px">掃投影幕上的 QR Code 簽到，離開前再掃一次簽退。</div>') + '</div>' +
+      '<div class="cd-card"><div class="cd-k g">課後問卷</div>' + (survey ? '<div class="cd-s" style="margin:4px 0 10px">' + (c.survey.due ? esc(md(c.survey.due.slice(0, 10))) + ' 截止' : '請盡快填寫') + '</div>' + survey
+        : after ? '<div class="cd-ok">✓ 已完成</div>' : '<div class="cd-s" style="font-size:15px">上課當天 18:00 寄出問卷連結，請在截止前填寫。</div>') + '</div>' +
+    '</div></section>' +
+    '<div class="cd-foot"><a class="lr-link" href="' + esc(c.course_url) + '">完整課程頁 ↗</a>' +
+      (c.can_cancel ? '<button class="mx-btn ghost" data-cancel="' + esc(c.reg_id) + '">' + (c.stage === 'waitlist' ? '取消候補' : '取消報名') + '</button>' : '') + '</div></div>';
+}
+
+/* ---------- 任務管理：待完成／即將開放／已完成 ---------- */
+function tasksView() {
+  var todo = d.tasks, soon = [], done = [];
+  liveCourses().forEach(function (c) {
+    if (['prep', 'registered', 'today', 'ongoing'].indexOf(c.stage) >= 0 && c.status === 'registered' && !c.survey)
+      soon.push({ kind: '課後問卷', c: c, text: md(firstDate(c)) + ' 上課後開放，會寄信通知' });
+    if (c.pre_reply) done.push({ kind: 'pre', c: c, at: c.pre_reply.at });
+    if (c.stage === 'done') done.push({ kind: 'survey', c: c, at: c.last || '' });
+  });
+  var kpi = function (k, n, tone, hot) { return '<div class="tk-kpi ' + tone + (hot ? ' hot' : '') + '"><span>' + k + '</span><b>' + n + '</b><span class="u">項</span></div>'; };
+  var tag = function (t, tone) { return '<span class="tk-tag ' + tone + '">' + t + '</span>'; };
+  var nameBtn = function (c) { return '<button class="tk-name" data-goday="' + esc(c.reg_id) + '">' + esc(c.title) + '</button>'; };
+  return '<div class="tk-wrap"><div class="cv-h1" style="margin-bottom:14px">任務管理</div>' +
+    '<div class="tk-kpis">' + kpi('待完成', todo.length, 'a', todo.length > 0) + kpi('即將開放', soon.length, 'b') + kpi('已完成', done.length, 'g') + '</div>' +
+    '<section class="cd-sec a"><div class="cd-h" style="font-size:26px">待完成</div>' + (todo.length ? '<div class="cd-col">' + todo.map(function (t) {
+      var c = courseOf(t.course_id);
+      return '<div class="tk-row hot">' + tag(t.kind === 'preconfirm' ? '課前確認單' : '課後問卷', t.kind === 'preconfirm' ? 'a' : 'g') +
+        '<div style="flex:1;min-width:220px">' + (c ? nameBtn(c) : '<b>' + esc(t.title) + '</b>') + '<div class="cd-s">' + dueChip(t) + '</div></div>' +
+        '<a class="mx-btn pri ' + (t.kind === 'preconfirm' ? 'amber' : 'green') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '填寫確認單' : '填寫問卷') + '</a></div>';
+    }).join('') + '</div>' : '<div class="cv-todo" style="font-size:17px"><b>✓</b> 目前沒有需要你處理的事</div>') + '</section>' +
+    (soon.length ? '<section class="cd-sec b"><div class="cd-h" style="font-size:26px">即將開放</div><div class="cd-col">' + soon.map(function (x) {
+      return '<div class="tk-row">' + tag(x.kind, 'b') + '<div style="flex:1;min-width:220px">' + nameBtn(x.c) + '</div><span class="tk-note">' + esc(x.text) + '</span></div>';
+    }).join('') + '</div></section>' : '') +
+    '<section class="cd-sec w"><div class="tk-dh"><span class="cd-h g" style="font-size:26px;margin:0">已完成</span><span class="cd-s">點課程名稱可看當天課程</span></div>' +
+      (done.length ? '<div class="cd-col">' + done.map(function (x) {
+        var c = x.c;
+        if (x.kind === 'pre') return '<div class="tk-row soft">' + tag('課前確認單', 'a') + '<div style="flex:1;min-width:220px">' + nameBtn(c) + '</div>' +
+          '<span class="tk-ok">✓ ' + (c.pre_reply.attend ? '會出席' : '無法出席') + (c.pre_reply.at ? '．' + esc(md(c.pre_reply.at)) + ' 填寫' : '') + '</span>' +
+          (c.preconfirm ? '<a class="mx-btn soft" href="' + esc(c.pre_reply.url) + '">修改回覆</a>' : '') + '</div>';
+        return '<div class="tk-row soft">' + tag('課後問卷', 'g') + '<div style="flex:1;min-width:220px">' + nameBtn(c) + '</div>' +
+          '<span class="tk-ok">✓ 已填寫' + (c.earned ? '．+' + esc(c.earned) + ' 小時' : '') + '</span><button class="mx-btn soft g" data-tab="hours">時數明細</button></div>';
+      }).join('') + '</div>' : '<div class="cd-none">完成的確認單和問卷會出現在這裡</div>') + '</section></div>';
+}
+var GROUP_TONE = { '基礎': 'g-blue', '進階': 'g-green', '核心教師認證': 'g-purple' };
+// 時數與歷程（認證時數＋學習歷程合併，2026-12 定稿模板）
+function hoursView() {
+  var s = d.stats, cats = d.breakdown.filter(function (c) { return c.key !== 'other' || c.earned || c.pending; });
+  var total = cats.reduce(function (n, c) { return n + Number(c.earned || 0); }, 0);
+  var tone = function (c) { return c.key === 'teaching' ? 'm-teach' : c.key === 'general' ? 'm-gen' : 'm-oth'; };
+  var recYear = d.records.filter(function (r) { return r.year === d.year; });
+  var kpi = function (tone, label, n, unit, hot) { return '<div class="tk-kpi ' + tone + (hot ? ' hot' : '') + '"><span>' + label + '</span><b>' + n + '</b><span class="u">' + unit + '</span></div>'; };
+  var head = '<div class="cv-h1" style="margin-bottom:14px">時數與歷程</div>' +
+    '<div class="tk-kpis">' + kpi('g', d.year + ' 年度時數', s.earned, '小時') + kpi('b', '本年度完成', recYear.length, '門') + kpi('a', '待認證', s.pending || 0, '小時', s.pending > 0) + '</div>';
+  var prog = '<section class="cd-sec g"><div class="tk-dh"><span class="cd-h" style="font-size:26px;margin:0">認證進度</span><span class="cd-s">' + d.year + ' 年度．僅計本平台課程</span></div>' +
+    '<div class="hx-mix" style="margin-bottom:18px">' + (total ? '<div class="bar">' + cats.filter(function (c) { return c.earned; }).map(function (c) { return '<i class="' + tone(c) + '" style="flex:' + c.earned + '"></i>'; }).join('') + '</div>' : '<div class="bar empty"></div>') +
+      '<div class="lg">' + cats.map(function (c) { return '<span><i class="' + tone(c) + '"></i>' + esc(c.label) + ' <b>' + h(c.earned) + '</b></span>'; }).join('') + '</div></div>' +
+    cats.map(function (cat) {
+      return '<div class="hx-cat"><div class="hx-cat-h"><h3>' + esc(cat.label) + '</h3><span class="t">' + h(cat.earned) +
+          (cat.pending ? '<span class="pd">另 ' + cat.pending + ' 小時待認證</span>' : '') + '</span></div>' +
+        '<div class="hx-grid">' + cat.groups.map(function (g) {
+          var tn = GROUP_TONE[g.name] || (cat.key === 'general' ? 'g-amber' : 'g-grey');
+          var done = g.items.filter(function (it) { return it.earned || it.pending; }), todo = g.items.filter(function (it) { return !(it.earned || it.pending); });
+          var wide = !g.name || cat.groups.length === 1;
+          return '<div class="hx-g ' + tn + (wide ? ' wide' : '') + (done.length ? '' : ' none') + '">' +
+            '<div class="hx-g-top"><span class="nm">' + esc(g.name || (cat.key === 'other' ? '其他課程' : cat.label + '項目')) + '</span><span class="hr">' + h(g.earned) + '</span></div>' +
+            (cat.key === 'other' ? '' : '<div class="hx-prog"><div class="bar"><i style="width:' + Math.round(done.length / g.items.length * 100) + '%"></i></div><span>已修 ' + done.length + ' / ' + g.items.length + ' 項</span></div>') +
+            done.map(function (it) {
+              return '<div class="hx-it"><div class="r"><b>' + esc(it.name) + '</b><span class="h">' + h(it.earned) + '</span></div>' +
+                (it.pending ? '<div class="pd">待認證 ' + it.pending + ' 小時</div>' : '') +
+                it.courses.map(function (x) { return '<div class="c">' + esc(md(x.date)) + '　' + esc(x.title) + '</div>'; }).join('') + '</div>';
+            }).join('') +
+            (todo.length && cat.key !== 'other' ? '<div class="hx-todo"><div class="lb">尚未修習</div>' + todo.map(function (it) { return '<span>' + esc(it.name) + '</span>'; }).join('') + '</div>' : '') +
+            '</div>';
+        }).join('') + '</div></div>';
+    }).join('') + '</section>';
+  var years = {};
+  d.records.forEach(function (r) { (years[r.year] = years[r.year] || []).push(r); });
+  var hist = '<section class="cd-sec w" id="sec-rec"><div class="tk-dh"><span class="cd-h" style="font-size:26px;margin:0;color:#2b2622">學習歷程</span><span class="cd-s">出席達標的課程．點一下看當天課程</span></div>' +
+    (d.records.length ? Object.keys(years).sort().reverse().map(function (y) {
+      var list = years[y], tot = list.reduce(function (n, r) { return n + Number(r.hours); }, 0);
+      return '<div class="hs-year"><span>' + esc(y) + ' 年度</span><b>' + h(tot) + '．' + list.length + ' 門</b></div>' + list.map(function (r) {
+        var c = d.courses.filter(function (x) { return x.course_id === r.course_id; })[0], p = String(r.date || '').split('-');
+        return '<button class="cv-up hm-up hs-row"' + (c ? ' data-day="' + esc(c.reg_id) + '" data-date="' + esc(r.date) + '"' : '') + '><div class="hm-mini g"><i>' + (+p[1] || '') + ' 月</i><b>' + (+p[2] || '') + '</b></div>' +
+          '<span>' + esc(r.title) + (r.cert_item ? '<small>' + esc(r.cert_item) + '</small>' : '') + '</span><i class="hs-h">+' + esc(r.hours) + ' 小時</i></button>';
+      }).join('');
+    }).join('') : '<div class="cd-none">完成課程並出席達標後，紀錄會出現在這裡</div>') + '</section>';
+  return '<div class="tk-wrap">' + head + prog + hist +
+    '<div class="lr-note">ⓘ 僅計本平台課程時數（出席達全程 80% 即計入）；其他平台（如 CFD 教學平台線上課程）時數請以教學部正式紀錄為準。</div></div>';
+}
+function render() {
+  var body = st.tab === 'courses' ? coursesView() : st.tab === 'tasks' ? tasksView() : st.tab === 'hours' || st.tab === 'records' ? hoursView() : homeView();
+  app.innerHTML = bar() + head() + body + bottomNav();
+  if (st.focus && st.tab === 'courses') { var el = document.getElementById('card-' + st.focus); if (el) el.scrollIntoView({ block: 'center' }); }
+}
+
+/* ---------- 行事曆 ---------- */
+function stamp(date, time) { return String(date).replace(/-/g, '') + 'T' + String(time || '00:00').replace(':', '') + '00'; }
+function gcalUrl(c, s) {
+  if (!s) return '';
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(c.title) +
+    '&dates=' + stamp(s.date, s.start_time) + '/' + stamp(s.date, s.end_time || s.start_time) + '&ctz=Asia/Taipei&location=' + encodeURIComponent(s.venue || '') +
+    '&details=' + encodeURIComponent('課程資訊：' + c.course_url);
+}
+function downloadIcs(c) {
+  var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//course//learn//ZH', 'CALSCALE:GREGORIAN'];
+  c.sessions.filter(function (s) { return (s.date + ' ' + (s.end_time || '23:59')) > d.now; }).forEach(function (s, i) {
+    lines.push('BEGIN:VEVENT', 'UID:' + c.reg_id + '-' + i + '@course', 'DTSTAMP:' + stamp(d.now.slice(0, 10), d.now.slice(11, 16)),
+      'DTSTART;TZID=Asia/Taipei:' + stamp(s.date, s.start_time), 'DTEND;TZID=Asia/Taipei:' + stamp(s.date, s.end_time || s.start_time),
+      'SUMMARY:' + c.title.replace(/[,;]/g, ' '), 'LOCATION:' + String(s.venue || '').replace(/[,;]/g, ' '), 'END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  var a = document.createElement('a');
+  a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(lines.join('\r\n'));
+  a.download = c.title.slice(0, 30) + '.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- 事件 ---------- */
+app.addEventListener('click', function (ev) {
+  var t = ev.target.closest('[data-tab],[data-filter],[data-focus],[data-act],[data-cancel],[data-cal],[data-ics],[data-day],[data-goday],[data-month]');
+  if (!t) { if (st.menu) { st.menu = false; render(); } return; }
+  if (!d) return;
+  if (t.dataset.tab) { st.tab = t.dataset.tab; st.menu = false; st.day = ''; if (st.tab !== 'courses') st.focus = ''; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.filter) { st.filter = t.dataset.filter; st.focus = ''; render(); return; }
+  if (t.dataset.focus) { var fc = courseOf(t.dataset.focus); st.tab = 'courses'; st.day = fc ? fc.reg_id : ''; st.dayDate = t.dataset.date || (fc ? firstDate(fc) : ''); render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.cal) { st.cal = st.cal === t.dataset.cal ? '' : t.dataset.cal; render(); return; }
+  if (t.dataset.day !== undefined && t.dataset.day !== '') { st.tab = 'courses'; st.day = t.dataset.day; st.dayDate = t.dataset.date || ''; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.goday) { var gc = d.courses.filter(function (x) { return x.reg_id === t.dataset.goday; })[0]; st.tab = 'courses'; st.day = t.dataset.goday; st.dayDate = gc ? firstDate(gc) : ''; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.month !== undefined) { var nm = +t.dataset.month; st.month = nm ? shiftYm(st.month || d.now.slice(0, 7), nm) : ''; render(); return; }
+  if (t.dataset.ics) { downloadIcs(d.courses.filter(function (c) { return c.reg_id === t.dataset.ics; })[0]); return; }
+  if (t.dataset.cancel) {
+    var c = d.courses.filter(function (x) { return x.reg_id === t.dataset.cancel; })[0];
+    if (!confirm('確定' + (c && c.stage === 'waitlist' ? '取消候補' : '取消報名') + '「' + (c ? c.title : '') + '」？取消後名額會釋出給候補者。')) return;
+    t.disabled = true;
+    call('pub_cancelMine', me.ltoken, t.dataset.cancel).then(function () { toast('已取消'); load(true); }, function (e) { t.disabled = false; toast(e.message); });
+    return;
+  }
+  switch (t.dataset.act) {
+    case 'menu': st.menu = !st.menu; render(); break;
+    case 'dayBack': st.day = ''; render(); break;
+    case 'logout': signOut(); break;
+    case 'email': st.email = true; st.menu = false; render(); var i = document.getElementById('alt-email'); if (i) i.focus(); break;
+    case 'emailCancel': st.email = false; render(); break;
+    case 'emailSave':
+      t.disabled = true;
+      call('pub_setAltEmail', me.ltoken, document.getElementById('alt-email').value.trim()).then(function (r) {
+        st.email = false; d.profile.alt_email = r.alt_email; toast('已更新個人信箱'); render();
+      }, function (e) { t.disabled = false; toast((e.details && e.details[0]) || e.message); });
+      break;
+  }
+});
+if (loggedIn() && me.ltoken) load(); else showLogin(); // 舊登入沒有學員權杖的，請再登入一次（含驗證碼）
+</script>
+</body>
+</html>
