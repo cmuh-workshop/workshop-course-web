@@ -685,6 +685,94 @@
     if (!(ev.target.closest && ev.target.closest('.ac-box')) && ev.target !== AC.input) acClose();
   }, true);
 
+  /* ---------- 課程說明：簡易排版編輯器（Quill；粗斜底線、顏色、螢光、清單、對齊、連結、圖片、清除格式） ---------- */
+  var RT_COLORS = ['#3d2f20', '#8a5400', '#b3261e', '#2e6a1f', '#1f5fa8', '#d9730d'];
+  var RT_MARKS = ['#fff3b0', '#ffd9c2', '#dff0d8', '#d9ebff', false];
+  function loadQuill() {
+    if (window.Quill) return Promise.resolve(window.Quill);
+    if (loadQuill.p) return loadQuill.p;
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css'; document.head.appendChild(css);
+    return (loadQuill.p = new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js';
+      sc.onload = function () { ok(window.Quill); }; sc.onerror = function () { loadQuill.p = null; no(new Error('編輯器載入失敗')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  (function () {
+    var c = document.createElement('style');
+    c.textContent = '.rt-box{border:1px solid var(--md-outline);border-radius:8px;background:#fff;overflow:hidden}' +
+      '.rt-box .ql-toolbar.ql-snow{border:0;border-bottom:1px solid #eadfce;background:#fbf7f1;padding:6px 8px}' +
+      '.rt-box .ql-container.ql-snow{border:0;font:inherit;font-size:15px}.rt-box .ql-editor{min-height:200px;max-height:520px;overflow:auto;line-height:1.75}' +
+      '.rt-box .ql-editor img{max-width:100%;height:auto}.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item::before{content:"內文"}' +
+      '.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before{content:"標題"}' +
+      '.rt-up{font-size:12px;color:#8a5400;padding:4px 10px}';
+    document.head.appendChild(c);
+  })();
+  function rtEsc(t) { return String(t).replace(/[&<>]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]; }); }
+  function rtFromText(v) {  // 舊的純文字說明：每行一段，網址變連結
+    v = String(v || '');
+    if (/^\s*</.test(v)) return v;
+    return v.split(/\r?\n/).map(function (l) { return '<p>' + (rtEsc(l).replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank">' + u + '</a>'; }) || '<br>') + '</p>'; }).join('');
+  }
+  function rtUpload(file) {
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return Promise.reject(new Error('只支援 PNG、JPG、GIF、WebP 圖片'));
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('圖片超過 5 MB，請先縮小'));
+    var ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[file.type];
+    var path = (S.form && S.form.course_id || 'new') + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + '.' + ext;
+    var CFG = window.APP_CONFIG;
+    return A.token().then(function (t) {
+      return fetch(CFG.url + '/storage/v1/object/course-images/' + path, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': file.type }, body: file });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('圖片上傳失敗，請稍後再試');
+      return CFG.url + '/storage/v1/object/public/course-images/' + path;
+    });
+  }
+  function rtMount() {
+    var ta = document.querySelector('textarea[data-c="description"]');
+    if (!ta || ta.dataset.rt) return;
+    ta.dataset.rt = '1'; ta.style.display = 'none';
+    var box = document.createElement('div'); box.className = 'rt-box'; box.innerHTML = '<div class="rt-ed"></div>';
+    ta.parentNode.insertBefore(box, ta.nextSibling);
+    loadQuill().then(function (Q) {
+      if (!document.body.contains(ta)) return;
+      var q = new Q(box.querySelector('.rt-ed'), { theme: 'snow', placeholder: '輸入課程說明；可貼上圖片或網址',
+        modules: { toolbar: { container: [[{ header: [false, 2] }], ['bold', 'italic', 'underline'], [{ color: RT_COLORS }, { background: RT_MARKS }],
+          [{ list: 'ordered' }, { list: 'bullet' }, { align: [] }], ['link', 'image'], ['clean']],
+          handlers: { image: function () {
+            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
+            inp.onchange = function () { if (inp.files[0]) rtInsert(q, inp.files[0]); }; inp.click();
+          } } } } });
+      q.clipboard.dangerouslyPasteHTML(rtFromText(ta.value));
+      var sync = function () {
+        var html = q.root.innerHTML;
+        ta.value = q.getText().trim() || /<img/.test(html) ? html : '';
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      q.on('text-change', function () {
+        var pend = [].filter.call(q.root.querySelectorAll('img'), function (im) { return /^data:/.test(im.getAttribute('src') || '') && !im.dataset.up; });
+        pend.forEach(function (im) {  // 貼上或拖曳進來的圖片：先上傳，再換成網址
+          im.dataset.up = '1';
+          fetch(im.src).then(function (r) { return r.blob(); }).then(function (b) { return rtUpload(new File([b], 'paste', { type: b.type })); })
+            .then(function (u) { im.setAttribute('src', u); sync(); }, function (er) { im.remove(); window.toast(er.message); sync(); });
+        });
+        sync();
+      });
+      [].forEach.call(box.querySelectorAll('.ql-toolbar button, .ql-toolbar .ql-picker'), function (b) {
+        var T = { 'ql-bold': '粗體', 'ql-italic': '斜體', 'ql-underline': '底線', 'ql-link': '連結', 'ql-image': '插入圖片', 'ql-clean': '清除格式', 'ql-color': '文字顏色', 'ql-background': '螢光標記', 'ql-align': '對齊', 'ql-header': '標題／內文' };
+        Object.keys(T).forEach(function (k) { if (b.classList.contains(k)) b.title = T[k]; });
+        if (b.classList.contains('ql-list')) b.title = b.value === 'ordered' ? '編號清單' : '項目清單';
+      });
+      box._q = q;
+    }, function (er) { ta.style.display = ''; box.remove(); window.toast(er.message + '，先用純文字輸入'); });
+  }
+  function rtInsert(q, file) {
+    var at = (q.getSelection(true) || { index: q.getLength() }).index;
+    window.toast('圖片上傳中…');
+    rtUpload(file).then(function (u) { q.insertEmbed(at, 'image', u, 'user'); q.setSelection(at + 1); window.toast('已插入圖片'); }, function (er) { window.toast(er.message); });
+  }
+  var renderForm0 = window.renderForm;
+  if (renderForm0) window.renderForm = function () { var r = renderForm0.apply(this, arguments); rtMount(); return r; };
+
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',
     survey_responses: 'SurveyResponses', pre_confirms: 'PreConfirms', lecturer_prep: 'LecturerPrep', materials: 'Materials', lecturer_replies: 'LecturerReplies' };

@@ -64,7 +64,7 @@
       });
     });
   }
-  window.WCP_ADMIN = { rpc: rpc, mailFn: mailFn, logout: function () { saveSession(null); }, hasSession: function () { return !!session; } };
+  window.WCP_ADMIN = { rpc: rpc, mailFn: mailFn, token: token, logout: function () { saveSession(null); }, hasSession: function () { return !!session; } };
 
   function siteBase() { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); }
   function pageUrl(p, q) { return window.wcpPageUrl ? new URL(window.wcpPageUrl(p, q), location.href).href : siteBase() + '?page=' + p; }

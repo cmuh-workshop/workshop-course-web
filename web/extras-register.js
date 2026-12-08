@@ -97,3 +97,37 @@
     }, function () { /* 下次再試 */ });
   }, 15000);
 })();
+
+// 課程說明：承辦人用排版編輯器寫的說明（HTML）過濾後顯示；舊的純文字說明照原本方式顯示
+(function () {
+  'use strict';
+  var css = document.createElement('style');
+  css.textContent = '.ct-desc.rt{white-space:normal;line-height:1.8}.ct-desc.rt p{margin:0 0 .4em}.ct-desc.rt h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}' +
+    '.ct-desc.rt img{max-width:100%;height:auto;border-radius:8px;margin:6px 0}.ct-desc.rt ol,.ct-desc.rt ul{margin:.2em 0 .6em;padding-left:1.6em}' +
+    '.ct-desc.rt .ql-align-center{text-align:center}.ct-desc.rt .ql-align-right{text-align:right}.ct-desc.rt .ql-align-justify{text-align:justify}.ct-desc.rt a{word-break:break-all}';
+  document.head.appendChild(css);
+  var purify = null;
+  function loadPurify() {
+    if (window.DOMPurify) return Promise.resolve(window.DOMPurify);
+    return purify || (purify = new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js';
+      sc.onload = function () { ok(window.DOMPurify); }; sc.onerror = no; document.head.appendChild(sc);
+    }));
+  }
+  function fix() {
+    [].forEach.call(document.querySelectorAll('.ct-desc:not([data-rt])'), function (el) {
+      el.setAttribute('data-rt', '1');
+      var raw = el.textContent;
+      if (!/^\s*</.test(raw)) return;
+      el.textContent = '';
+      loadPurify().then(function (P) {
+        el.innerHTML = P.sanitize(raw, { ALLOWED_TAGS: ['p', 'br', 'h2', 'strong', 'b', 'em', 'i', 'u', 'span', 'a', 'ol', 'ul', 'li', 'img'],
+          ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class', 'style'] });
+        [].forEach.call(el.querySelectorAll('a'), function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+        el.classList.add('rt');
+      }, function () { el.textContent = raw.replace(/<[^>]+>/g, ' '); });
+    });
+  }
+  new MutationObserver(fix).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+  fix();
+})();
