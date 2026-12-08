@@ -374,6 +374,58 @@
     return new Blob(parts.concat(central, [end]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   };
 
+  /* ---------- Teams 出席報表匯入：解析規則同舊系統 AttendanceImport.parseTeams ---------- */
+  var TEAMS_HEAD = {
+    email: ['email', 'e-mail', '電子郵件', '電子郵件地址', '電郵'],
+    join: ['first join', 'join time', 'first join time', '第一次加入', '首次加入', '加入時間'],
+    leave: ['last leave', 'leave time', 'last leave time', '上次離開', '最後離開', '離開時間'],
+    name: ['name', 'full name', '名稱', '姓名', '全名'],
+  };
+  function p2(n) { return ('0' + n).slice(-2); }
+  function teamsTime(v) {
+    v = String(v || '').replace(/ | /g, ' ').trim();
+    var m = v.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T]+(上午|下午)?\s*(\d{1,2}):(\d{2})/);
+    if (m) { var h = +m[5]; if (m[4] === '下午' && h < 12) h += 12; if (m[4] === '上午' && h === 12) h = 0; return m[1] + '-' + p2(m[2]) + '-' + p2(m[3]) + ' ' + p2(h) + ':' + m[6]; }
+    m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+    if (m) { var y = m[3].length === 2 ? 2000 + +m[3] : +m[3], hh = +m[4], ap = (m[6] || '').toUpperCase(); if (ap === 'PM' && hh < 12) hh += 12; if (ap === 'AM' && hh === 12) hh = 0;
+      return y + '-' + p2(m[1]) + '-' + p2(m[2]) + ' ' + p2(hh) + ':' + m[5]; }
+    return '';
+  }
+  function splitLine(line, d) {
+    if (d === '\t') return line.split('\t').map(function (x) { return x.trim(); });
+    var out = [], cur = '', q = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true; else if (ch === d) { out.push(cur.trim()); cur = ''; } else cur += ch;
+    }
+    out.push(cur.trim()); return out;
+  }
+  function parseTeams(text) {
+    var lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/);
+    var col = function (cells, names) { var low = cells.map(function (c) { return c.toLowerCase(); }); for (var i = 0; i < low.length; i++) if (names.indexOf(low[i]) >= 0) return i; return -1; };
+    for (var i = 0; i < lines.length; i++) {
+      var d = lines[i].indexOf('\t') >= 0 ? '\t' : ',', cells = splitLine(lines[i], d);
+      var ci = { email: col(cells, TEAMS_HEAD.email), join: col(cells, TEAMS_HEAD.join), leave: col(cells, TEAMS_HEAD.leave), name: col(cells, TEAMS_HEAD.name) };
+      if (ci.email < 0 || ci.join < 0 || ci.leave < 0) continue;
+      var rows = [];
+      for (var j = i + 1; j < lines.length; j++) {
+        if (!lines[j].trim() || /^\d+\.\s/.test(lines[j])) break; // 空行或下一段（3. In-Meeting Activities）就停
+        var c = splitLine(lines[j], d), email = String(c[ci.email] || '').trim().toLowerCase();
+        if (!email) continue;
+        rows.push({ email: email, name: ci.name >= 0 ? c[ci.name] : '', join_at: teamsTime(c[ci.join]), leave_at: teamsTime(c[ci.leave]) });
+      }
+      return rows;
+    }
+    throw err('VALIDATION', '看不懂這份報表：找不到「Email／電子郵件」「加入時間」「離開時間」欄位', ['請上傳 Teams 會議的出席報表 CSV']);
+  }
+  window.wcpParseTeams = parseTeams;
+  API.api_importTeams = function (t, sid, text) {
+    var rows;
+    try { rows = parseTeams(text); } catch (e) { return Promise.reject(e); }
+    return rpc('admin_lg_import_teams', { p_session: sid, p_rows: rows });
+  };
+
   /* ---------- 匯出：時數清冊（CSV）、評鑑匯出（Excel，瀏覽器直接產生） ---------- */
   var ST_TEXT = { ok: '符合', not_ok: '未達 80%', in: '已簽到、未簽退', absent: '未到' };
   function hoursData(f) { return rpc('admin_lg_hours', { p_course: f.course_id || null, p_from: f.from || null, p_to: f.to || null }); }
