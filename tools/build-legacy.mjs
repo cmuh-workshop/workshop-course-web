@@ -38,6 +38,7 @@ const PAGES = [
   { src: 'live', out: 'live.html', title: '當日看板', admin: true },
   { src: 'survey', out: 'survey.html', title: '課後問卷' },
   { src: 'lecturer', out: 'lecturer.html', title: '講師專區', noindex: true },
+  { src: 'preconfirm', out: 'preconfirm.html', title: '課前確認單', noindex: true },
 ];
 for (const p of PAGES) {
   let h = resolve(read(p.src));

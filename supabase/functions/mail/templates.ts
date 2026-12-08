@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm';
   name: string;
   course: Course;
   sessions: Session[];
@@ -14,10 +14,10 @@ export type MailData = {
   due?: string;                  // 課後問卷：填寫截止時間（YYYY-MM-DD HH:mm）
   notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
 };
-export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string };
+export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單',
 };
 const WEEK = '日一二三四五六';
 
@@ -57,6 +57,7 @@ export function subjectOf(d: MailData): string {
     case 'survey': return `【課後問卷】${t}${d.sessions[0]?.title ? '｜' + d.sessions[0].title : ''}`;
     case 'survey_nag': return `【問卷提醒】${t} 課後問卷即將截止`;
     case 'thanks': return `【感謝您】${t}`;
+    case 'preconfirm': return `【請填課前確認單】${t}`;
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
   }
 }
@@ -64,7 +65,7 @@ export function subjectOf(d: MailData): string {
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
   reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
-  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -149,6 +150,12 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       if (links.survey) btns.push(button(links.survey, '填寫課後問卷', true));
       showSchedule = false;
       note = '若您已填寫，請忽略此信，謝謝！';
+      break;
+    case 'preconfirm':
+      lead = `${t}即將上課，請在上課前填寫<b>課前確認單</b>（確認是否出席與課前調查），約 1 分鐘。上課資訊如下：`;
+      if (links.preconfirm) btns.push(button(links.preconfirm, '填寫課前確認單', true));
+      btns.push(button(links.my, '查看或取消報名', false));
+      note = '確定無法出席也請填寫，讓承辦人預先安排；已填過的話可以直接修改。';
       break;
     case 'thanks':
       lead = `感謝您擔任${t}講師。學員回饋與出席統計已整理在講師專區，歡迎查看並留下回覆。`;

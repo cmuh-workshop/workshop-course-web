@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+body { background: #fffaf3; }
+.wrap.pub.pcw { max-width: 860px; }
+.pc-when { display: flex; flex-wrap: wrap; gap: 8px; }
+.att { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.att label { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 16px; cursor: pointer; background: #fff; box-shadow: inset 0 0 0 1.5px #e6d8c2; }
+.att label:hover { box-shadow: inset 0 0 0 2px #d9b779; }
+.att input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: #1f6b33; flex: none; }
+.att .t { font-size: 17px; font-weight: 800; } .att .s { font-size: 13px; color: #5f5243; margin-top: 2px; line-height: 1.5; }
+.att label.yes:has(input:checked) { background: #dff0e2; box-shadow: inset 0 0 0 2px #1f6b33; }
+.att label.no input { accent-color: #b42357; }
+.att label.no:has(input:checked) { background: #fbe4ec; box-shadow: inset 0 0 0 2px #b42357; }
+.blk { border-radius: 20px; padding: 18px 20px 20px; display: grid; gap: 18px; background: var(--t); box-shadow: inset 4px 0 0 var(--c); }
+.blk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 17px; font-weight: 800; color: var(--c); padding-bottom: 10px; border-bottom: 1px solid rgba(0,0,0,.07); }
+.blk-h small { font-size: 13px; font-weight: 500; color: #5f5243; }
+.q { display: grid; gap: 8px; }
+.q .qt { font-weight: 700; font-size: 16px; line-height: 1.5; display: flex; gap: 8px; }
+.q .qt .n { color: var(--c); min-width: 22px; }
+.req { display: inline-block; font-size: 12px; font-weight: 700; color: #b42357; background: #fbe4ec; border-radius: 6px; padding: 0 6px; line-height: 20px; margin-left: 6px; vertical-align: 2px; }
+.q .help { font-size: 13px; color: #5f5243; margin-left: 30px; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-left: 30px; }
+.opt { display: flex; gap: 10px; align-items: center; padding: 11px 14px; border-radius: 12px; cursor: pointer; background: #fff; box-shadow: inset 0 0 0 1px #e6dccb; font-size: 15px; }
+.opt:hover { box-shadow: inset 0 0 0 1.5px var(--c); }
+.opt:has(input:checked) { background: #fff; box-shadow: inset 0 0 0 2px var(--c); font-weight: 700; }
+.opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--c); flex: none; }
+.scale { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: 30px; }
+.scale label { position: relative; width: 52px; height: 46px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: #fff; box-shadow: inset 0 0 0 1px #e6dccb; font-weight: 700; }
+.scale input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.scale label:has(input:checked) { background: var(--c); color: #fff; box-shadow: none; }
+.scale label:has(input:focus-visible) { outline: 3px solid var(--c); outline-offset: 2px; }
+.scale .lab { font-size: 12px; color: #5f5243; }
+.q textarea { margin-left: 30px; width: calc(100% - 30px); min-height: 84px; background: #fff; }
+.q.bad .qt .n, .q.bad .qt { color: #b42357; }
+.pc-bar { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 18px; background: #fffaf2; box-shadow: 0 6px 20px rgba(80, 50, 0, .12), inset 0 0 0 1px #ecd3a6; z-index: 2; }
+.pc-prog { flex: 1; display: grid; gap: 6px; font-size: 14px; }
+.pc-prog .trk { height: 6px; border-radius: 999px; background: #f1e6d4; overflow: hidden; }
+.pc-prog .trk i { display: block; height: 100%; background: #a66a10; border-radius: 999px; transition: width .2s; }
+.done-hero { text-align: center; justify-items: center; }
+.done-hero .mark { width: 68px; height: 68px; border-radius: 50%; background: #dff0e2; color: #1f6b33; display: grid; place-items: center; }
+.ans { display: grid; gap: 8px; }
+.ans .row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 10px 14px; border-radius: 12px; background: #faf6f0; font-size: 14px; }
+.ans .row2 .k { color: #5f5243; } .ans .row2 .v { font-weight: 700; overflow-wrap: anywhere; }
+.next { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.next a, .next button { display: grid; gap: 4px; text-align: left; padding: 14px 16px; border-radius: 16px; border: 0; font: inherit; cursor: pointer; text-decoration: none; color: #2b2116; background: var(--t); }
+.next b { font-size: 16px; color: var(--c); } .next span { font-size: 13px; color: #5f5243; }
+.tip { font-size: 13px; color: #5f5243; line-height: 1.7; background: #faf6f0; border-radius: 14px; padding: 12px 14px; }
+@media (max-width: 600px) { .att { grid-template-columns: 1fr; } .opts, .scale, .q .help { margin-left: 0; } .q textarea { margin-left: 0; width: 100%; } .ans .row2 { grid-template-columns: 1fr; gap: 2px; } }
+</style>
+</head>
+<body>
+<div class="wrap pub pcw lw" id="app" data-base="<?= data.base ?>" data-c="<?= data.c ?>" data-t="<?= data.t ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var COURSE_ID = app.getAttribute('data-c') || '';
+var me = getMe(), form = null, attend = null, busy = false;
+
+function bar() { return '<div class="lw-bar"><a class="lw-back" href="' + esc(pageUrl('my')) + '">← 我的學習專區</a><span class="ttl">課前確認單</span></div>'; }
+var CHECK = '<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function askHtml(err) {
+  return bar() + '<form id="who" class="lw-card login" novalidate><h2>請輸入報名時的資料</h2>' +
+    (err ? errorHtml(err) : '') +
+    '<label class="f"><span>員工代號</span><input type="text" name="emp_id" value="' + esc(me.emp_id || '') + '"></label>' +
+    '<label class="f"><span>姓名</span><input type="text" name="name" value="' + esc(me.name || '') + '"></label>' +
+    '<div><button class="lw-pill" type="submit">開始填寫</button></div></form>';
+}
+function whenTags() {
+  var ss = form.sessions || [], venues = [];
+  ss.forEach(function (s) { if (s.venue && venues.indexOf(s.venue) < 0) venues.push(s.venue); });
+  return ss.map(function (s) { return '<span class="lw-tag t-blue">' + esc(dateText(s.date)) + ' ' + esc(timeText(s)) + '</span>'; }).join('') +
+    venues.map(function (v) { return '<span class="lw-tag t-teal">' + esc(v) + '</span>'; }).join('');
+}
+function heroHtml(sub) {
+  return '<section class="lw-card"><div class="pc-when"><span class="lw-tag t-pink">課前確認單</span>' + whenTags() + '</div>' +
+    '<h1>' + esc(form.course_title) + '</h1>' +
+    '<div class="lw-who"><span class="lw-av">' + esc(String(me.name || '學').charAt(0)) + '</span><b>' + esc(me.name) + '</b><span>' + esc(me.emp_id) + '</span>' + (sub || '') + '</div></section>';
+}
+function qHtml(q, i) {
+  var v = form.answers[q.id], name = 'q_' + q.id;
+  var head = '<div class="qt"><span class="n">' + (i + 1) + '.</span><span>' + esc(q.text) + (q.req ? '<span class="req">必填</span>' : '') + '</span></div>';
+  if (q.type === 'single' || q.type === 'multi') {
+    var multi = q.type === 'multi', arr = multi ? (v || []) : [v];
+    return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<div class="opts">' + q.opts.map(function (o) {
+      return '<label class="opt"><input type="' + (multi ? 'checkbox' : 'radio') + '" name="' + name + '" value="' + esc(o) + '"' + (arr.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+    }).join('') + '</div>' + (multi ? '<div class="help">可複選</div>' : '') + '</div>';
+  }
+  if (q.type === 'scale') {
+    return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<div class="scale"><span class="lab">低</span>' + [1, 2, 3, 4, 5].map(function (n) {
+      return '<label><input type="radio" name="' + name + '" value="' + n + '"' + (Number(v) === n ? ' checked' : '') + '>' + n + '</label>';
+    }).join('') + '<span class="lab">高</span></div></div>';
+  }
+  return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<textarea name="' + name + '" maxlength="500" placeholder="請輸入">' + esc(v || '') + '</textarea></div>';
+}
+function formHtml(err) {
+  var qs = form.questions || [];
+  if (!form.preconfirm_on && !qs.length) return bar() + heroHtml() + '<div class="lw-card muted">這門課不需要填寫課前確認單</div>';
+  var showQs = !form.preconfirm_on || attend !== false;
+  return bar() + heroHtml(form.submitted_at ? '<span class="lw-tag t-green">已於 ' + esc(String(form.submitted_at).slice(5, 16)) + ' 填寫，可修改後重新送出</span>' : '<span class="lw-tag t-amber">約 2 分鐘</span>') +
+    '<form id="pc" class="lw-card" novalidate>' + (err ? errorHtml(err) : '') +
+    (form.preconfirm_on ? '<h2><span class="lw-h2n" style="--c:#1f6b33">1</span>您會出席這門課嗎？<span class="req">必填</span></h2><div class="att">' +
+      '<label class="yes"><input type="radio" name="attend" value="yes"' + (attend === true ? ' checked' : '') + '><span><div class="t">會出席</div><div class="s">我會準時到場上課</div></span></label>' +
+      '<label class="no"><input type="radio" name="attend" value="no"' + (attend === false ? ' checked' : '') + '><span><div class="t">無法出席</div><div class="s">名額會先保留；確定不參加，請到「我的學習專區」取消，把名額讓給候補同仁</div></span></label></div>' : '') +
+    (showQs && qs.length ? '<h2><span class="lw-h2n" style="--c:#5b3fa8">' + (form.preconfirm_on ? 2 : 1) + '</span>課前調查</h2>' +
+      '<div class="blk t-purple"><div class="blk-h"><span>讓講師先了解您的需求</span><small>' + qs.length + ' 題</small></div>' + qs.map(qHtml).join('') + '</div>' : '') +
+    '<div class="pc-bar"><div class="pc-prog"><span id="pc-txt"></span><span class="trk"><i id="pc-fill"></i></span></div>' +
+      '<button class="lw-pill" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '送出中…' : form.submitted_at ? '更新回覆' : '送出') + '</button></div></form>';
+}
+function answered_(v) { return !(v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)); }
+function progress() {
+  var f = document.getElementById('pc'); if (!f) return;
+  var qs = document.querySelector('.blk') ? (form.questions || []) : [], a = collect(), total = qs.length + (form.preconfirm_on ? 1 : 0), got = 0, miss = 0;
+  if (form.preconfirm_on) { if (attend !== null) got++; else miss++; }
+  qs.forEach(function (q) { if (answered_(a[q.id])) got++; else if (q.req) miss++; });
+  var t = document.getElementById('pc-txt'), fl = document.getElementById('pc-fill');
+  if (t) t.innerHTML = '已回答 <b>' + got + '</b> / ' + total + ' 題' + (miss ? '　<span style="color:#b42357">必填還有 ' + miss + ' 題</span>' : '　<span style="color:#1f6b33">必填已完成</span>');
+  if (fl) fl.style.width = Math.round(got / Math.max(1, total) * 100) + '%';
+}
+function ansText(q, v) {
+  if (!answered_(v)) return '<span class="muted">未作答</span>';
+  return esc(Array.isArray(v) ? v.join('、') : q.type === 'scale' ? v + ' / 5' : v);
+}
+function doneHtml() {
+  var qs = form.questions || [], showQs = !form.preconfirm_on || attend !== false;
+  return bar() + heroHtml() +
+    '<section class="lw-card done-hero"><span class="mark">' + CHECK + '</span><h1 style="font-size:24px">已送出，謝謝您</h1>' +
+      '<p class="muted" style="margin:0">' + (form.preconfirm_on ? (attend !== false ? '已登記您會出席，講師會依您的回覆準備課程。' : '已登記您這次無法出席；確定不參加請記得到「我的學習專區」取消。') : '講師會依您的回覆準備課程。') + '</p></section>' +
+    '<section class="lw-card"><h2><span class="lw-h2n" style="--c:#5b3fa8">✓</span>您的回覆</h2><div class="ans">' +
+      (form.preconfirm_on ? '<div class="row2"><span class="k">是否出席</span><span class="v">' + (attend !== false ? '會出席' : '無法出席') + '</span></div>' : '') +
+      (showQs ? qs.map(function (q) { return '<div class="row2"><span class="k">' + esc(q.text) + '</span><span class="v">' + ansText(q, form.answers[q.id]) + '</span></div>'; }).join('') : '') +
+    '</div></section>' +
+    '<section class="lw-card"><h2>接下來</h2><div class="next">' +
+      '<button type="button" class="t-amber" data-act="edit"><b>修改回覆</b><span>在這裡直接改，改完再送出一次</span></button>' +
+      '<a class="t-blue" href="' + esc(pageUrl('course', { cid: COURSE_ID })) + '"><b>查看課程頁</b><span>上課時間、地點、講師與講義</span></a>' +
+      '<a class="t-teal" href="' + esc(pageUrl('my')) + '"><b>我的學習專區</b><span>所有報名課程與待辦事項</span></a></div>' +
+      '<div class="tip">之後想修改，不用記網址：點提醒信中的「填寫課前確認單」按鈕，或到「我的學習專區」都能回到這一頁。</div></section>';
+}
+function collect() {
+  var f = document.getElementById('pc'), answers = {};
+  (form.questions || []).forEach(function (q) {
+    var els = f.querySelectorAll('[name="q_' + q.id + '"]');
+    if (!els.length) { if (form.answers[q.id] !== undefined) answers[q.id] = form.answers[q.id]; return; } // 題目沒顯示（選了不出席）時保留原答案
+    if (q.type === 'multi') answers[q.id] = [].filter.call(els, function (e) { return e.checked; }).map(function (e) { return e.value; });
+    else if (q.type === 'text') answers[q.id] = els[0].value;
+    else { var c = [].filter.call(els, function (e) { return e.checked; })[0]; if (c) answers[q.id] = q.type === 'scale' ? Number(c.value) : c.value; }
+  });
+  return answers;
+}
+function load(err) {
+  app.innerHTML = bar() + '<div class="empty">載入中…</div>';
+  call('pub_preconfirmForm', COURSE_ID, me.emp_id, me.name).then(function (d) {
+    form = d; attend = d.will_attend; setMe(Object.assign(getMe(), { emp_id: me.emp_id, name: me.name }));
+    app.innerHTML = formHtml(err); progress();
+  }, function (e) { form = null; app.innerHTML = askHtml(e); });
+}
+app.addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  if (ev.target.id === 'who') {
+    me = { emp_id: ev.target.elements.emp_id.value.trim(), name: ev.target.elements.name.value.trim() };
+    if (!me.emp_id || !me.name) { app.innerHTML = askHtml({ message: '請填員工代號與姓名' }); return; }
+    return load();
+  }
+  if (busy) return;
+  form.answers = document.getElementById('pc') ? collect() : form.answers;
+  if (form.preconfirm_on && attend === null) { app.innerHTML = formHtml({ message: '請先選擇是否出席' }); progress(); return; }
+  busy = true; app.innerHTML = formHtml(); progress();
+  call('pub_submitPreconfirm', COURSE_ID, me.emp_id, me.name, { will_attend: attend !== false, answers: form.answers }).then(function () {
+    busy = false; form.submitted_at = form.submitted_at || '剛剛';
+    app.innerHTML = doneHtml(); window.scrollTo(0, 0);
+  }, function (e) { busy = false; app.innerHTML = formHtml(e); progress(); });
+});
+app.addEventListener('change', function (ev) {
+  if (ev.target.name !== 'attend') { if (ev.target.closest('#pc')) progress(); return; }
+  form.answers = document.getElementById('pc') ? collect() : form.answers;
+  attend = ev.target.value === 'yes'; app.innerHTML = formHtml(); progress();
+});
+app.addEventListener('input', function (ev) { if (ev.target.closest('#pc')) progress(); });
+app.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-act="edit"]'); if (!b) return;
+  app.innerHTML = formHtml(); progress(); window.scrollTo(0, 0);
+});
+var TOK = app.getAttribute('data-t') || ''; if (TOK === 'undefined') TOK = '';
+if (!COURSE_ID) app.innerHTML = bar() + errorHtml({ message: '網址缺少課程編號' });
+else if (TOK) { app.innerHTML = bar() + '<div class="empty">載入中…</div>'; adoptTok(TOK).then(function () { me = getMe(); if (me.emp_id && me.name) load(); else app.innerHTML = askHtml(); }); }
+else if (me.emp_id && me.name) load(); else app.innerHTML = askHtml();
+</script>
+</body>
+</html>

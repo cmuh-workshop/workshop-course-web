@@ -137,6 +137,7 @@
       var c = encodeURIComponent(id);
       d.links = {
         register: pageUrl('register', { cid: id }), course: pageUrl('register', { cid: id }),
+        preconfirm: d.course.preconfirm_on === true || (Array.isArray(d.course.presurvey_questions) && d.course.presurvey_questions.length) ? pageUrl('preconfirm', { cid: id }) : '',
         sessions: d.sessions.map(function (s) {
           return { session_id: s.session_id, label: d.sessions.length > 1 ? '第 ' + s.seq + ' 單元' : '',
             survey: siteBase() + '?page=survey&session=' + encodeURIComponent(s.session_id),
@@ -278,6 +279,9 @@
           body: JSON.stringify({ prefixes: [r.storage_path] }) });
       }).then(function () { return r; }, function () { return r; });
     });
+  };
+  API.api_nudgePreconfirm = function (t, id, ids) {
+    return rpc('admin_lg_nudge_pre', { p_course: id, p_regs: ids || [] }).then(function (r) { return { queued: r.queued, sent: r.queued, left: 0 }; });
   };
   API.api_sendThanks = function (t, id, ids) { return rpc('admin_lg_send_thanks', { p_course: id, p_ids: ids || [] }); };
 

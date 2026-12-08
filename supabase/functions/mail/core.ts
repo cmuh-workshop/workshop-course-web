@@ -173,6 +173,9 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   if ((m.kind === 'survey' || m.kind === 'survey_nag') && (m.status !== 'registered' || m.survey_done)) {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.survey_done ? '已填寫問卷，不需寄出' : '報名已取消，不需寄出' };
   }
+  if (m.kind === 'preconfirm' && (m.status !== 'registered' || m.pre_done || m.started)) {
+    return { to: m.to_email, cc: '', subject: '', html: '', skip: m.pre_done ? '已填寫課前確認單，不需寄出' : m.started ? '課程已開始，不需寄出' : '報名已取消，不需寄出' };
+  }
   if (m.kind === 'waitlist' && m.status !== 'waitlisted') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.status === 'registered' ? '寄出前已轉為正取，改寄轉正取通知' : '寄出前報名已取消，不需寄出' };
   }
@@ -193,6 +196,11 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     const tok = randomToken();
     await d.db('wcp_login_link_new', [await sha256hex(tok), m.reg_id]);
     links.my = d.env.site + 'my.html?tok=' + tok;
+    if (m.kind === 'preconfirm') {
+      const t2 = randomToken();
+      await d.db('wcp_login_link_new', [await sha256hex(t2), m.reg_id]);
+      links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(m.course.course_id) + '&tok=' + t2;
+    }
   }
   const { subject, html } = render(data, links);
   const att = withIcs && data.sessions.some((s) => s.date)

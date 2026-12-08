@@ -184,6 +184,10 @@
           }
         });
         earned = Math.round(earned * 10) / 10; pend = Math.round(pend * 10) / 10;
+        // 課前確認單：正取、需要填、第一單元開始前
+        var preUrl = page('preconfirm', { cid: c.course_id }), preOpen = registered && !!r.pre_needed && (!first || now < first);
+        if (preOpen && !r.pre) tasks.push({ kind: 'preconfirm', course_id: c.course_id, title: c.title, url: preUrl, due: first || '',
+          soon: !!first && first.slice(0, 10) <= addDays(today, 3) });
         var lastDate = ss.length ? ss[ss.length - 1].date || '' : '';
         var stage;
         if (r.status === 'cancelled') stage = 'cancelled';
@@ -203,7 +207,9 @@
           waitlist_no: r.waitlist_no, waitlist_ahead: r.status === 'waitlisted' ? Math.max(0, num(r.waitlist_no) - 1) : 0,
           cert_item: c.cert_item, cert_label: c.cert_item ? (C ? C.label + '．' : '') + c.cert_item : '',
           hours: num(c.cert_hours) || planned, earned: earned, pending: pend, first: first, last: last, sessions: sessions,
-          preconfirm: null, pre_reply: null, survey: svTask ? { url: svTask.url, due: svTask.due } : null,
+          preconfirm: preOpen ? { url: preUrl } : null,
+          pre_reply: r.pre ? { attend: !!r.pre.attend, at: r.pre.at, url: preUrl } : null,
+          survey: svTask ? { url: svTask.url, due: svTask.due } : null,
           course_url: page('register', { cid: c.course_id }),
           can_cancel: r.status !== 'cancelled' && !(first && now >= first), attended: sessions.some(function (x) { return x.checked; }),
           remind_days: r.remind_days || [], mail_sent_at: r.mail_sent_at || '', created_at: r.created_at,
@@ -286,6 +292,20 @@
   };
   API.pub_submitSurvey = function (s, empId, name, answers) {
     return rpc('survey_submit', { p_session: s, p_emp: empId, p_name: name, p_answers: answers || {} }).then(ckResult);
+  };
+
+  /* ---------- 學員課前確認單（員工代號＋姓名，需為正取） ---------- */
+  API.pub_preconfirmForm = function (c, empId, name) {
+    return rpc('pre_form', { p_course: c, p_emp: empId, p_name: name }).then(function (r) {
+      if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '發生錯誤，請洽承辦人', r && r.details);
+      return r;
+    });
+  };
+  API.pub_submitPreconfirm = function (c, empId, name, input) {
+    return rpc('pre_submit', { p_course: c, p_emp: empId, p_name: name, p: input || {} }).then(function (r) {
+      if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '送出失敗，請稍後再試', r && r.details);
+      return r;
+    });
   };
 
   /* ---------- 講師專區（專屬連結的金鑰驗證，不需登入） ---------- */
