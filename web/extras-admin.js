@@ -316,6 +316,7 @@
     var preOn = window.preNeeded_(c), fp = preOn ? S.regPre || '' : '';
     var rows = all.filter(function (r) {
       if (fs && r.status !== fs) return false;
+      if (!fs && !S.regShowCx && r.status === 'cancelled') return false;
       if (fp && (r.status !== 'registered' || (fp === 'none' ? r.pre : r.pre !== fp))) return false;
       return !q || [r.name, r.emp_id, r.unit].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
     });
@@ -343,7 +344,9 @@
       '<div class="row"><input type="text" id="reg-q" placeholder="搜尋姓名、員工代號、單位" value="' + e(S.regQ || '') + '" style="max-width:280px">' +
         '<select id="reg-st" style="max-width:140px"><option value="">全部狀態</option>' + Object.keys(window.REG_STATUS).map(function (k) {
           return '<option value="' + k + '"' + (fs === k ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
-        '<span class="small muted">' + rows.length + ' 筆</span></div>' + bar +
+        '<span class="small muted">' + rows.length + ' 筆</span>' +
+        (!fs && n('cancelled') ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpShowCx"' + (S.regShowCx ? ' checked' : '') + '>顯示已取消（' + n('cancelled') + '）</label>' : '') +
+        '</div>' + bar +
       (rows.length ? '<div class="table-wrap"><table class="reg-table rg2"><thead><tr>' +
         '<th class="ck"><input type="checkbox" id="reg-all" aria-label="全選"' + (allOn ? ' checked' : '') + (pickable.length ? '' : ' disabled') + '></th>' +
         '<th>姓名</th><th>單位・職類</th><th>信箱</th>' + (showUnit ? '<th>單元</th>' : '') + (showGroup ? '<th>組別</th>' : '') + '<th>報名狀態</th>' + (preOn ? '<th>課前確認</th>' : '') + '<th>通知信</th><th>報名時間</th><th></th></tr></thead><tbody>' +
@@ -462,6 +465,7 @@
       }, function (er) { el.disabled = false; window.showError({ message: (er.details && er.details.join('、')) || er.message }); });
       return;
     }
+    if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }
     if (act === 'wcpCsvSel') {
       API.api_exportRegs('', S.detail.course.course_id).then(function (r) {
         var keep = {}, rows = r.csv.replace(/^﻿/, '').split('\r\n');
