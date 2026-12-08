@@ -382,6 +382,22 @@
   }, 15000);
   var app = $('app');
 
+  /* ---------- 修改報名：員工代號可更正（填錯或名冊找不到時） ---------- */
+  var renderCourse1 = window.renderCourse;
+  window.renderCourse = function () {
+    renderCourse1.apply(this, arguments);
+    var ed = S.regEdit;
+    if (!ed || ed.mode !== 'edit' || $('rf-emp_id')) return;
+    var lock = document.querySelector('.card .grid2 label.f input[disabled]');
+    if (lock) { lock.disabled = false; lock.id = 'rf-emp_id'; }
+  };
+  var upd0 = API.api_updateReg;
+  API.api_updateReg = function (t, regId, patch) {
+    var el = $('rf-emp_id');
+    if (el && S.regEdit && S.regEdit.mode === 'edit') patch = Object.assign({}, patch, { emp_id: el.value.trim() });
+    return upd0(t, regId, patch);
+  };
+
   /* ---------- 講師簡介（報名頁顯示）：講師表單加一欄 ---------- */
   var renderForm0 = window.renderForm;
   window.renderForm = function () {
