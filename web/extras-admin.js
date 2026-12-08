@@ -380,6 +380,199 @@
   }, 15000);
   var app = $('app');
 
+  /* ---------- 講師資訊：講師準備（收合一列、點開就地編輯；2026-12-08 定案：方案 A） ---------- */
+  (function () {
+    var st2 = document.createElement('style');
+    st2.textContent = [
+      '.lx{display:flex;flex-direction:column;gap:10px}',
+      '.lx-row{background:#fff;border:1px solid #eadfce;border-radius:16px;transition:border-color .15s,box-shadow .15s}',
+      '.lx-row.open{border-color:#c98a2b;box-shadow:0 2px 10px rgba(138,84,0,.10)}',
+      '.lx-row.saved{animation:lxok 1.6s ease}@keyframes lxok{0%{background:#e8f4e2}100%{background:#fff}}',
+      '.lx-top{display:grid;grid-template-columns:minmax(180px,1.6fr) minmax(90px,.7fr) minmax(110px,.8fr) minmax(70px,.5fr) auto auto;gap:14px;align-items:center;padding:14px 18px;cursor:pointer}',
+      '.lx-top:hover{background:#fdf8f1;border-radius:16px}',
+      '.lx-name{font-size:17px;font-weight:700;color:#2b2116}.lx-sub{font-size:13px;color:#7a6a58;margin-top:2px}',
+      '.lx-unit{font-size:14px;color:#3d2f20}.lx-mat{font-size:14px;color:#5f5243}',
+      '.lx-st{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;white-space:nowrap}',
+      '.lx-st.ok{background:#e3f1dc;color:#27500a}.lx-st.no{background:#fbefd9;color:#8a5400}',
+      '.lx-ic{border:0;background:transparent;width:36px;height:36px;border-radius:50%;cursor:pointer;color:#8a5400;font-size:16px}.lx-ic:hover{background:#f3e6d2}',
+      '.lx-warn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 18px 12px;font-size:13px;color:#8a4d00}',
+      '.lx-warn input{max-width:260px;min-height:34px;padding:6px 10px}',
+      '.lx-body{border-top:1px solid #f0e4d4;padding:16px 18px 18px;display:flex;flex-direction:column;gap:16px}',
+      '.lx-sec h4{margin:0 0 10px;font-size:13px;font-weight:700;color:#8a5400;letter-spacing:.04em}',
+      '.lx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 14px}',
+      '.lx-grid label.f>span{margin-bottom:4px}.lx-grid input{min-height:40px;padding:8px 12px}',
+      '.lx-err{font-size:12px;color:#ba1a1a;margin:4px 0 0 4px}',
+      '.lx-bio{border:0;background:none;color:#8a5400;font-size:13px;cursor:pointer;padding:4px 0}',
+      '.lx-kv{display:grid;grid-template-columns:84px 1fr;gap:10px 14px;align-items:start;font-size:14px}',
+      '.lx-kv>.k{color:#7a6a58;padding-top:6px}',
+      '.lx-units{display:flex;flex-direction:column;gap:6px}',
+      '.lx-units label{display:flex;align-items:center;gap:10px;padding:7px 12px;border:1px solid #eadfce;border-radius:10px;cursor:pointer;width:fit-content}',
+      '.lx-units label.on{background:#fdf3e3;border-color:#d9a75a}',
+      '.lx-note{font-size:12px;color:#8a4d00;margin-top:2px}',
+      '.lx-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #f0e4d4;padding-top:14px}',
+      '.lx-foot .sp{flex:1}.lx-foot .tip{font-size:12px;color:#8a7a66}',
+      '.lx-add{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;border:1px dashed #d9bf98;border-radius:16px;background:#fffaf2}',
+      '.lx-add select,.lx-add input{max-width:280px;min-height:40px}',
+      '@media (max-width:820px){.lx-top{grid-template-columns:1fr auto;}.lx-top .lx-unit,.lx-top .lx-mat{display:none}}'
+    ].join('');
+    document.head.appendChild(st2);
+  })();
+  function lxUnitsOf(lid) { return (S.detail.sessions || []).filter(function (x) { return (x.lecturer_ids || []).indexOf(lid) >= 0; }).map(function (x) { return x.session_id; }); }
+  function lxDraftFor(r) {
+    var l = window.lecturerById(r.lecturer_id) || {};
+    var d = { lid: r.lecturer_id, name: l.name || r.name || '', title: l.title || r.title || '', unit: l.unit || '', email: l.email || r.email || '', bio: l.bio || '', units: lxUnitsOf(r.lecturer_id) };
+    d.orig = JSON.stringify(d); return d;
+  }
+  function lxDirty(d) { var o = JSON.parse(d.orig); delete o.orig; var c = JSON.parse(JSON.stringify(d)); delete c.orig; return JSON.stringify(o) !== JSON.stringify(c); }
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function sessLabel(x, n) {
+    var p = String(x.date || '').split('-'), wd = p.length === 3 ? '日一二三四五六'.charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay()) : '';
+    return (n > 1 ? '第 ' + x.seq + ' 單元　' : '全程　') + (p.length === 3 ? (+p[1]) + '/' + (+p[2]) + '（' + wd + '）' : '日期待定') + (x.start_time ? '　' + x.start_time + '–' + (x.end_time || '') : '');
+  }
+  window.lecturerPrepCard = function () {
+    var rows = S.lecDash || [];
+    if (S.prepEdit) return window.prepEditorCard();
+    var done = rows.filter(function (r) { return r.prep_done; }).length, n = (S.detail.sessions || []).length, d = S.lecD;
+    var html = '<div class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="font-size:16px;margin:0">講師準備</h2>' +
+      (rows.length ? '<span class="lp-sum">課前確認 <b>' + done + '</b> / ' + rows.length + ' 位已填</span>' : '') +
+      '<button class="btn sm" data-act="prepEdit" style="margin-left:auto" title="所有講師共用；個別講師可在展開後另設專屬題目">✎ 編輯共用題目</button></div><div class="lx">';
+    rows.forEach(function (r) {
+      var open = S.lecOpen === r.lecturer_id && d && d.lid === r.lecturer_id;
+      var l = window.lecturerById(r.lecturer_id) || {};
+      var sub = [l.title || r.title, l.unit].filter(Boolean).join('・');
+      var units = (r.units || []).join('、') || '—';
+      html += '<div class="lx-row' + (open ? ' open' : '') + (S.lecSaved === r.lecturer_id ? ' saved' : '') + '" id="lx-' + e(r.lecturer_id) + '">' +
+        '<div class="lx-top" data-act="lxToggle" data-lid="' + e(r.lecturer_id) + '" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          '<div><div class="lx-name">' + e(l.name || r.name) + '</div>' + (sub ? '<div class="lx-sub">' + e(sub) + '</div>' : '') + '</div>' +
+          '<div class="lx-unit">' + e(units) + '</div>' +
+          '<div>' + (r.prep_done ? '<span class="lx-st ok">✓ 已填寫</span>' : '<span class="lx-st no">● 尚未填寫</span>') + '</div>' +
+          '<div class="lx-mat">講義 ' + (r.materials || 0) + '</div>' +
+          '<button class="btn sm" data-copy="' + e(r.link) + '" data-stop="1">複製連結</button>' +
+          '<button class="lx-ic" data-act="lxToggle" data-lid="' + e(r.lecturer_id) + '" aria-label="' + (open ? '收合' : '編輯 ' + e(r.name)) + '">' + (open ? '▲' : '✎') + '</button></div>' +
+        (!open && !(l.email || r.email) ? '<div class="lx-warn">⚠ 未填信箱，無法寄感謝信　<input type="email" placeholder="name@example.com" id="lxq-' + e(r.lecturer_id) + '" data-lxq="' + e(r.lecturer_id) + '">' +
+          '<button class="btn sm" data-act="lxQuick" data-lid="' + e(r.lecturer_id) + '">儲存</button></div>' : '');
+      if (open) {
+        var dirty = lxDirty(d), emailBad = d.email && !EMAIL_RE.test(d.email), removed = JSON.parse(d.orig).units.filter(function (x) { return d.units.indexOf(x) < 0; }).length;
+        html += '<div class="lx-body">' +
+          '<div class="lx-sec"><h4>基本資料</h4><div class="lx-grid">' +
+            '<label class="f"><span>姓名</span><input data-lxf="name" value="' + e(d.name) + '">' + (!d.name.trim() ? '<div class="lx-err">請填姓名</div>' : '') + '</label>' +
+            '<label class="f"><span>職稱</span><input data-lxf="title" value="' + e(d.title) + '"></label>' +
+            '<label class="f"><span>單位</span><input data-lxf="unit" value="' + e(d.unit) + '"></label>' +
+            '<label class="f"><span>信箱</span><input type="email" data-lxf="email" value="' + e(d.email) + '" placeholder="name@example.com">' + (emailBad ? '<div class="lx-err">信箱格式不正確</div>' : '') + '</label></div>' +
+            (S.lecBio || d.bio ? '<label class="f" style="margin-top:10px"><span>簡介（報名頁顯示，500 字內）</span><textarea data-lxf="bio" maxlength="500" rows="3">' + e(d.bio) + '</textarea></label>'
+              : '<button class="lx-bio" data-act="lxBio">＋ 填寫簡介（選填，報名頁顯示）</button>') + '</div>' +
+          '<div class="lx-sec"><h4>本課程</h4><div class="lx-kv">' +
+            '<div class="k">授課單元</div><div><div class="lx-units">' + (S.detail.sessions || []).map(function (x) {
+              var on = d.units.indexOf(x.session_id) >= 0;
+              return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-lxu="' + e(x.session_id) + '"' + (on ? ' checked' : '') + '>' + e(sessLabel(x, n)) + '</label>';
+            }).join('') + '</div>' + (removed ? '<div class="lx-note">' + (d.units.length ? '取消的單元，這位講師的互動白板權限會一起移除。' : '全部取消後，儲存時會把這位講師從本課程移除（講師資料、已上傳的講義保留）。') + '</div>' : '') + '</div>' +
+            '<div class="k">課前確認</div><div class="row" style="gap:8px">' + (r.prep_done ? '<span class="lx-st ok">✓ ' + e(String(r.prep_at || '').slice(5).replace('-', '/')) + ' 填寫</span>' +
+              '<button class="btn sm' + (S.prepView === r.lecturer_id ? ' on' : '') + '" data-prep-view="' + (S.prepView === r.lecturer_id ? '' : e(r.lecturer_id)) + '">' + (S.prepView === r.lecturer_id ? '收合回覆 ▲' : '查看回覆 ▼') + '</button>' : '<span class="lx-st no">● 尚未填寫</span>') +
+              '<span class="small muted">題目：' + (r.prep_custom ? '專屬' : '共用') + ' ' + (r.prep_count || 0) + ' 題</span><button class="btn sm ghost" data-act="prepEditLec" data-lid="' + e(r.lecturer_id) + '">調整</button></div>' +
+            (S.prepView === r.lecturer_id ? '<div></div><div>' + window.prepAnswersPanel(r) + '</div>' : '') +
+            '<div class="k">講義</div><div>' + window.matListHtml(r) +
+              (S.matAdd === r.lecturer_id ? '<div class="lp-form-in" style="margin-top:10px">' + window.matFormHtml('matform', window.matSessions(r), S.matErr, S.matBusy, S.matDraft) + '</div>' : '') + '</div>' +
+          '</div></div>' +
+          '<div class="lx-foot"><span class="tip">ⓘ 基本資料各課程共用，修改後其他課程也會更新</span><span class="sp"></span>' +
+            '<button class="btn" data-act="lxCancel">取消</button><button class="btn' + (dirty ? ' primary' : '') + '" data-act="lxSave"' + (S.lecBusy ? ' disabled' : '') + '>' + (S.lecBusy ? '儲存中…' : '儲存') + '</button></div></div>';
+      }
+      html += '</div>';
+    });
+    if (!rows.length) html += '<div class="empty">這門課還沒有講師</div>';
+    var inCourse = {}; rows.forEach(function (r) { inCourse[r.lecturer_id] = 1; });
+    html += S.lecAdd ? '<div class="lx-add"><b>加入講師</b><select id="lx-pick"><option value="">從講師名單挑選…</option>' +
+        (S.lecturers || []).filter(function (l) { return !inCourse[l.lecturer_id]; }).map(function (l) { return '<option value="' + e(l.lecturer_id) + '">' + e(l.name) + (l.title ? '（' + e(l.title) + '）' : '') + '</option>'; }).join('') +
+        '</select><span class="small muted">或新增</span><input id="lx-new" placeholder="新講師姓名"><button class="btn primary" data-act="lxAddGo">加入</button><button class="btn ghost" data-act="lxAdd">取消</button></div>'
+      : '<button class="btn" data-act="lxAdd" style="align-self:flex-start">＋ 加入講師</button>';
+    return html + '</div><p class="small muted" style="margin:0">講師專屬連結內含金鑰，請只寄給該講師本人。</p></div>';
+  };
+  function lxReload(open) {
+    var id = S.detail.course.course_id;
+    return Promise.all([API.api_getCourse('', id), API.api_listLecturers(''), API.api_lecturerDashboard('', id)]).then(function (r) {
+      S.detail = r[0]; S.lecturers = r[1]; S.lecDash = r[2];
+      if (open) { var row = S.lecDash.filter(function (x) { return x.lecturer_id === open; })[0]; S.lecOpen = row ? open : null; S.lecD = row ? lxDraftFor(row) : null; }
+      window.renderCourse();
+    });
+  }
+  function lxOpen(lid) {
+    if (S.lecD && S.lecOpen && lxDirty(S.lecD) && S.lecOpen !== lid && !S.lecAsk) { S.lecAsk = lid; window.toast('這位講師有修改還沒儲存，請先按「儲存」或「取消」'); return; }
+    S.lecAsk = null;
+    if (S.lecOpen === lid) { S.lecOpen = null; S.lecD = null; } else { var r = (S.lecDash || []).filter(function (x) { return x.lecturer_id === lid; })[0]; S.lecOpen = lid; S.lecD = lxDraftFor(r); S.lecBio = false; S.prepView = null; S.matAdd = null; }
+    window.renderCourse();
+    var el = document.getElementById('lx-' + lid); if (el && S.lecOpen) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  app.addEventListener('input', function (ev) {
+    var t = ev.target;
+    if (!S.lecD || !t.getAttribute) return;
+    var f = t.getAttribute('data-lxf'); if (!f) return;
+    S.lecD[f] = t.value;
+    var b = document.querySelector('[data-act="lxSave"]'); if (b) b.classList.toggle('primary', lxDirty(S.lecD));
+  });
+  app.addEventListener('change', function (ev) {
+    var t = ev.target, sid = t.getAttribute && t.getAttribute('data-lxu');
+    if (sid && S.lecD) {
+      S.lecD.units = S.lecD.units.filter(function (x) { return x !== sid; }); if (t.checked) S.lecD.units.push(sid);
+      var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y); return;
+    }
+    if (t.getAttribute && t.getAttribute('data-lxf') === 'email') { var y2 = window.scrollY; window.renderCourse(); window.scrollTo(0, y2); }
+  });
+  app.addEventListener('keydown', function (ev) {
+    var t = ev.target;
+    if (t.getAttribute && t.getAttribute('data-lxq') && ev.key === 'Enter') { ev.preventDefault(); var b = document.querySelector('[data-act="lxQuick"][data-lid="' + t.getAttribute('data-lxq') + '"]'); if (b) b.click(); return; }
+    if (!S.lecD) return;
+    if (!(t.getAttribute && t.getAttribute('data-lxf'))) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); var c = document.querySelector('[data-act="lxCancel"]'); if (c) c.click(); }
+    if (ev.key === 'Enter' && t.tagName === 'INPUT') { ev.preventDefault(); var s2 = document.querySelector('[data-act="lxSave"]'); if (s2) s2.click(); }
+  });
+  app.addEventListener('keydown', function (ev) {
+    var t = ev.target; if (!(t.classList && t.classList.contains('lx-top')) || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+    ev.preventDefault(); lxOpen(t.getAttribute('data-lid'));
+  });
+  window.wcpLxAct = function (act, el, ev) {
+    if (act === 'lxToggle') { if (ev && ev.target.closest('[data-stop],[data-copy]')) return true; lxOpen(el.getAttribute('data-lid')); return true; }
+    if (act === 'lxBio') { S.lecBio = true; window.renderCourse(); var ta = document.querySelector('[data-lxf="bio"]'); if (ta) ta.focus(); return true; }
+    if (act === 'lxCancel') { S.lecOpen = null; S.lecD = null; S.lecAsk = null; window.renderCourse(); return true; }
+    if (act === 'lxAdd') { S.lecAdd = !S.lecAdd; window.renderCourse(); return true; }
+    if (act === 'lxQuick') {
+      var lid = el.getAttribute('data-lid'), inp = document.getElementById('lxq-' + lid), v = inp ? inp.value.trim() : '';
+      if (!EMAIL_RE.test(v)) { window.toast('信箱格式不正確'); if (inp) inp.focus(); return true; }
+      var l = window.lecturerById(lid) || {}; el.disabled = true;
+      API.api_updateLecturer('', lid, { name: l.name, title: l.title || '', unit: l.unit || '', email: v }).then(function () {
+        S.lecSaved = lid; window.toast('已儲存信箱'); return lxReload(null);
+      }, function (er) { el.disabled = false; window.showError(er); });
+      return true;
+    }
+    if (act === 'lxSave') {
+      var d = S.lecD; if (!d) return true;
+      if (!lxDirty(d)) { window.toast('沒有修改'); return true; }
+      if (!d.name.trim()) { window.toast('請填姓名'); return true; }
+      if (d.email && !EMAIL_RE.test(d.email)) { window.toast('信箱格式不正確'); return true; }
+      var o = JSON.parse(d.orig), basic = ['name', 'title', 'unit', 'email', 'bio'].some(function (k) { return o[k] !== d[k]; });
+      var unitsChanged = JSON.stringify(o.units.slice().sort()) !== JSON.stringify(d.units.slice().sort());
+      if (unitsChanged && !d.units.length && !window.confirm('要把 ' + d.name + ' 從本課程移除嗎？講師資料與已上傳的講義會保留。')) return true;
+      S.lecBusy = true; window.renderCourse();
+      var p = Promise.resolve();
+      if (basic) p = p.then(function () { return API.api_updateLecturer('', d.lid, { name: d.name.trim(), title: d.title.trim(), unit: d.unit.trim(), email: d.email.trim(), bio: d.bio }); });
+      if (unitsChanged) p = p.then(function () { return API.api_lecUnits('', S.detail.course.course_id, d.lid, d.units); });
+      p.then(function () {
+        S.lecBusy = false; S.lecSaved = d.lid; window.toast(d.units.length ? '已儲存' : '已從本課程移除');
+        return lxReload(d.units.length ? d.lid : null);
+      }, function (er) { S.lecBusy = false; window.renderCourse(); window.showError(er); });
+      return true;
+    }
+    if (act === 'lxAddGo') {
+      var pick = (document.getElementById('lx-pick') || {}).value, nm = ((document.getElementById('lx-new') || {}).value || '').trim();
+      if (!pick && !nm) { window.toast('請挑選講師或填新講師姓名'); return true; }
+      var all = (S.detail.sessions || []).map(function (x) { return x.session_id; });
+      el.disabled = true;
+      (pick ? Promise.resolve({ lecturer_id: pick }) : API.api_addLecturer('', { name: nm })).then(function (r) {
+        return API.api_lecUnits('', S.detail.course.course_id, r.lecturer_id, all).then(function () { S.lecAdd = false; S.lecSaved = r.lecturer_id; window.toast('已加入講師'); return lxReload(r.lecturer_id); });
+      }).catch(function (er) { el.disabled = false; window.showError(er); });
+      return true;
+    }
+    return false;
+  };
+
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',
     survey_responses: 'SurveyResponses', pre_confirms: 'PreConfirms', lecturer_prep: 'LecturerPrep', materials: 'Materials', lecturer_replies: 'LecturerReplies' };
@@ -530,6 +723,20 @@
     return html;
   };
 
+  /* ---------- 講師準備、互動紀錄匯出：搶在舊版的點擊處理之前（捕獲階段） ---------- */
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest && ev.target.closest('[data-act^="lx"],[data-act="exportResp"]');
+    if (!el || el.disabled) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'lxToggle' && ev.target.closest('[data-copy],[data-stop]')) return;  // 複製連結交給原本的處理
+    ev.stopPropagation(); ev.preventDefault();
+    if (act === 'exportResp') {
+      API.api_exportBoard('', el.getAttribute('data-id')).then(function (r) { window.downloadText(r.filename, r.csv, 'text/csv;charset=utf-8'); }, window.showError);
+      return;
+    }
+    window.wcpLxAct(act, el, ev);
+  }, true);
+
   /* ---------- 新功能的按鈕 ---------- */
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest && ev.target.closest('[data-act^="wcp"]');
@@ -580,10 +787,6 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
         window.toast('已下載結案報告'); window.renderCourse();
       }, function (er) { window.renderCourse(); window.showError(er); });
-      return;
-    }
-    if (act === 'exportResp') {
-      API.api_exportBoard('', el.getAttribute('data-id')).then(function (r) { window.downloadText(r.filename, r.csv, 'text/csv;charset=utf-8'); }, window.showError);
       return;
     }
     if (act === 'wcpLegacy') { S.showLegacy = !S.showLegacy; if (!S.showLegacy) S.legacy = null; window.renderList(); return; }
