@@ -630,7 +630,7 @@ function hoursView() {
       }).join('');
     }).join('') : '<div class="cd-none">完成課程並出席達標後，紀錄會出現在這裡</div>') + '</section>';
   return '<div class="tk-wrap">' + head + prog + hist +
-    '<div class="lr-note">ⓘ 僅計本平台課程時數（出席達全程 80% 即計入）；其他平台（如 CFD 教學平台線上課程）時數請以教學部正式紀錄為準。</div></div>';
+    '<div class="lr-note">ⓘ 僅計本平台課程時數（出席達全程 80% 並完成課後問卷即計入）；其他平台（如 CFD 教學平台線上課程）時數請以教學部正式紀錄為準。</div></div>';
 }
 function render() {
   var body = st.tab === 'courses' ? coursesView() : st.tab === 'tasks' ? tasksView() : st.tab === 'hours' || st.tab === 'records' ? hoursView() : homeView();

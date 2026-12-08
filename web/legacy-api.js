@@ -51,6 +51,7 @@
   }
   function at(d, t) { return d ? d + ' ' + (t || '00:00') : ''; }
   function rocYear(ymd) { var y = Number(String(ymd || '').slice(0, 4)); return y > 1911 ? y - 1911 : 0; }
+  function addDays(ymd, n) { var d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   var MODE_TEXT = { onsite: '實體課程', online: '線上直播', async: '線上自學', hybrid: '混合課程' };
   function typeText(c) {
@@ -151,7 +152,7 @@
       regs.forEach(function (r) {
         var cc = cmap[r.course_id] || {};
         var c = { course_id: r.course_id, title: r.title, course_type: r.course_type, mode: r.mode, venue: r.venue || cc.venue || '',
-          cert_category: cc.cert_category || '', cert_item: r.cert_item || '', cert_hours: r.cert_hours };
+          cert_category: r.cert_category || cc.cert_category || '', cert_item: r.cert_item || '', cert_hours: r.cert_hours };
         var ss = (r.sessions || []).slice().sort(function (a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
         var first = ss.length ? at(ss[0].date, ss[0].start_time) : '';
         var last = ss.length ? at(ss[ss.length - 1].date, ss[ss.length - 1].end_time || '23:59') : '';
@@ -163,26 +164,48 @@
               end_time: s.end_time || '', venue: s.venue || c.venue, status: r.status, waitlist_no: r.waitlist_no,
               remind_days: r.remind_days || [], mail_sent_at: r.mail_sent_at || '' });
           }
-          return { title: s.title || '', date: s.date || '', start_time: s.start_time || '', end_time: s.end_time || '', venue: s.venue || c.venue,
-            hours: num(s.hours), check_in: '', check_out: '', minutes: '', qualified: false, checked: false };
+          return { session_id: s.session_id, title: s.title || '', date: s.date || '', start_time: s.start_time || '', end_time: s.end_time || '', venue: s.venue || c.venue,
+            hours: num(s.hours), check_in: s.check_in || '', check_out: s.check_out || '', minutes: s.minutes === '' || s.minutes == null ? '' : num(s.minutes),
+            qualified: !!s.qualified, checked: !!s.check_in, att_final: !!s.att_final, survey_done: !!s.survey_done,
+            survey_open: s.survey_open || '', survey_due: s.survey_due || '' };
         });
+        // 時數：出席達 80% 且填完該單元問卷才核給；達 80% 但問卷未填 → 待認證
+        var plannedH = ss.reduce(function (sum, s) { return sum + num(s.hours); }, 0);
+        var factor = num(c.cert_hours) > 0 && plannedH > 0 ? num(c.cert_hours) / plannedH : 1;
+        var earned = 0, pend = 0, svTask = null;
+        if (registered) sessions.forEach(function (x) {
+          var open = x.checked && !x.survey_done && (!x.survey_open || now >= x.survey_open) && (!x.survey_due || now < x.survey_due);
+          if (x.qualified && x.survey_done) earned += x.hours * factor;
+          else if (x.qualified && open) pend += x.hours * factor;
+          if (open) {
+            var t = { kind: 'survey', course_id: c.course_id, title: c.title + (ss.length > 1 ? '（' + (x.title || '第 ' + (sessions.indexOf(x) + 1) + ' 單元') + '）' : ''),
+              url: page('survey', { session: x.session_id }), due: x.survey_due, soon: !!x.survey_due && x.survey_due.slice(0, 10) <= addDays(today, 2) };
+            tasks.push(t); if (!svTask) svTask = t;
+          }
+        });
+        earned = Math.round(earned * 10) / 10; pend = Math.round(pend * 10) / 10;
+        var lastDate = ss.length ? ss[ss.length - 1].date || '' : '';
         var stage;
         if (r.status === 'cancelled') stage = 'cancelled';
         else if (r.status === 'waitlisted') stage = 'waitlist';
         else if (r.status === 'pending') stage = 'pending';
         else if (!first || now < first) stage = 'registered';
         else if (now < last) stage = ss.some(function (s) { return s.date === today; }) ? 'today' : 'ongoing';
-        else stage = 'not_ok'; // 出席紀錄轉換前，上完的課先顯示為「待確認」
+        else stage = svTask ? 'after' : earned > 0 ? 'done' : 'not_ok';
+        if (registered && earned > 0 && rocYear(lastDate) === thisYear) earnedYear += earned;
+        if (registered && pend > 0 && rocYear(lastDate) === thisYear) pendingYear += pend;
+        if (registered && earned > 0) records.push({ course_id: c.course_id, title: c.title, cert_item: c.cert_item, date: lastDate, hours: earned, year: rocYear(lastDate) });
+        if (registered && (earned > 0 || pend > 0)) (byItem[c.cert_category + '|' + (c.cert_item || '')] = byItem[c.cert_category + '|' + (c.cert_item || '')] || []).push({ earned: earned, pending: pend, date: lastDate, title: c.title });
         var planned = ss.reduce(function (sum, s) { return sum + num(s.hours); }, 0);
         var C = CAT.CERT_CATALOG[c.cert_category];
         cards.push({
           reg_id: r.reg_id, course_id: c.course_id, title: c.title, type_text: typeText(c), status: r.status, stage: stage,
           waitlist_no: r.waitlist_no, waitlist_ahead: r.status === 'waitlisted' ? Math.max(0, num(r.waitlist_no) - 1) : 0,
           cert_item: c.cert_item, cert_label: c.cert_item ? (C ? C.label + '．' : '') + c.cert_item : '',
-          hours: num(c.cert_hours) || planned, earned: 0, pending: 0, first: first, last: last, sessions: sessions,
-          preconfirm: null, pre_reply: null, survey: null,
+          hours: num(c.cert_hours) || planned, earned: earned, pending: pend, first: first, last: last, sessions: sessions,
+          preconfirm: null, pre_reply: null, survey: svTask ? { url: svTask.url, due: svTask.due } : null,
           course_url: page('register', { cid: c.course_id }),
-          can_cancel: r.status !== 'cancelled' && !(first && now >= first), attended: false,
+          can_cancel: r.status !== 'cancelled' && !(first && now >= first), attended: sessions.some(function (x) { return x.checked; }),
           remind_days: r.remind_days || [], mail_sent_at: r.mail_sent_at || '', created_at: r.created_at,
         });
       });
@@ -199,6 +222,22 @@
           return { name: g.name, earned: 0, items: g.items.map(function (it) { return { name: it, earned: 0, pending: 0, courses: [] }; }) };
         }) };
       });
+      var other = { key: 'other', label: '其他', earned: 0, pending: 0, groups: [{ name: '', earned: 0, items: [] }] };
+      breakdown.push(other);
+      var r1 = function (v) { return Math.round(v * 10) / 10; };
+      Object.keys(byItem).forEach(function (k) {
+        var cat = k.split('|')[0], item = k.slice(cat.length + 1), B = breakdown.filter(function (b) { return b.key === cat; })[0], hit = null, grp = null;
+        if (B && B !== other) B.groups.forEach(function (g) { g.items.forEach(function (it) { if (!hit && (it.name === item || (g.name && g.name + '－' + it.name === item))) { hit = it; grp = g; } }); });
+        if (!hit) { B = other; grp = other.groups[0]; hit = grp.items.filter(function (it) { return it.name === (item || '未分類'); })[0];
+          if (!hit) { hit = { name: item || '未分類', earned: 0, pending: 0, courses: [] }; grp.items.push(hit); } }
+        byItem[k].forEach(function (x) {
+          if (rocYear(x.date) !== thisYear) return;
+          hit.earned = r1(hit.earned + x.earned); hit.pending = r1(hit.pending + x.pending); grp.earned = r1(grp.earned + x.earned);
+          B.earned = r1(B.earned + x.earned); B.pending = r1(B.pending + x.pending);
+          if (x.earned) hit.courses.push({ date: x.date, title: x.title });
+        });
+      });
+      records.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
       var regsUp = {};
       upcoming.forEach(function (u) { if (u.status === 'registered') regsUp[u.course_id] = true; });
       var nextUp = upcoming.filter(function (u) { return u.status === 'registered'; })[0] || null;
