@@ -166,10 +166,6 @@
       '這部分正在轉換到新平台，這段期間請繼續使用舊系統處理。</p></div>';
   }
   window.loadExport = function () { window.renderCourse(); };
-  window.loadLecturerTab = function () {
-    window.renderCourse();
-    API.api_lecturerDashboard('', S.detail.course.course_id).then(function (r) { S.lecDash = r; window.renderCourse(); }, function () { /* 略過 */ });
-  };
   // 出席分頁的連結：舊系統是「網址?page=qr」，新平台由 index.html 轉到對應的檔案
   window.siteBase = function () { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); };
   window.exportTab = function () {
@@ -187,7 +183,6 @@
         '<div><button class="btn primary" data-act="wcpEvExport">下載評鑑匯出（Excel）</button></div></div>' +
       soon('結案報告', '課程基本資料、出席與時數、問卷統計整理成文件，');
   };
-  window.lecturerCloseCard = function () { return ''; };
   window.svAiCard = function () { return ''; };  // AI 整理意見：轉換後再開放
   // 課後問卷填寫期間：承辦人可設定整個單元的開放與截止時間（空白開放時間＝單元開始時）
   var surveyTab0 = window.surveyTab;
@@ -202,18 +197,6 @@
       '<span class="small muted">目前第 ' + t.version + ' 版．' + (t.open_custom ? '' : '開放時間預設為單元開始時．') + '個別學員仍可在下方延長</span></div>';
     return html.replace(/<div class="row"><span class="small muted">截止 [^<]*．目前第 \d+ 版<\/span><\/div>/, row);
   };
-  window.lecturerPrepCard = function () {
-    var rows = S.lecDash || [];
-    if (!rows.length) return '';
-    return '<div class="card stack"><h2 style="font-size:16px;margin:0">本課程講師</h2>' +
-      '<div class="table-wrap"><table><thead><tr><th>講師</th><th>單元</th><th>單位</th></tr></thead><tbody>' +
-      rows.map(function (r) {
-        return '<tr><td><b>' + e(r.name) + '</b>' + (r.title ? '<div class="small muted">' + e(r.title) + '</div>' : '') + '</td><td>' +
-          (r.sessions || []).map(function (n) { return '第 ' + n + ' 單元'; }).join('、') + '</td><td>' + e(r.unit || '') + '</td></tr>';
-      }).join('') + '</tbody></table></div><p class="small muted" style="margin:0">講師資料在「編輯課程」修改，報名頁會顯示講師姓名、職稱與簡介。</p></div>' +
-      soon('講師頁', '講師課前確認、講義上傳、講師專屬連結與感謝信，');
-  };
-
   /* ---------- 總覽：通知信、上課提醒（圖 5 ⑫⑬） ---------- */
   var mailOv = null;
   function loadMailOv() {
@@ -244,10 +227,6 @@
   window.ovCalm = function (mod, title, msg, detail, actions, foot) {
     if (mod === 'reg') return ovCalm0(mod, title, msg, detail, actions, (foot || '') + regMailLine());
     if (mod === 'attend') return ovCalm0(mod, title, msg, detail, actions, (foot || '') + remindLine());
-    if (mod === 'lecturer') {
-      var n = (S.lecDash || []).length;
-      return ovCalm0(mod, title, n ? '講師 ' + n + ' 位' : '尚未指定講師', n ? '講師課前確認、講義與專屬連結轉換中。' : '按右上「編輯課程」在單元加入講師。', '', '');
-    }
     return ovCalm0.apply(this, arguments);
   };
 

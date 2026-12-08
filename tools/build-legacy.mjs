@@ -37,6 +37,7 @@ const PAGES = [
   { src: 'qr', out: 'qr.html', title: '投影簽到 QR', admin: true },
   { src: 'live', out: 'live.html', title: '當日看板', admin: true },
   { src: 'survey', out: 'survey.html', title: '課後問卷' },
+  { src: 'lecturer', out: 'lecturer.html', title: '講師專區', noindex: true },
 ];
 for (const p of PAGES) {
   let h = resolve(read(p.src));
@@ -44,10 +45,11 @@ for (const p of PAGES) {
     .replace(/<meta name="viewport"[^>]*>\s*/g, '')
     .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n<title>${p.title}</title>\n${p.admin ? ADMIN_HEAD : HEAD}`)
     .replace(/<html>/, '<html lang="zh-Hant">')
+    .replace('</head>', p.noindex ? '<meta name="robots" content="noindex">\n</head>' : '</head>')
     .replace(/data-base="<\?= data\.base \?>"/g, 'data-base="index.html"')
     .replace(/data-c="<\?= data\.c \?>"/g, 'data-c=""')
     .replace(/data-(\w+)="<\?= data\.\w+ \?>"/g, 'data-$1=""')
-    .replace(/(<div[^>]*id="app"[^>]*><\/div>)/, '$1\n<script>window.wcpFillApp && window.wcpFillApp();</script>')
+    .replace(/(<div[^>]*id="app"[^>]*>(?:<div class="empty">[^<]*<\/div>)?<\/div>)/, '$1\n<script>window.wcpFillApp && window.wcpFillApp();</script>')
     .replace("app.getAttribute('data-c') || ''", "(new URLSearchParams(location.search).get('cid') || '')")
     .replace('<?!= JSON.stringify(CertCatalog.forClient()) ?>', 'window.WCP_CATALOG.forClient')
     .replace('<?!= JSON.stringify(COURSE_TYPES) ?>', 'window.WCP_CATALOG.COURSE_TYPES');

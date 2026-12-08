@@ -37,7 +37,7 @@
     msg = String(msg || '系統發生錯誤，請稍後再試');
     if (/沒有權限/.test(msg)) return err('UNAUTHENTICATED', '請用承辦人帳號重新登入');
     var m = /^([^：]{1,20})：(.+)$/.exec(msg);
-    if (m && /有誤|還不能發布/.test(m[1])) return err('VALIDATION', m[1], m[2].split('；'));
+    if (m && /有誤|還不能發布|請檢查以下題目|請選擇這門課的講師/.test(m[1])) return err('VALIDATION', m[1], m[2].split('；'));
     return err('ERROR', msg);
   }
   function rpc(fn, args) {
@@ -244,20 +244,42 @@
   };
   API.api_learningRecord = function (t, emp) { return rpc('admin_lg_learner', { p_emp: emp }); };
 
-  /* ---------- 講師資訊：講師頁、課前確認、講義轉換前，先列出這門課的講師 ---------- */
+  /* ---------- 講師資訊：講師課前確認、講義、專屬連結、感謝信 ---------- */
+  function lecLink(id, key) { return new URL(window.wcpPageUrl('lecturer', { cid: id, key: key }), location.href).href; }
   API.api_lecturerDashboard = function (t, id) {
-    return Promise.all([rpc('admin_lg_course', { p_course: id }), rpc('admin_lg_lecturers')]).then(function (r) {
-      var by = {}; r[1].forEach(function (l) { by[l.lecturer_id] = l; });
-      var order = [], units = {};
-      r[0].sessions.forEach(function (s) { (s.lecturer_ids || []).forEach(function (x) { if (order.indexOf(x) < 0) order.push(x); (units[x] = units[x] || []).push(Number(s.seq)); }); });
-      return order.filter(function (x) { return by[x]; }).map(function (x) {
-        var l = by[x];
-        return { lecturer_id: x, name: l.name, title: l.title, unit: l.unit, sessions: units[x], prep_done: true, wcp_pending: true,
-          materials: 0, mats: [], link: '', prep_custom: false, prep_count: 0 };
+    return rpc('admin_lg_lec_dash', { p_course: id }).then(function (rows) {
+      return rows.map(function (l) {
+        l.link = lecLink(id, l.key); delete l.key;
+        l.mats.forEach(function (m) { m.file_url = window.wcpMatUrl(m); });
+        return l;
       });
     });
   };
-  API.api_lecturerReplies = function () { return Promise.resolve([]); };
+  API.api_lecturerReplies = function (t, id) { return rpc('admin_lg_lec_replies', { p_course: id }); };
+  API.api_prepQuestions = function (t, id, lid) { return rpc('admin_lg_prep_editor', { p_course: id, p_lid: lid || null }); };
+  API.api_savePrepQuestions = function (t, id, qs, asDefault, lid) {
+    return rpc('admin_lg_prep_save', { p_course: id, p_qs: qs === null ? null : qs, p_default: !!asDefault && !lid, p_lid: lid || null });
+  };
+  API.api_addMaterial = function (t, id, lid, input) {
+    var go = function (path) {
+      return rpc('admin_lg_mat_add', { p_course: id, p_lid: lid, p: { session_id: input.session_id, title: input.title, visible_phase: input.visible_phase, kind: input.kind, url: input.url || '', storage_path: path || '' } });
+    };
+    if (input.url) return go('');
+    return rpc('admin_lg_mat_ticket', { p_course: id, p_lid: lid }).then(function (tk) {
+      return token().then(function (bearer) { return window.wcpUploadMaterial(tk.ticket, input, bearer); });
+    }).then(go);
+  };
+  API.api_deleteMaterial = function (t, mid) {
+    return rpc('admin_lg_mat_delete', { p_mid: mid }).then(function (r) {
+      if (!r.storage_path) return r;
+      // 一併刪除 Storage 裡的檔案（失敗不影響：紀錄已刪除）
+      return token().then(function (bearer) {
+        return fetch(CFG.url + '/storage/v1/object/materials', { method: 'DELETE', headers: { apikey: CFG.key, Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prefixes: [r.storage_path] }) });
+      }).then(function () { return r; }, function () { return r; });
+    });
+  };
+  API.api_sendThanks = function (t, id, ids) { return rpc('admin_lg_send_thanks', { p_course: id, p_ids: ids || [] }); };
 
   /* ---------- 簽到 QR、當日看板、出席 ---------- */
   // 承辦人頁面（投影 QR、當日看板）與總控台共用同一個登入，不需要交接碼

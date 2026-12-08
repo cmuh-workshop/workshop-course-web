@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks';
   name: string;
   course: Course;
   sessions: Session[];
@@ -14,10 +14,10 @@ export type MailData = {
   due?: string;                  // 課後問卷：填寫截止時間（YYYY-MM-DD HH:mm）
   notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
 };
-export type Links = { my: string; course: string; ics?: string; survey?: string };
+export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您',
 };
 const WEEK = '日一二三四五六';
 
@@ -56,6 +56,7 @@ export function subjectOf(d: MailData): string {
     }
     case 'survey': return `【課後問卷】${t}${d.sessions[0]?.title ? '｜' + d.sessions[0].title : ''}`;
     case 'survey_nag': return `【問卷提醒】${t} 課後問卷即將截止`;
+    case 'thanks': return `【感謝您】${t}`;
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
   }
 }
@@ -63,7 +64,7 @@ export function subjectOf(d: MailData): string {
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
   reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
-  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -149,6 +150,12 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       showSchedule = false;
       note = '若您已填寫，請忽略此信，謝謝！';
       break;
+    case 'thanks':
+      lead = `感謝您擔任${t}講師。學員回饋與出席統計已整理在講師專區，歡迎查看並留下回覆。`;
+      if (links.lecturer) btns.push(button(links.lecturer, '開啟講師專區', true));
+      showSchedule = false;
+      note = '講師專區連結為您專屬，請勿轉寄。';
+      break;
     case 'notice':
       if (d.notice?.raw) { // 承辦人自訂的完整信件：內文照填寫的寄出（已含稱呼與署名），不另加上課資訊
         lead = linkify(d.notice.body || ''); showSchedule = false;
@@ -172,7 +179,7 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
     (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，內容為示範資料。學員實際收到的信會是同樣的樣式。</td></tr></table></td></tr>` : '') +
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:26px 28px 22px">` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(KIND_TEXT[d.kind])}</td></tr></table>` +
-    (d.notice?.raw ? '' : para(`${esc(d.name)} 您好：`)) + para(lead) +
+    (d.notice?.raw ? '' : para(`${esc(d.name)} ${d.kind === 'thanks' ? '老師' : ''}您好：`)) + para(lead) +
     (showSchedule ? scheduleBlock(d) : '') +
     (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
     (note ? `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">${note}</p>` : '') +

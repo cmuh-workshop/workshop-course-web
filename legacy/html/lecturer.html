@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+.wide { max-width: 980px; }
+/* 頂部 */
+.lc-hero { background: #fff; border-radius: 20px; padding: 22px 24px; display: grid; gap: 16px; box-shadow: 0 1px 0 var(--line); }
+.lc-who { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--md-on-surface-variant); }
+.lc-who .av { width: 34px; height: 34px; border-radius: 50%; background: #f6e4c3; color: #8a5400; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+.lc-who b { color: var(--md-on-surface); font-size: 15px; }
+.lc-title { font-size: 24px; font-weight: 700; margin: 0; line-height: 1.35; }
+.lc-units { display: grid; gap: 8px; }
+.lc-unit { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--md-surface-container-low, #faf5ee); }
+.lc-unit.mine { background: #fff6e6; box-shadow: inset 0 0 0 1px #ecd3a6; }
+.lc-cal { text-align: center; border-radius: 10px; background: #fff; padding: 6px 0; line-height: 1.15; box-shadow: 0 0 0 1px var(--line); }
+.lc-cal .m { font-size: 11px; color: #a66a10; font-weight: 600; }
+.lc-cal .dd { font-size: 22px; font-weight: 700; }
+.lc-cal .w { font-size: 11px; color: var(--md-on-surface-variant); }
+.lc-u-name { font-weight: 600; font-size: 15.5px; }
+.lc-u-meta { font-size: 13px; color: var(--md-on-surface-variant); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.lc-tag { white-space: nowrap; display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #a66a10; color: #fff; margin-left: 6px; vertical-align: 2px; }
+.lc-board { font-size: 13px; white-space: nowrap; }
+/* 待辦 */
+.lc-todo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lc-step { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; cursor: pointer; padding: 12px 14px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font: inherit; color: inherit; }
+.lc-step:hover { box-shadow: inset 0 0 0 1.5px #d9b779; }
+.lc-step .no { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: #f6e4c3; color: #8a5400; flex: none; }
+.lc-step.ok .no { background: #dff0e2; color: #2e7d32; }
+.lc-step.wait .no { background: #eceae6; color: #8a8478; }
+.lc-step .t { font-weight: 600; font-size: 14.5px; }
+.lc-step .s { font-size: 12.5px; color: var(--md-on-surface-variant); }
+.lc-step.todo .s { color: #b3261e; font-weight: 600; }
+.lc-step.ok .s { color: #2e7d32; }
+/* 區塊 */
+.lc-sec { background: #fff; border-radius: 20px; padding: 22px 24px; display: grid; gap: 16px; scroll-margin-top: 16px; }
+.lc-sec-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lc-sec-h .no { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: #a66a10; color: #fff; flex: none; }
+.lc-sec-h h2 { font-size: 19px; margin: 0; font-weight: 700; }
+.lc-sec-h .sub { font-size: 13px; color: var(--md-on-surface-variant); flex-basis: 100%; margin-left: 42px; margin-top: -6px; }
+.lc-pill { flex: none; white-space: nowrap; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; margin-left: auto; }
+.lc-pill.ok { background: #dff0e2; color: #2e7d32; } .lc-pill.no { background: #fde8e6; color: #b3261e; } .lc-pill.mute { background: #eceae6; color: #6b665d; }
+.lc-sec.info { background: transparent; padding: 6px 4px; }
+.lc-sec.info .lc-sec-h h2 { font-size: 17px; }
+.lc-sec.info .lc-sec-h .sub { margin-left: 0; }
+/* 課前確認表單 */
+.pf-blk { border-radius: 16px; padding: 16px 18px 18px; display: grid; gap: 18px; background: var(--bk); box-shadow: inset 4px 0 0 var(--bd); }
+.pf-blk.t0 { --bk: #fdf5e8; --bd: #e2b56b; --tx: #8a5400; }
+.pf-blk.t1 { --bk: #eef5fb; --bd: #8fb7d8; --tx: #2b6a9b; }
+.pf-blk.t2 { --bk: #edf7f4; --bd: #86c5b6; --tx: #14706a; }
+.pf-blk.t3 { --bk: #f4f0fb; --bd: #b4a2e0; --tx: #6a4fb3; }
+.pf-blk.t4 { --bk: #fbf0f1; --bd: #e0a5ad; --tx: #a0434f; }
+.pf-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 700; color: var(--tx); padding-bottom: 10px; border-bottom: 1px solid rgba(0,0,0,.07); }
+.pf-sec small { font-size: 12.5px; font-weight: 500; color: var(--md-on-surface-variant); }
+.pf-blk .pf-opt { background: #fff; }
+.pf-blk .pf-qt .n { color: var(--tx); }
+.pf-q { display: grid; gap: 8px; }
+.pf-qt { font-weight: 600; font-size: 15.5px; line-height: 1.5; display: flex; gap: 8px; }
+.pf-qt .n { color: #a66a10; min-width: 22px; }
+.pf-req { display: inline-block; font-size: 11.5px; font-weight: 600; color: #b3261e; background: #fde8e6; border-radius: 6px; padding: 0 6px; line-height: 20px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
+.pf-help { font-size: 13px; color: var(--md-on-surface-variant); margin: -4px 0 0 30px; }
+.pf-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-left: 30px; }
+.pf-opt { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); background: #fff; font-size: 14.5px; }
+.pf-opt:hover { box-shadow: inset 0 0 0 1.5px #d9b779; }
+.pf-opt:has(input:checked) { background: #fff6e6 !important; box-shadow: inset 0 0 0 1.5px #a66a10; font-weight: 600; }
+.pf-opt input[type=radio], .pf-opt input[type=checkbox] { accent-color: #a66a10; width: 18px; height: 18px; margin: 0; flex: none; }
+.pf-opt.other { grid-column: 1 / -1; }
+.pf-opt.other input[type=text] { flex: 1; min-width: 120px; padding: 6px 10px; }
+.pf-scale { display: flex; gap: 8px; margin-left: 30px; flex-wrap: wrap; align-items: center; }
+.pf-scale .pf-opt { width: 52px; justify-content: center; padding: 10px 0; }
+.pf-scale .pf-opt input { position: absolute; opacity: 0; width: 0; }
+.pf-scale .lab { font-size: 12px; color: var(--md-on-surface-variant); }
+.pf-q textarea { margin-left: 30px; width: calc(100% - 30px); min-height: 84px; }
+.pf-q.miss .pf-qt .n { color: #b3261e; }
+.pf-bar { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; background: #fffaf2; box-shadow: 0 6px 20px rgba(80, 50, 0, .12), inset 0 0 0 1px #ecd3a6; z-index: 2; }
+.pf-prog { flex: 1; display: grid; gap: 6px; font-size: 13.5px; }
+.pf-prog .trk { height: 6px; border-radius: 999px; background: #f1e6d4; overflow: hidden; }
+.pf-prog .trk i { display: block; height: 100%; background: #a66a10; border-radius: 999px; transition: width .2s; }
+.pf-done { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; background: #eef7ef; color: #2e7d32; font-size: 14px; }
+/* 講義 */
+.lm-list { display: grid; gap: 8px; }
+.lm-item { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: #fff6e6; box-shadow: inset 0 0 0 1px #ecd3a6; }
+.lm-ic { font-size: 20px; text-align: center; }
+.lm-t a { font-weight: 600; text-decoration: none; color: #4a3200; overflow-wrap: anywhere; }
+.lm-t a:hover { text-decoration: underline; }
+.lm-m { font-size: 12.5px; color: var(--md-on-surface-variant); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.lm-ph { font-size: 12px; padding: 0 8px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px #ecd3a6; color: #8a5400; }
+.lm-ph.after { color: #2b6a9b; box-shadow: inset 0 0 0 1px #c4dbee; }
+.lm-del { border: 0; background: none; color: #b3261e; cursor: pointer; font-size: 13px; padding: 6px 8px; border-radius: 8px; }
+.lm-del:hover { background: #fde8e6; }
+.lm-add { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 16px; border: 1.5px dashed #d9b779; border-radius: 14px; background: #fffaf2; color: #a66a10; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
+.lm-add span { font-weight: 400; font-size: 13px; color: #9a8466; }
+.lm-add:hover { background: #fbf1df; border-color: #a66a10; }
+.lm-form { border-radius: 14px; padding: 16px 18px; box-shadow: inset 0 0 0 1.5px #ecd3a6; background: #fffdf9; display: grid; gap: 6px; }
+.lm-form-h { display: flex; justify-content: space-between; align-items: center; }
+/* 學員概況 */
+.lc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.lc-kpi { background: #fff; border-radius: 14px; padding: 12px 14px; }
+.lc-kpi .n { font-size: 22px; font-weight: 700; } .lc-kpi .n small { font-size: 14px; color: var(--md-on-surface-variant); font-weight: 500; }
+.lc-kpi .l { font-size: 12.5px; color: var(--md-on-surface-variant); }
+.mx { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #fff; border-radius: 16px; overflow: hidden; }
+.mx-col { padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
+.mx-col + .mx-col { border-left: 1px solid var(--line); }
+.mx-h { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.mx-h .dot { width: 10px; height: 10px; border-radius: 3px; }
+.t-job { background: #2b6a9b; } .t-unit { background: #14857d; }
+.mx-row { display: grid; gap: 4px; }
+.mx-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 14px; }
+.mx-lab { min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.mx-num { white-space: nowrap; color: var(--md-on-surface-variant); font-size: 13px; }
+.mx-num b { color: var(--md-on-surface); font-size: 15px; }
+.mx-num span { margin-left: 6px; font-size: 12px; min-width: 30px; display: inline-block; text-align: right; }
+.mx-bar { height: 6px; border-radius: 999px; background: var(--md-surface-container); overflow: hidden; }
+.mx-bar i { display: block; height: 100%; border-radius: 999px; }
+.mx-more summary { cursor: pointer; font-size: 13.5px; color: var(--md-primary); padding: 2px 0; }
+.mx-more[open] { display: grid; gap: 10px; }
+.lc-fold { background: #fff; border-radius: 16px; padding: 4px 20px; }
+.lc-fold > summary { cursor: pointer; padding: 12px 0; font-weight: 700; font-size: 14.5px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.lc-fold > summary::-webkit-details-marker { display: none; }
+.lc-fold > summary::after { content: '展開 ▾'; font-size: 13px; font-weight: 500; color: var(--md-primary); }
+.lc-fold[open] > summary::after { content: '收合 ▴'; }
+.lc-fold-b { display: grid; gap: 14px; padding-bottom: 16px; }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: minmax(80px, 34%) 1fr 36px; gap: 8px; align-items: center; font-size: 14px; }
+.bar .track { background: var(--md-surface-container); border-radius: 999px; height: 10px; overflow: hidden; }
+.bar .fill { background: #a66a10; height: 100%; border-radius: 999px; }
+.bar .lab { overflow-wrap: anywhere; } .bar .num { text-align: right; color: var(--muted); }
+.texts { margin: 0; padding-left: 18px; } .texts li { padding: 2px 0; }
+.rp-q { font-weight: 600; font-size: 14.5px; margin-bottom: 6px; }
+.rp-wait { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.rp-wait:first-child { border-top: 0; }
+.rp-s { background: #fff; border-radius: 14px; padding: 14px 18px; display: grid; gap: 12px; }
+@media (max-width: 760px) {
+  .lc-todo { grid-template-columns: 1fr; } .lc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mx { grid-template-columns: 1fr; } .mx-col + .mx-col { border-left: 0; border-top: 1px solid var(--line); }
+  .lc-unit { grid-template-columns: 56px 1fr; } .lc-board { grid-column: 2; justify-self: start; }
+  .pf-opts, .pf-scale, .pf-help { margin-left: 0; } .pf-blk { padding: 14px 12px; } .pf-q textarea { margin-left: 0; width: 100%; }
+  .lc-hero, .lc-sec { padding: 18px 16px; } .lc-sec-h .sub { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap wide" id="app" data-base="<?= data.base ?>" data-c="<?= data.c ?>" data-k="<?= data.k ?>"><div class="empty">載入中…</div></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var C = app.getAttribute('data-c') || '', K = app.getAttribute('data-k') || '';
+var d = null, busy = false, upErr = null, prepErr = null, upDraft = null, upOpen = false, replyErr = null;
+var OTHER = '其他：';
+var WK = '日一二三四五六';
+
+function bars(counts, keepOrder) {
+  var keys = Object.keys(counts || {});
+  if (!keys.length) return '<p class="muted small" style="margin:0">尚無資料</p>';
+  var max = Math.max.apply(null, keys.map(function (k) { return counts[k]; })) || 1;
+  if (!keepOrder) keys.sort(function (a, b) { return counts[b] - counts[a]; });
+  return '<div class="bars">' + keys.map(function (k) {
+    return '<div class="bar"><span class="lab">' + esc(k) + '</span><span class="track"><span class="fill" style="display:block;width:' +
+      Math.round(counts[k] / max * 100) + '%"></span></span><span class="num">' + counts[k] + '</span></div>';
+  }).join('') + '</div>';
+}
+// 學員組成：名稱與人數同一行、下方細長條；超過 limit 筆收合
+function mixList(counts, limit, tone) {
+  var keys = Object.keys(counts || {});
+  if (!keys.length) return '<p class="muted small" style="margin:0">尚無資料</p>';
+  keys.sort(function (a, b) { return counts[b] - counts[a] || (a === '未填') - (b === '未填'); });
+  var total = keys.reduce(function (n, k) { return n + counts[k]; }, 0), max = counts[keys[0]] || 1;
+  var row = function (k) {
+    return '<div class="mx-row"><div class="mx-top"><span class="mx-lab">' + esc(k) + '</span><span class="mx-num"><b>' + counts[k] + '</b> 人<span>' + Math.round(counts[k] / total * 100) + '%</span></span></div>' +
+      '<div class="mx-bar"><i class="' + tone + '" style="width:' + Math.max(4, Math.round(counts[k] / max * 100)) + '%"></i></div></div>';
+  };
+  var head = keys.slice(0, limit), rest = keys.slice(limit);
+  return head.map(row).join('') + (rest.length ? '<details class="mx-more"><summary>其他 ' + rest.length + ' 項（共 ' +
+    rest.reduce(function (n, k) { return n + counts[k]; }, 0) + ' 人）</summary>' + rest.map(row).join('') + '</details>' : '');
+}
+function secHead(no, title, sub, pill) {
+  return '<div class="lc-sec-h">' + (no ? '<span class="no">' + no + '</span>' : '') + '<h2>' + title + '</h2>' + (pill || '') +
+    (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
+}
+function shortAt(t) { var m = String(t || '').match(/^\d{4}-(\d{2})-(\d{2})\s*(\d{1,2}:\d{2})?/); return m ? (+m[1]) + '/' + (+m[2]) + (m[3] ? ' ' + m[3] : '') : String(t || ''); }
+
+/* ---------- 頂部：課程、單元、待辦 ---------- */
+function heroHtml() {
+  var L = d.lecturer, mine = d.course.sessions.filter(function (s) { return s.mine; });
+  var units = d.course.sessions.map(function (s) {
+    var p = String(s.date || '').split('-'), dt = p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null;
+    return '<div class="lc-unit' + (s.mine ? ' mine' : '') + '"><div class="lc-cal">' +
+      (dt ? '<div class="m">' + (+p[1]) + ' 月</div><div class="dd">' + (+p[2]) + '</div><div class="w">週' + WK.charAt(dt.getDay()) + '</div>' : '<div class="w" style="padding:10px 0">待定</div>') + '</div>' +
+      '<div><div class="lc-u-name">' + esc(unitTitle(s)) + (s.mine ? '<span class="lc-tag">您的單元</span>' : '') + '</div>' +
+      '<div class="lc-u-meta">' + (timeText(s) ? '<span>🕘 ' + esc(timeText(s)) + '</span>' : '') +
+        (d.course.venue ? '<span>📍 ' + esc(d.course.venue) + '</span>' : '') +
+        (s.mine && s.materials_due_at ? '<span>講義請於 ' + esc(shortAt(s.materials_due_at)) + ' 前提供</span>' : '') + '</div></div>' +
+      (s.mine ? '<a class="btn sm lc-board" href="' + esc(pageUrl('board', { session: s.session_id, key: K })) + '" target="_blank" rel="noopener">互動白板 ↗</a>' : '<span></span>') + '</div>';
+  }).join('');
+  var qs = d.prep.questions, done = !!d.prep.submitted_at, myMats = d.materials.filter(function (m) { return m.mine; }).length;
+  var rs = (d.report && d.report.sessions) || [], rAny = rs.some(function (s) { return s.available; });
+  var step = function (n, cls, t, s, go) { return '<button type="button" class="lc-step ' + cls + '" data-go="' + go + '"><span class="no">' + (cls === 'ok' ? '✓' : n) + '</span><span><div class="t">' + t + '</div><div class="s">' + s + '</div></span></button>'; };
+  return '<div class="lc-hero"><div class="lc-who"><span class="av">' + esc(String(L.name || '講').charAt(0)) + '</span><span><b>' + esc(L.name) + '</b>' + (L.title ? '　' + esc(L.title) : '') + '　您好，這是您的講師專區</span></div>' +
+    '<h1 class="lc-title">' + esc(d.course.title) + '</h1>' +
+    '<div class="lc-units">' + units + '</div>' + (mine.length ? '' : '<p class="small muted" style="margin:0">目前沒有指派給您的單元</p>') +
+    '<div class="lc-todo">' +
+      step(1, !qs.length ? 'wait' : done ? 'ok' : 'todo', '課前確認', !qs.length ? '題目尚未設定' : done ? '已於 ' + esc(shortAt(d.prep.submitted_at)) + ' 送出' : '尚未填寫（' + qs.length + ' 題）', 'sec-prep') +
+      step(2, myMats ? 'ok' : 'todo', '課程講義', myMats ? '已提供 ' + myMats + ' 份' : '尚未提供', 'sec-mat') +
+      step(3, rAny ? 'ok' : 'wait', '課後回饋', rAny ? '可查看學員回饋' : rs.length ? '問卷截止後提供' : '課後提供', 'sec-report') +
+    '</div></div>';
+}
+
+/* ---------- ① 課前確認 ---------- */
+function prepVals() { return d.prep.draft || d.prep.answers || {}; }
+function answered_(q, v) { return !(v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || v === OTHER); }
+function prepHtml() {
+  var qs = d.prep.questions, a = prepVals(), done = !!d.prep.submitted_at;
+  if (!qs.length) return '<section class="lc-sec" id="sec-prep">' + secHead(1, '課前確認', '', '<span class="lc-pill mute">尚未設定</span>') +
+    '<p class="muted" style="margin:0">承辦人設定題目後會顯示在這裡。</p></section>';
+  var n = 0, si = -1, body = qs.map(function (q, i) {
+    var v = a[q.id], name = 'q_' + q.id; n++;
+    var first = i === 0 || (qs[i - 1].section || '') !== (q.section || '');
+    var cnt = 0; if (first) { si++; for (var j = i; j < qs.length && (qs[j].section || '') === (q.section || ''); j++) cnt++; }
+    // 每個段落一個淺色區塊（顏色輪替）；段落標題顯示題數
+    var sec = first ? (i ? '</div>' : '') + '<div class="pf-blk t' + (si % 5) + '">' +
+      (q.section ? '<div class="pf-sec"><span>' + esc(q.section) + '</span><small>' + cnt + ' 題</small></div>' : '') : '';
+    var head = '<div class="pf-qt"><span class="n">' + n + '.</span><span>' + esc(q.text) + (q.req ? ' <span class="pf-req">必填</span>' : '') + '</span>' + '</div>' +
+      (q.help ? '<div class="pf-help">' + esc(q.help) + '</div>' : '');
+    var inner;
+    if (q.type === 'single' || q.type === 'multi') {
+      var multi = q.type === 'multi', arr = multi ? (v || []) : [v], ty = multi ? 'checkbox' : 'radio';
+      var other = arr.filter(function (x) { return typeof x === 'string' && x.indexOf(OTHER) === 0; })[0] || '';
+      inner = '<div class="pf-opts">' + q.opts.map(function (o) {
+        return '<label class="pf-opt"><input type="' + ty + '" name="' + name + '" value="' + esc(o) + '"' + (arr.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+      }).join('') + (q.other ? '<label class="pf-opt other"><input type="' + ty + '" name="' + name + '" value="' + OTHER + '"' + (other ? ' checked' : '') + '><span>其他</span>' +
+        '<input type="text" name="o_' + q.id + '" data-other="' + esc(q.id) + '" maxlength="200" placeholder="請說明" value="' + esc(other.slice(OTHER.length)) + '"></label>' : '') + '</div>' +
+        (multi ? '<div class="pf-help">可複選</div>' : '');
+    } else if (q.type === 'scale') {
+      inner = '<div class="pf-scale"><span class="lab">低</span>' + [1, 2, 3, 4, 5].map(function (k) {
+        return '<label class="pf-opt"><input type="radio" name="' + name + '" value="' + k + '"' + (Number(v) === k ? ' checked' : '') + '>' + k + '</label>'; }).join('') + '<span class="lab">高</span></div>';
+    } else inner = '<textarea name="' + name + '" maxlength="500" placeholder="請輸入">' + esc(v || '') + '</textarea>';
+    return sec + '<div class="pf-q" data-q="' + esc(q.id) + '">' + head + inner + '</div>';
+  }).join('') + '</div>';
+  return '<section class="lc-sec" id="sec-prep">' +
+    secHead(1, '課前確認', '協助承辦人預先準備場地、設備與接待，約需 3–5 分鐘', done ? '<span class="lc-pill ok">✓ 已送出</span>' : '<span class="lc-pill no">尚未填寫</span>') +
+    (done ? '<div class="pf-done">✓ 已於 ' + esc(d.prep.submitted_at) + ' 送出。如有異動，直接修改後再送出即可。</div>' : '') +
+    (prepErr ? errorHtml(prepErr) : '') +
+    '<form id="prep" class="stack" novalidate style="gap:18px">' + body +
+    '<div class="pf-bar"><div class="pf-prog"><span id="pf-txt"></span><span class="trk"><i id="pf-fill"></i></span></div>' +
+    '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (done ? '更新課前確認' : '送出課前確認') + '</button></div></form></section>';
+}
+function collectPrep(f) {
+  var ans = {};
+  d.prep.questions.forEach(function (q) {
+    var els = f.querySelectorAll('[name="q_' + q.id + '"]');
+    if (!els.length) return;
+    var withOther = function (val) { return val === OTHER ? OTHER + ((f.querySelector('[name="o_' + q.id + '"]') || {}).value || '').trim() : val; };
+    if (q.type === 'multi') ans[q.id] = [].filter.call(els, function (e) { return e.checked; }).map(function (e) { return withOther(e.value); });
+    else if (q.type === 'text') ans[q.id] = els[0].value;
+    else { var c = [].filter.call(els, function (e) { return e.checked; })[0]; if (c) ans[q.id] = q.type === 'scale' ? Number(c.value) : withOther(c.value); }
+  });
+  return ans;
+}
+function updateProgress() {
+  var f = document.getElementById('prep'); if (!f) return;
+  var a = collectPrep(f), qs = d.prep.questions, got = 0, reqMiss = 0;
+  qs.forEach(function (q) { var ok = answered_(q, a[q.id]); if (ok) got++; else if (q.req) reqMiss++; });
+  var t = document.getElementById('pf-txt'), fill = document.getElementById('pf-fill');
+  if (t) t.innerHTML = '已回答 <b>' + got + '</b> / ' + qs.length + ' 題' + (reqMiss ? '　<span style="color:#b3261e">必填還有 ' + reqMiss + ' 題</span>' : '　<span style="color:#2e7d32">必填已完成</span>');
+  if (fill) fill.style.width = Math.round(got / Math.max(1, qs.length) * 100) + '%';
+}
+
+/* ---------- ② 課程講義 ---------- */
+function materialsHtml() {
+  var ss = d.course.sessions, byId = {};
+  ss.forEach(function (s) { byId[s.session_id] = s; });
+  var mineFirst = ss.filter(function (s) { return s.mine; }).concat(ss.filter(function (s) { return !s.mine; }));
+  var list = d.materials, open = upOpen || !!upErr || !!upDraft;
+  var myMats = list.filter(function (m) { return m.mine; }).length;
+  return '<section class="lc-sec" id="sec-mat">' +
+    secHead(2, '課程講義', '可上傳檔案（20 MB 內）或貼上雲端硬碟、YouTube、線上簡報連結；也可寄給承辦人代為上傳', list.length ? '<span class="lc-pill ok">' + list.length + ' 份</span>' : '<span class="lc-pill no">尚未提供</span>') +
+    (list.length ? '<div class="lm-list">' + list.map(function (m) {
+      var s = byId[m.session_id] || {};
+      return '<div class="lm-item"><span class="lm-ic">' + (MAT_ICON[m.kind] || '📄') + '</span><div class="lm-t"><a href="' + esc(m.file_url) + '" target="_blank" rel="noopener">' + esc(m.title) + '</a>' +
+        '<div class="lm-m"><span>' + esc(matUnitLabel(s)) + '</span><span class="lm-ph' + (m.visible_phase === 'after' ? ' after' : '') + '">' + esc(MAT_PHASE[m.visible_phase] || '') + '</span>' +
+        '<span>' + (m.mine ? '您' : esc(m.uploaded_by || '承辦人')) + '上傳．' + esc(shortAt(m.uploaded_at)) + '</span></div></div>' +
+        (m.mine ? '<button class="lm-del" data-del="' + esc(m.material_id) + '">刪除</button>' : '<span></span>') + '</div>';
+    }).join('') + '</div>' : '') +
+    (open ? '<div class="lm-form"><div class="lm-form-h"><strong>新增講義</strong>' + (list.length || upOpen ? '<button type="button" class="btn sm" data-up-close>取消</button>' : '') + '</div>' +
+        matFormHtml('up', mineFirst, upErr, busy, upDraft) + '</div>'
+      : '<button type="button" class="lm-add" data-up-open>＋ ' + (list.length ? '再新增一份講義' : '新增講義') + '<span>上傳檔案或貼上連結</span></button>') +
+    '</section>';
+}
+
+/* ---------- 學員概況 ---------- */
+function statsHtml() {
+  var s = d.stats, p = s.presurvey;
+  var kp = function (n, sub, l) { return '<div class="lc-kpi"><div class="n">' + esc(n) + (sub ? '<small> ' + esc(sub) + '</small>' : '') + '</div><div class="l">' + esc(l) + '</div></div>'; };
+  var answeredAny = p.total > 0;
+  return '<section class="lc-sec info" id="sec-stats">' + secHead('', '學員概況', '僅顯示人數與分布，不含學員個人資料') +
+    '<div class="lc-kpis">' + kp(s.registered, '/ ' + s.capacity, '已報名 / 名額') + kp(s.waitlisted, '', '候補') +
+      kp(p.total, '/ ' + p.registered, '課前調查已填') + kp(p.will_attend, '', '確認會出席') + '</div>' +
+    (s.registered ? '<div class="mx"><div class="mx-col"><div class="mx-h"><span class="dot t-job"></span>職類</div>' + mixList(s.by_job, 6, 't-job') + '</div>' +
+      '<div class="mx-col"><div class="mx-h"><span class="dot t-unit"></span>單位</div>' + mixList(s.by_unit, 6, 't-unit') + '</div></div>' : '') +
+    (p.questions.length ? '<details class="lc-fold"' + (answeredAny ? ' open' : '') + '><summary>學員課前調查結果（' + p.total + ' 人填寫）</summary><div class="lc-fold-b">' +
+      (answeredAny ? p.questions.map(function (q) {
+        return '<div><div class="rp-q">' + esc(q.text) + '</div>' +
+          (q.type === 'text'
+            ? (q.texts.length ? '<ul class="texts">' + q.texts.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<p class="muted small" style="margin:0">尚無回答</p>')
+            : bars(q.counts)) + '</div>';
+      }).join('') : '<p class="muted small" style="margin:0">學員尚未填寫課前調查，填寫後會顯示統計。</p>') + '</div></details>' : '') +
+    '</section>';
+}
+
+/* ---------- 課後回饋 ---------- */
+function reportHtml() {
+  var ss = (d.report && d.report.sessions) || [];
+  if (!ss.length) return '';
+  var any = ss.some(function (s) { return s.available; });
+  if (!any) return '<section class="lc-sec info" id="sec-report">' + secHead('', '課後回饋', '來自學員課後問卷，不顯示填答者姓名') +
+    '<div class="rp-s">' + ss.map(function (s) {
+      return '<div class="rp-wait"><span><strong>' + esc(s.session_title) + '</strong>　<span class="small muted">' + esc(s.date) + '</span></span><span class="small muted">問卷截止（' + esc(shortAt(s.due_at)) + '）後提供</span></div>';
+    }).join('') + '</div></section>';
+  return '<section class="lc-sec" id="sec-report">' + secHead(3, '課後回饋', '來自學員課後問卷，不顯示填答者姓名') +
+    ss.map(function (s) {
+      var head = '<div><strong>' + esc(s.session_title) + '</strong> <span class="small muted">' + esc(s.date) + '</span></div>';
+      if (!s.available) return '<div class="rp-s">' + head + '<p class="small muted" style="margin:0">問卷截止（' + esc(s.due_at) + '）後提供</p></div>';
+      return '<div class="rp-s" style="background:#fffaf2">' + head +
+        '<div class="small">簽到 ' + s.checked_in + ' 人．回收 ' + s.responses + ' 份</div>' +
+        s.lecturer_questions.map(function (q) {
+          return '<div><div class="rp-q">' + esc(q.text) + '　<span class="badge open">' + (q.avg === null ? '—' : q.avg + ' / 5') + '</span></div>' +
+            bars({ '5 非常同意': q.dist[5], '4 同意': q.dist[4], '3 普通': q.dist[3], '2 不同意': q.dist[2], '1 非常不同意': q.dist[1] }, true) + '</div>';
+        }).join('') +
+        (s.analysis_summary ? '<div class="alert">' + esc(s.analysis_summary) + '<div class="small muted">（AI 整理，僅供參考）</div></div>' : '') +
+        (s.comments.length ? '<div><div class="rp-q">學員意見（' + s.comments.length + ' 則）</div><ul class="texts">' +
+          s.comments.map(function (c) { return '<li>' + esc(c.text) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>';
+    }).join('') +
+    '<form id="reply" class="stack" novalidate style="border-top:1px solid var(--line);padding-top:14px"><strong>給承辦人的回覆</strong>' +
+      (d.reply.submitted_at ? '<div class="pf-done">✓ 已於 ' + esc(d.reply.submitted_at) + ' 送出，可修改後重新送出</div>' : '') +
+      (replyErr ? errorHtml(replyErr) : '') +
+      '<textarea name="text" maxlength="2000" rows="4" placeholder="對學員回饋的想法、下次調整方向…（2000 字內）">' + esc(d.reply.text) + '</textarea>' +
+      '<div><button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>送出回覆</button></div></form></section>';
+}
+
+function render() {
+  var f = document.getElementById('prep');
+  if (f && d) d.prep.draft = collectPrep(f); // 重畫前保留還沒送出的作答
+  var y = window.scrollY;
+  var rs = (d.report && d.report.sessions) || [], rAny = rs.some(function (s) { return s.available; });
+  app.innerHTML = '<div class="stack" style="gap:18px">' + heroHtml() + prepHtml() + materialsHtml() +
+    (rAny ? reportHtml() + statsHtml() : statsHtml() + reportHtml()) + '</div>';
+  window.scrollTo(0, y);
+  updateProgress();
+}
+
+function load() {
+  call('lec_open', C, K).then(function (r) { d = r; render(); }, function (e) { app.innerHTML = errorHtml(e); });
+}
+function jump(id) { var el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+app.addEventListener('submit', function (ev) {
+  ev.preventDefault(); if (busy) return;
+  var f = ev.target;
+  if (f.id === 'reply') {
+    var text = f.elements.text.value;
+    busy = true; d.reply.text = text;
+    call('lec_submitReply', C, K, text).then(function () { busy = false; replyErr = null; toast('已送出回覆'); load(); },
+      function (e) { busy = false; replyErr = e; render(); });
+    return;
+  }
+  if (f.id === 'prep') {
+    var ans = collectPrep(f), miss = [];
+    d.prep.questions.forEach(function (q, i) { if (q.req && !answered_(q, ans[q.id])) miss.push(i); });
+    [].forEach.call(f.querySelectorAll('.pf-q'), function (el, i) { el.classList.toggle('miss', miss.indexOf(i) >= 0); });
+    busy = true; d.prep.draft = ans; render();
+    call('lec_submitPrep', C, K, ans).then(function () { busy = false; prepErr = null; d.prep.draft = null; toast('已送出課前確認，謝謝您'); load(); jump('sec-prep'); },
+      function (e) { busy = false; prepErr = e; render(); jump('sec-prep'); });
+  }
+  if (f.id === 'up') {
+    upDraft = matFormValues(f);
+    readMatForm(f, function (input) {
+      busy = true; render();
+      call('lec_upload', C, K, input).then(function () { busy = false; upErr = null; upDraft = null; upOpen = false; toast('已加入講義'); load(); },
+        function (e) { busy = false; upErr = e; render(); });
+    }, function (e) { upErr = e; render(); });
+  }
+});
+app.addEventListener('input', function (ev) { if (ev.target.closest('#prep')) updateProgress(); });
+app.addEventListener('change', function (ev) { if (ev.target.closest('#prep')) updateProgress(); });
+app.addEventListener('focusin', function (ev) { // 在「其他」輸入框打字時自動勾選「其他」
+  var t = ev.target; if (!t.getAttribute || !t.getAttribute('data-other')) return;
+  var box = t.closest('.pf-opt').querySelector('input[type=radio],input[type=checkbox]'); if (box && !box.checked) { box.checked = true; updateProgress(); }
+});
+app.addEventListener('click', function (ev) {
+  var g = ev.target.closest('[data-go]'); if (g) { jump(g.getAttribute('data-go')); return; }
+  if (ev.target.closest('[data-up-open]')) { upOpen = true; upErr = null; render(); return; }
+  if (ev.target.closest('[data-up-close]')) { upOpen = false; upErr = null; upDraft = null; render(); return; }
+  var b = ev.target.closest('[data-del]'); if (!b) return;
+  if (!confirm('確定刪除這份講義？')) return;
+  b.disabled = true;
+  call('lec_deleteMaterial', C, K, b.getAttribute('data-del')).then(function () { toast('已刪除'); load(); }, function (e) { b.disabled = false; toast(e.message); });
+});
+
+if (!C || !K) app.innerHTML = errorHtml({ message: '連結無效，請洽承辦人' }); else load();
+</script>
+</body>
+</html>

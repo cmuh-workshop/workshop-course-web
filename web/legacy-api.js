@@ -252,14 +252,18 @@
     });
   };
   // 當天課程（我的學習專區點開某一天）：講師由課程資料帶入；講義、簽到、問卷之後轉換
-  API.pub_coursePage = function (courseId) {
-    return openCourses().then(function (list) {
+  API.pub_coursePage = function (courseId, empId, name) {
+    var mats = empId ? rpc('course_materials', { p_course: courseId, p_emp: empId, p_name: name || '' }).then(function (r) { return (r && r.materials) || []; }, function () { return []; }) : Promise.resolve([]);
+    return Promise.all([openCourses(), mats]).then(function (res) {
+      var list = res[0], ms = res[1];
       var c = byId(list)[courseId];
       if (!c) throw err('NOT_FOUND', '找不到課程');
       return { sessions: sortedSessions(c).map(function (s) {
         return { session_id: s.session_id, seq: s.seq, title: s.title, date: s.date, start_time: s.start_time, end_time: s.end_time, hours: num(s.hours),
           lecturers: (c.lecturers || []).map(function (l) { return { name: l.name, title: l.title || '', unit: '' }; }),
-          venue: s.venue || c.venue || '', online_url: '', recording_url: '', phase: 'before', materials: [], survey: { url: '', done: false }, attendance: null };
+          venue: s.venue || c.venue || '', online_url: '', recording_url: '', phase: 'before',
+          materials: ms.filter(function (m) { return m.session_id === s.session_id; }).map(function (m) { return { title: m.title, kind: m.kind, file_url: matUrl(m), visible_phase: m.visible_phase }; }),
+          survey: { url: '', done: false }, attendance: null };
       }) };
     });
   };
@@ -283,6 +287,46 @@
   API.pub_submitSurvey = function (s, empId, name, answers) {
     return rpc('survey_submit', { p_session: s, p_emp: empId, p_name: name, p_answers: answers || {} }).then(ckResult);
   };
+
+  /* ---------- 講師專區（專屬連結的金鑰驗證，不需登入） ---------- */
+  function okResult(r) { if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '發生錯誤，請洽承辦人', r && r.details); return r; }
+  // 講義的檔案網址：存在 Storage 的用公開網址
+  function matUrl(m) { return m.storage_path ? CFG.url + '/storage/v1/object/public/materials/' + m.storage_path.split('/').map(encodeURIComponent).join('/') : m.file_url; }
+  window.wcpMatUrl = matUrl;
+  // 上傳一個檔案到 Storage（路徑 t/<上傳碼>/<亂數>.<副檔名>；檔名保留在講義名稱）
+  function uploadFile(ticket, input, bearer) {
+    var ext = (String(input.file_name || '').match(/\.([A-Za-z0-9]{1,8})$/) || [, 'bin'])[1].toLowerCase();
+    var path = 't/' + ticket + '/' + Math.random().toString(36).slice(2, 10) + '.' + ext;
+    var bin = atob(input.base64 || ''), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return fetch(CFG.url + '/storage/v1/object/materials/' + path, {
+      method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + (bearer || CFG.key), 'Content-Type': input.mime || 'application/octet-stream', 'x-upsert': 'false', 'cache-control': '3600' },
+      body: new Blob([bytes], { type: input.mime || 'application/octet-stream' }),
+    }).then(function (r) {
+      if (r.ok) return path;
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        throw err('UPLOAD', /size|large|exceed/i.test((d && (d.message || d.error)) || '') ? '檔案超過 20 MB，請改貼雲端連結' : '檔案上傳失敗，請稍後再試或改貼雲端連結');
+      });
+    });
+  }
+  window.wcpUploadMaterial = uploadFile;
+  function matInput(input, path) {
+    return { session_id: input.session_id, title: input.title, visible_phase: input.visible_phase, kind: input.kind, url: input.url || '', storage_path: path || '' };
+  }
+  API.lec_open = function (c, k) {
+    return rpc('lec_open', { p_course: c, p_key: k }).then(okResult).then(function (r) {
+      r.materials.forEach(function (m) { m.file_url = matUrl(m); });
+      return r;
+    });
+  };
+  API.lec_submitPrep = function (c, k, ans) { return rpc('lec_submit_prep', { p_course: c, p_key: k, p_answers: ans || {} }).then(okResult); };
+  API.lec_submitReply = function (c, k, text) { return rpc('lec_submit_reply', { p_course: c, p_key: k, p_text: text }).then(okResult); };
+  API.lec_upload = function (c, k, input) {
+    var go = function (path) { return rpc('lec_add_material', { p_course: c, p_key: k, p: matInput(input, path) }).then(okResult); };
+    if (input.url) return go('');
+    return rpc('lec_ticket', { p_course: c, p_key: k }).then(okResult).then(function (t) { return uploadFile(t.ticket, input); }).then(go);
+  };
+  API.lec_deleteMaterial = function (c, k, mid) { return rpc('lec_delete_material', { p_course: c, p_key: k, p_mid: mid }).then(okResult); };
 
   /* ---------- 模擬 google.script.run ---------- */
   function runner(ok, fail) {
