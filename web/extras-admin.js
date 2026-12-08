@@ -22,7 +22,7 @@
   var css = document.createElement('style');
   css.textContent = [
     '[data-act="sheet"]{display:none}',
-    '.svp a.btn[href=""],.svp a.btn:not([href]),[data-act="exportResp"],[data-url*="page=board"],.u2-links .link:nth-child(3),[data-act="svCompare"],[data-act="svAi"]{display:none}',
+    '.svp a.btn[href=""],.svp a.btn:not([href]),[data-act="svCompare"],[data-act="svAi"]{display:none}',
     '.wcp-soon{border:1px dashed var(--line);background:#fffdf8}',
     '.wcp-soon h2{font-size:16px;margin:0 0 6px}',
     // 列表：近 30 天報名、需要注意
@@ -479,6 +479,10 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
         window.toast('已下載結案報告'); window.renderCourse();
       }, function (er) { window.renderCourse(); window.showError(er); });
+      return;
+    }
+    if (act === 'exportResp') {
+      API.api_exportBoard('', el.getAttribute('data-id')).then(function (r) { window.downloadText(r.filename, r.csv, 'text/csv;charset=utf-8'); }, window.showError);
       return;
     }
     if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }

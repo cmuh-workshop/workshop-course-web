@@ -469,6 +469,17 @@
     });
   };
 
+  /* ---------- 互動白板：互動紀錄匯出 ---------- */
+  API.api_exportBoard = function (t, sid) {
+    var TYPE = { question: '匿名提問', poll: '投票', quiz: '小測驗', group_report: '小組回報' };
+    return rpc('admin_lg_board_export', { p_session: sid }).then(function (rows) {
+      var lines = [['活動', '類型', '時間', '員工代號', '姓名', '組別', '內容', '隱藏'].map(csvCell).join(',')].concat(rows.map(function (r) {
+        return [r.prompt, TYPE[r.type] || r.type, r.at, r.emp_id, r.name, r.group_no, r.content, r.hidden ? '是' : ''].map(csvCell).join(',');
+      }));
+      return { filename: sid + '_互動紀錄.csv', csv: '\ufeff' + lines.join('\r\n') + '\r\n' };
+    });
+  };
+
   /* ---------- 結案報告：下載 Word 檔（.doc，Word 可直接開啟編修），內容同舊系統 closingReport ---------- */
   API.api_closingReport = function (t, id) {
     return Promise.all([rpc('admin_lg_closing', { p_course: id }), hoursData({ course_id: id })]).then(function (r) {

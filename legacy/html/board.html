@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+body { background: #fffaf3; }
+.bw { max-width: 1440px; margin: 0 auto; padding: 22px 28px 28px; display: grid; gap: 20px; color: #2b2116; }
+.bw-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.bw-meta { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #6b5a45; margin-bottom: 6px; }
+.bw-tag { background: #a66a10; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 999px; font-size: 13px; }
+.bw-top h1 { margin: 0; font-size: 28px; font-weight: 900; line-height: 1.3; }
+.bw-join { display: flex; align-items: center; gap: 16px; background: #fff; border-radius: 18px; padding: 10px 18px 10px 10px; box-shadow: inset 0 0 0 1px #ecd9bd; }
+.bw-qr { border: 0; padding: 0; background: none; cursor: zoom-in; display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; }
+.bw-qr img { width: 96px; height: 96px; image-rendering: pixelated; display: block; }
+.bw-qr span { font-size: 11px; font-weight: 700; color: #8a5400; }
+.bw-join .t { font-size: 15px; font-weight: 700; } .bw-join .s { font-size: 13px; color: #6b5a45; }
+.bw-join .n { font-size: 26px; font-weight: 900; color: #8a5400; } .bw-join .n small { font-size: 14px; font-weight: 500; color: #6b5a45; }
+.bw-main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 22px; align-items: start; }
+.bw-side { display: grid; gap: 12px; }
+.bw-h { font-size: 14px; font-weight: 700; color: #6b5a45; }
+.bw-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bw-new button { border: 0; background: #fff; box-shadow: inset 0 0 0 1px #ecd9bd; border-radius: 12px; padding: 12px; font: inherit; font-size: 15px; font-weight: 700; color: #2b2116; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.bw-new button:hover, .bw-new button.on { box-shadow: inset 0 0 0 2px var(--c); }
+.bw-form { background: #fff; border-radius: 14px; padding: 14px; display: grid; gap: 8px; box-shadow: inset 0 0 0 2px var(--c); }
+.bw-act { background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: inset 0 0 0 1px #ecd9bd; display: grid; gap: 8px; }
+.bw-act.live { box-shadow: inset 0 0 0 2px #a66a10; }
+.bw-act .hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bw-act .ty { font-size: 12px; font-weight: 700; color: var(--c); }
+.bw-act .tt { font-size: 15px; font-weight: 700; line-height: 1.45; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; color: #6b5a45; background: #efe9e0; white-space: nowrap; }
+.chip.live { color: #1f6b33; background: #dff0e2; font-weight: 700; }
+.pill { justify-self: start; border: 0; color: #fff; background: var(--c); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pill.lg { padding: 10px 18px; font-size: 15px; }
+.pill.soft { background: #f3e6d2; color: #5c3800; }
+.pill:disabled { opacity: .5; cursor: default; }
+.bw-stage { background: #fff; border-radius: 24px; box-shadow: 0 1px 0 #ecd9bd, inset 0 0 0 1px #f0e2cc; padding: 32px 40px; display: flex; flex-direction: column; gap: 22px; min-height: 64vh; }
+.st-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.st-hd .l { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.st-ty { font-weight: 700; color: var(--c); background: var(--t); padding: 4px 12px; border-radius: 999px; }
+.st-live { font-weight: 700; color: #1f6b33; } .st-off { font-weight: 700; color: #6b5a45; }
+.bw-stage h2 { margin: 0; font-size: clamp(28px, 3vw, 44px); font-weight: 900; line-height: 1.3; }
+.st-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 17px; color: #6b5a45; border-top: 1px solid #f0e2cc; padding-top: 14px; }
+.st-foot b { color: #2b2116; font-size: 22px; }
+.vb { display: grid; gap: 8px; }
+.vb .vb-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: clamp(18px, 1.9vw, 26px); font-weight: 700; }
+.vb .vb-top small { font-size: .7em; font-weight: 500; color: #6b5a45; }
+.vb .vb-trk { height: 22px; border-radius: 999px; background: #f3ece2; overflow: hidden; }
+.vb .vb-trk i { display: block; height: 100%; border-radius: 999px; background: var(--c); opacity: .55; transition: width .4s; }
+.vb.top1 .vb-trk i, .vb.ok .vb-trk i { opacity: 1; }
+.vb.ok .vb-top { color: #0f5f59; }
+.ok-tag { font-size: 14px; font-weight: 700; color: #fff; background: #14857d; padding: 2px 10px; border-radius: 999px; margin-left: 10px; vertical-align: 3px; }
+.big-n { font-size: 96px; font-weight: 900; color: var(--c); line-height: 1; }
+.pick { background: #fff6e6; border-radius: 18px; padding: 20px 24px; box-shadow: inset 0 0 0 2px #a66a10; display: grid; gap: 10px; }
+.pick .lab { font-size: 14px; font-weight: 700; color: #8a5400; }
+.pick .tx { font-size: clamp(22px, 2.4vw, 32px); font-weight: 700; line-height: 1.45; }
+.msgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.msg { background: #faf6f0; border-radius: 14px; padding: 14px 18px; display: grid; gap: 10px; align-content: space-between; }
+.msg .tx { font-size: clamp(17px, 1.6vw, 22px); line-height: 1.5; overflow-wrap: anywhere; }
+.ops { display: flex; gap: 6px; flex-wrap: wrap; }
+.lnk { border: 0; background: none; color: #b3261e; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 999px; cursor: pointer; }
+.lnk:hover { background: #fde8e6; }
+.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.col { background: #f4f0fb; border-radius: 16px; padding: 14px; display: grid; gap: 8px; }
+.col.empty { background: #faf8fd; box-shadow: inset 0 0 0 2px #e3dcf3; }
+.col .ch { display: flex; justify-content: space-between; align-items: center; }
+.col .ch b { font-size: 18px; color: #4f3794; } .col .ch span { font-size: 13px; color: #6b5a45; }
+.note { background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 17px; line-height: 1.5; display: flex; justify-content: space-between; gap: 8px; align-items: start; overflow-wrap: anywhere; }
+.note .lnk { padding: 0 6px; font-size: 13px; white-space: nowrap; flex: none; }
+.bw-empty { flex: 1; display: grid; place-items: center; text-align: center; color: #6b5a45; font-size: 18px; line-height: 1.7; }
+.qr-ov { position: fixed; inset: 0; background: rgba(43, 33, 22, .6); display: grid; place-items: center; z-index: 50; padding: 20px; }
+.qr-card { background: #fff; border-radius: 28px; padding: 32px 44px 28px; display: grid; justify-items: center; gap: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.25); max-height: 96vh; }
+.qr-card h3 { margin: 0; font-size: 30px; font-weight: 900; }
+.qr-card img { width: min(520px, 70vh, 80vw); height: auto; image-rendering: pixelated; }
+.qr-card .pill { justify-self: center; }
+.qr-card p { margin: 0; font-size: 18px; color: #6b5a45; }
+.present .bw-side, .present .bw-new { display: none; }
+.present .bw-main { grid-template-columns: 1fr; }
+.present .bw-stage { min-height: 80vh; }
+@media (max-width: 900px) { .bw-main { grid-template-columns: 1fr; } .msgs { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="app" class="bw" data-s="<?= data.s ?>" data-k="<?= data.k ?>" data-base="<?= data.base ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<?!= include('html/_login') ?>
+<script>
+var app = document.getElementById('app');
+var S = app.getAttribute('data-s') || '', K = app.getAttribute('data-k') || '', BASE = app.getAttribute('data-base') || '';
+var TICKET = '';
+var auth = function () { return TICKET ? { ticket: TICKET } : { token: getToken() }; };
+var st = null, acts = [], ver = '', timer = null, adding = null, qrOpen = false, present = false;
+var TYPE = { question: '匿名提問', poll: '投票', quiz: '小測驗', group_report: '小組回報' };
+// 每種活動一個顏色：按鈕、標籤、長條都用它（設計稿定案）
+var COLOR = { question: ['#8a5400', '#f6e4c3'], poll: ['#2b6a9b', '#e3eef8'], quiz: ['#14857d', '#dcefec'], group_report: ['#7656c2', '#ece6fa'] };
+var ICON = {
+  question: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  poll: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  quiz: '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>',
+  group_report: '<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="10" rx="2"/>'
+};
+var POLL_MS = 3000;
+var WK = '日一二三四五六';
+
+function cvar(t) { var c = COLOR[t] || COLOR.question; return '--c:' + c[0] + ';--t:' + c[1]; }
+function icon(t) { return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + COLOR[t][0] + '" stroke-width="2" stroke-linecap="round">' + ICON[t] + '</svg>'; }
+function joinUrl() { return BASE + '?page=join&session=' + encodeURIComponent(S); }
+function qrImg(cell) { if (typeof qrcode !== 'function') return ''; var q = qrcode(0, 'M'); q.addData(joinUrl()); q.make(); return q.createDataURL(cell || 6, 4); }
+function dateText(d) {
+  var p = String(d || '').split('-'); if (p.length !== 3) return '';
+  var dt = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + '/' + (+p[2]) + '（' + WK.charAt(dt.getDay()) + '）';
+}
+function answeredOf(a, r) {
+  if (!a || !r) return 0;
+  if (a.type === 'question') return (r.messages || []).length;
+  if (a.type === 'group_report') return (r.groups || []).reduce(function (n, g) { return n + g.notes.length; }, 0);
+  if (a.type === 'quiz' && a.status === 'live') return r.answered || 0;
+  return r.total || 0;
+}
+
+function stageHtml() {
+  if (!st || !st.activity) return '<div class="bw-stage"><div class="bw-empty">在左側新增並開始一個活動，<br>學員手機畫面就會跟著切換。</div></div>';
+  var a = st.activity, r = st.results || {}, live = a.status === 'live';
+  var hd = '<div class="st-hd"><div class="l"><span class="st-ty">' + TYPE[a.type] + '</span>' +
+    (live ? '<span class="st-live">● 進行中' + (a.type === 'poll' ? '・結束前可改選' : a.type === 'quiz' ? '・結束後公布正解' : '') + '</span>'
+      : '<span class="st-off">已結束' + (a.type === 'quiz' ? '・已公布正解' : '') + '</span>') + '</div>' +
+    '<div class="ops"><button class="pill lg soft" data-act="present">' + (present ? '離開投影模式' : '全螢幕投影') + '</button>' +
+    (live ? '<button class="pill lg" data-close="' + esc(a.activity_id) + '">結束' + TYPE[a.type] + '</button>' : '') + '</div></div>';
+  var title = '<h2>' + esc(a.prompt || '有問題都可以匿名提出') + '</h2>';
+  var body = '', n = answeredOf(a, r), reg = st.registered || 0, foot;
+  if (a.type === 'question') {
+    var picked = r.messages.filter(function (m) { return m.is_picked; }), rest = r.messages.filter(function (m) { return !m.is_picked; });
+    body = picked.map(function (m) {
+      return '<div class="pick"><div class="lab">講師挑選・正在回答</div><div class="tx">' + esc(m.text) + '</div><div class="ops">' +
+        '<button class="pill soft" data-pick="' + esc(m.resp_id) + '" data-v="0">取消置頂</button><button class="lnk" data-hide="' + esc(m.resp_id) + '">隱藏</button></div></div>';
+    }).join('') + (rest.length ? '<div class="msgs">' + rest.map(function (m) {
+      return '<div class="msg"><div class="tx">' + esc(m.text) + '</div><div class="ops"><button class="pill" data-pick="' + esc(m.resp_id) + '" data-v="1">挑選</button>' +
+        '<button class="lnk" data-hide="' + esc(m.resp_id) + '">隱藏</button></div></div>';
+    }).join('') + '</div>' : (picked.length ? '' : '<div class="bw-empty">還沒有提問，學員掃描右上角 QR Code 即可匿名提出。</div>'));
+    foot = '<span>已收到 <b>' + n + '</b> 則提問</span><span>點「挑選」可把問題置頂放大</span>';
+  } else if (a.type === 'group_report') {
+    var done = r.groups.filter(function (g) { return g.notes.length; }).length;
+    body = r.groups.length ? '<div class="cols">' + r.groups.map(function (g) {
+      return '<div class="col' + (g.notes.length ? '' : ' empty') + '"><div class="ch"><b>' + esc(g.group_name) + '</b><span>' + (g.notes.length ? g.notes.length + ' 則' : '尚未回報') + '</span></div>' +
+        g.notes.map(function (x) { return '<div class="note"><span>' + esc(x.text) + '</span><button class="lnk" data-hide="' + esc(x.resp_id) + '" aria-label="隱藏這則">隱藏</button></div>'; }).join('') + '</div>';
+    }).join('') + '</div>' : '<div class="bw-empty">這門課還沒有分組，請承辦人先在名單上設定組別。</div>';
+    foot = '<span>已回報 <b>' + done + '</b> / ' + r.groups.length + ' 組・共 ' + n + ' 則</span><span>不適合的內容可按「隱藏」</span>';
+  } else if (a.type === 'quiz' && live) {
+    body = '<div class="bw-empty"><div><div class="big-n">' + esc(r.answered) + '</div><div>人已作答・結束後顯示正解與分布</div></div></div>';
+    foot = '<span>已作答 <b>' + n + '</b>' + (reg ? ' / ' + reg : '') + ' 人</span><span>每 3 秒自動更新</span>';
+  } else {
+    var total = r.total || 0, max = Math.max.apply(null, r.counts.concat([1]));
+    body = '<div class="stack" style="gap:16px">' + a.options.map(function (o, i) {
+      var ok = a.type === 'quiz' && r.correct_index === i, c = r.counts[i] || 0;
+      return '<div class="vb' + (ok ? ' ok' : '') + (a.type === 'poll' && c === max && c > 0 ? ' top1' : '') + '"' + (ok ? ' style="--c:#14857d"' : '') + '><div class="vb-top"><span>' + esc(o) + (ok ? '<span class="ok-tag">正解</span>' : '') + '</span>' +
+        '<span>' + c + ' <small>人・' + (total ? Math.round(c / total * 100) : 0) + '%</small></span></div><div class="vb-trk"><i style="width:' + Math.round(c / max * 100) + '%"></i></div></div>';
+    }).join('') + '</div>';
+    var rate = a.type === 'quiz' && total ? '答對率 <b style="color:#0f5f59">' + Math.round((r.counts[r.correct_index] || 0) / total * 100) + '%</b>・' : '';
+    foot = '<span>' + rate + '已作答 <b>' + total + '</b>' + (reg ? ' / ' + reg : '') + ' 人</span><span>' + (live ? '每 3 秒自動更新' : '活動已結束') + '</span>';
+  }
+  return '<div class="bw-stage" style="' + cvar(a.type) + '">' + hd + title + body + '<div class="st-foot">' + foot + '</div></div>';
+}
+function addForm() {
+  if (!adding) return '';
+  var t = adding;
+  return '<div class="bw-form" style="' + cvar(t) + '"><strong>新增' + TYPE[t] + '</strong>' +
+    '<label class="f"><span>題目' + (t === 'question' ? '（可留白）' : '') + '</span><input type="text" id="na-prompt"></label>' +
+    (t === 'poll' || t === 'quiz' ? '<label class="f"><span>選項（一行一個，2 到 6 個）</span><textarea id="na-opts"></textarea></label>' : '') +
+    (t === 'quiz' ? '<label class="f"><span>正確答案是第幾個選項</span><input type="number" id="na-ci" min="1" max="6" value="1"></label>' : '') +
+    '<div class="row"><button class="pill" data-act="save">新增</button><button class="pill soft" data-act="cancel">取消</button></div></div>';
+}
+function render() {
+  // 保留正在輸入的新增活動表單（輪詢更新時不清掉）
+  var keep = {}, focusId = document.activeElement && document.activeElement.id;
+  ['na-prompt', 'na-opts', 'na-ci'].forEach(function (id) { var e = document.getElementById(id); if (e) keep[id] = e.value; });
+  draw();
+  Object.keys(keep).forEach(function (id) { var e = document.getElementById(id); if (e) e.value = keep[id]; });
+  if (focusId && keep[focusId] !== undefined) { var f = document.getElementById(focusId); if (f) f.focus(); }
+}
+function draw() {
+  var src = qrImg(6), when = st ? [dateText(st.session_date), st.session_time].filter(String).join(' ') : '';
+  app.classList.toggle('present', present);
+  app.innerHTML = '<div class="bw-top"><div><div class="bw-meta"><span class="bw-tag">互動白板</span>' + (when ? '<span>' + esc(when) + '</span>' : '') + '</div>' +
+      '<h1>' + esc(st ? st.course_title + '・' + st.session_title : '') + '</h1></div>' +
+      '<div class="bw-join">' + (src ? '<button class="bw-qr" data-act="qr" aria-label="放大 QR Code 供學員掃描" title="點一下放大"><img alt="" src="' + src + '"><span>點一下放大</span></button>' : '') +
+      '<div><div class="t">手機掃描加入</div><div class="s">作答以匿名顯示</div>' + (st && st.registered ? '<div class="n">' + st.registered + ' <small>人已報名</small></div>' : '') + '</div></div></div>' +
+    '<div class="bw-main"><div class="bw-side"><div class="bw-h">新增活動</div><div class="bw-new">' + Object.keys(TYPE).map(function (t) {
+        return '<button style="' + cvar(t) + '" class="' + (adding === t ? 'on' : '') + '" data-new="' + t + '">' + icon(t) + TYPE[t] + '</button>'; }).join('') + '</div>' + addForm() +
+      (acts.length ? '<div class="bw-h" style="margin-top:6px">本單元活動（' + acts.length + '）</div>' : '') +
+      acts.map(function (a) {
+        var live = a.status === 'live';
+        return '<div class="bw-act' + (live ? ' live' : '') + '" style="' + cvar(a.type) + '"><div class="hd"><span class="ty">' + TYPE[a.type] + '</span>' +
+          '<span class="chip' + (live ? ' live' : '') + '">' + (live ? '● 進行中' : ({ draft: '未開始', closed: '已結束' })[a.status]) + '</span></div>' +
+          '<div class="tt">' + esc(a.prompt || '有問題都可以匿名提出') + '</div>' +
+          (live ? '<button class="pill" data-close="' + esc(a.activity_id) + '">結束' + TYPE[a.type] + '</button>'
+            : '<button class="pill" data-start="' + esc(a.activity_id) + '">' + (a.status === 'closed' ? '重新開始' : '開始') + '</button>') + '</div>';
+      }).join('') + '</div>' + stageHtml() + '</div>' +
+    (qrOpen ? '<div class="qr-ov" data-act="qrclose"><div class="qr-card" role="dialog" aria-label="掃描加入互動白板"><h3>手機掃描加入互動白板</h3>' +
+      '<img alt="加入互動白板的 QR Code" src="' + qrImg(12) + '"><p>作答以匿名顯示' + (st && st.registered ? '・已報名 ' + st.registered + ' 人' : '') + '</p>' +
+      '<button class="pill lg" style="--c:#a66a10" data-act="qrclose">關閉，回到白板</button></div></div>' : '');
+}
+function refreshList() { return call('board_list', auth(), S).then(function (l) { acts = l; }); }
+function poll() {
+  clearTimeout(timer);
+  call('board_state', auth(), S, ver).then(function (r) {
+    if (!r.unchanged) { st = r; ver = r.version; refreshList().then(render, render); } // 清單更新失敗也照樣重畫
+    timer = setTimeout(poll, POLL_MS);
+  }, function (e) { if (e.code !== 'UNAUTHENTICATED') { app.innerHTML = '<div class="alert err">' + esc(e.message) + '</div>'; timer = setTimeout(poll, POLL_MS * 2); } });
+}
+function act(p, ok) { p.then(function () { if (ok) toast(ok); ver = ''; poll(); }, function (e) { toast((e.details && e.details.join('、')) || e.message); }); }
+app.addEventListener('click', function (ev) {
+  if (qrOpen && ev.target.classList && ev.target.classList.contains('qr-ov')) { qrOpen = false; render(); return; }
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.new) { adding = adding === b.dataset.new ? null : b.dataset.new; render(); var p = document.getElementById('na-prompt'); if (p) p.focus(); return; }
+  if (b.dataset.act === 'cancel') { adding = null; render(); return; }
+  if (b.dataset.act === 'qr') { qrOpen = true; render(); return; }
+  if (b.dataset.act === 'qrclose') { qrOpen = false; render(); return; }
+  if (b.dataset.act === 'present') {
+    present = !present;
+    try { var fp = present ? (document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()) : (document.fullscreenElement && document.exitFullscreen()); if (fp && fp.catch) fp.catch(function () {}); } catch (e) { /* iframe 不允許全螢幕時，仍切換成只顯示投影區的版面 */ }
+    render(); return;
+  }
+  if (b.dataset.act === 'save') {
+    var input = { type: adding, prompt: document.getElementById('na-prompt').value };
+    var o = document.getElementById('na-opts'); if (o) input.options = o.value.split('\n');
+    var ci = document.getElementById('na-ci'); if (ci) input.correct_index = Number(ci.value) - 1;
+    act(call('board_create', auth(), S, input).then(function () { adding = null; }), '已新增');
+    return;
+  }
+  if (b.dataset.start) return act(call('board_start', auth(), b.dataset.start), '活動開始');
+  if (b.dataset.close) return act(call('board_close', auth(), b.dataset.close), '活動結束');
+  if (b.dataset.hide) return act(call('board_hide', auth(), b.dataset.hide, true), '已隱藏');
+  if (b.dataset.pick) return act(call('board_pick', auth(), b.dataset.pick, b.dataset.v === '1'));
+});
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && qrOpen) { qrOpen = false; render(); } });
+if (!S) app.innerHTML = '<div class="alert err">網址缺少單元編號</div>';
+else if (K) {
+  // 講師金鑰只用來換一張限這個單元的白板券，並從網址列拿掉，投影時不會被全場看到
+  call('board_ticket', { key: K }, S).then(function (r) {
+    TICKET = r.ticket;
+    try { history.replaceState(null, '', location.pathname + '?page=board&session=' + encodeURIComponent(S)); } catch (e) { /* iframe 內可能不允許 */ }
+    poll();
+  }, function (e) { app.innerHTML = '<div class="alert err">' + esc(e.message) + '</div>'; });
+} else requireLogin(poll);
+</script>
+</body>
+</html>

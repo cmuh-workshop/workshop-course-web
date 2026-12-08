@@ -294,6 +294,36 @@
     return rpc('survey_submit', { p_session: s, p_emp: empId, p_name: name, p_answers: answers || {} }).then(ckResult);
   };
 
+  /* ---------- 互動白板：投影／控制（白板券或承辦人登入）、學員手機 ---------- */
+  function boardRpc(fn, auth, args) {
+    args = Object.assign({ p_ticket: (auth && auth.ticket) || null }, args);
+    if (!(auth && auth.ticket)) {
+      if (!window.WCP_ADMIN) return Promise.reject(err('UNAUTHENTICATED', '請先登入'));
+      return window.WCP_ADMIN.rpc(fn, args);
+    }
+    return rpc(fn, args);
+  }
+  API.board_ticket = function (auth, s) { return rpc('board_ticket', { p_session: s, p_key: (auth && auth.key) || '' }).then(okResult); };
+  API.board_list = function (auth, s) { return boardRpc('board_list', auth, { p_session: s }); };
+  API.board_state = function (auth, s, since) { return boardRpc('board_state', auth, { p_session: s, p_since: since || '' }); };
+  API.board_create = function (auth, s, input) { return boardRpc('board_create', auth, { p_session: s, p: input || {} }); };
+  API.board_start = function (auth, id) { return boardRpc('board_set', auth, { p_activity: id, p_status: 'live' }); };
+  API.board_close = function (auth, id) { return boardRpc('board_set', auth, { p_activity: id, p_status: 'closed' }); };
+  API.board_hide = function (auth, id, v) { return boardRpc('board_flag', auth, { p_resp: id, p_field: 'hidden', p_value: !!v }); };
+  API.board_pick = function (auth, id, v) { return boardRpc('board_flag', auth, { p_resp: id, p_field: 'picked', p_value: !!v }); };
+  API.pub_joinState = function (s, empId, name, since) {
+    return rpc('board_join', { p_session: s, p_emp: empId, p_name: name, p_since: since || '' }).then(function (r) {
+      if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '連線失敗，請稍後再試');
+      return r;
+    });
+  };
+  API.pub_respond = function (s, empId, name, input) {
+    return rpc('board_respond', { p_session: s, p_emp: empId, p_name: name, p: input || {} }).then(function (r) {
+      if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '送出失敗，請稍後再試');
+      return r;
+    });
+  };
+
   /* ---------- 學員課前確認單（員工代號＋姓名，需為正取） ---------- */
   API.pub_preconfirmForm = function (c, empId, name) {
     return rpc('pre_form', { p_course: c, p_emp: empId, p_name: name }).then(function (r) {

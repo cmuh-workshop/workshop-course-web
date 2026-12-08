@@ -39,6 +39,8 @@ const PAGES = [
   { src: 'survey', out: 'survey.html', title: '課後問卷' },
   { src: 'lecturer', out: 'lecturer.html', title: '講師專區', noindex: true },
   { src: 'preconfirm', out: 'preconfirm.html', title: '課前確認單', noindex: true },
+  { src: 'board', out: 'board.html', title: '互動白板', admin: true },
+  { src: 'join', out: 'join.html', title: '互動白板｜學員', noindex: true },
 ];
 for (const p of PAGES) {
   let h = resolve(read(p.src));
@@ -53,7 +55,9 @@ for (const p of PAGES) {
     .replace(/(<div[^>]*id="app"[^>]*>(?:<div class="empty">[^<]*<\/div>)?<\/div>)/, '$1\n<script>window.wcpFillApp && window.wcpFillApp();</script>')
     .replace("app.getAttribute('data-c') || ''", "(new URLSearchParams(location.search).get('cid') || '')")
     .replace('<?!= JSON.stringify(CertCatalog.forClient()) ?>', 'window.WCP_CATALOG.forClient')
-    .replace('<?!= JSON.stringify(COURSE_TYPES) ?>', 'window.WCP_CATALOG.COURSE_TYPES');
+    .replace('<?!= JSON.stringify(COURSE_TYPES) ?>', 'window.WCP_CATALOG.COURSE_TYPES')
+    // 互動白板 QR：學員加入網址要用完整網址
+    .replace("function joinUrl() { return BASE + '?page=join&session=' + encodeURIComponent(S); }", "function joinUrl() { return new URL(window.wcpPageUrl('join', { session: S }), location.href).href; }");
   // 舊頁面的網址（?page=xxx）換成新平台的檔案
   h = h.replace('</head>', '<script src="wcp-pages.js"></script>\n</head>')
     .replace(/<body>/, '<body>\n<script>window.pageUrl = window.wcpPageUrl;</script>');

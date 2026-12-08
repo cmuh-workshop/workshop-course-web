@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+.opt-btn { display: block; width: 100%; text-align: left; padding: 14px; font-size: 17px; margin-bottom: 8px; border: 1px solid var(--md-outline); border-radius: 12px; background: var(--md-surface-container-lowest); cursor: pointer; }
+.opt-btn.on { border-color: var(--brand); background: var(--brand-soft); }
+.opt-btn.correct { border-color: var(--ok); }
+.mine { background: #fff7c2; border-radius: 6px; padding: 6px 8px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap pub" id="app" data-base="<?= data.base ?>" data-s="<?= data.s ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var S = app.getAttribute('data-s') || '';
+var me = getMe(), st = null, ver = '', timer = null, joined = false, busy = false;
+var POLL_MS = 3000;
+
+function askHtml(err) {
+  return '<form id="who" class="card stack login" style="margin-top:0" novalidate><h2 style="font-size:18px;margin:0">加入互動白板</h2>' +
+    (err ? errorHtml(err) : '') +
+    '<label class="f"><span>員工代號</span><input type="text" name="emp_id" value="' + esc(me.emp_id || '') + '"></label>' +
+    '<label class="f"><span>姓名</span><input type="text" name="name" value="' + esc(me.name || '') + '"></label>' +
+    '<button class="btn primary" type="submit">加入</button><p class="small muted" style="margin:0">投影畫面不會顯示你的名字。</p></form>';
+}
+function bodyHtml() {
+  var a = st.activity;
+  var head = '<div class="brandbar"><span class="name">' + esc(st.course_title) + '</span><span class="small muted">' + esc(me.name) + (st.group_no ? '．第 ' + esc(st.group_no) + ' 組' : '') + '</span></div>';
+  if (!a || a.status !== 'live') return head + '<div class="card empty">等待講師開始下一個活動…</div>';
+  var mine = st.mine || { option_index: null, texts: [] };
+  var html = '<div class="card stack"><div class="small muted">' + ({ question: '匿名提問', poll: '投票', quiz: '小測驗', group_report: '小組回報' })[a.type] + '</div>' +
+    '<h1 style="font-size:20px;margin:0">' + esc(a.prompt || '有問題都可以匿名提出') + '</h1>';
+  if (a.type === 'poll' || a.type === 'quiz') {
+    var locked = a.type === 'quiz' && mine.option_index !== null;
+    html += a.options.map(function (o, i) {
+      return '<button class="opt-btn' + (mine.option_index === i ? ' on' : '') + '" data-opt="' + i + '"' + (locked || busy ? ' disabled' : '') + '>' + esc(o) + '</button>';
+    }).join('') + (locked ? '<p class="small muted" style="margin:0">已作答，結束後公布答案</p>' : a.type === 'poll' && mine.option_index !== null ? '<p class="small muted" style="margin:0">結束前可以改選</p>' : '');
+  } else if (a.type === 'group_report' && !st.group_no) {
+    html += '<div class="alert warn">等待承辦人分組</div>';
+  } else {
+    var max = a.type === 'question' ? 200 : 100;
+    html += '<form id="say" class="stack"><textarea name="text" maxlength="' + max + '" placeholder="最多 ' + max + ' 字"></textarea>' +
+      '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>送出</button></form>' +
+      (mine.texts.length ? '<div class="small muted">你送出的：</div>' + mine.texts.map(function (t) { return '<div class="mine">' + esc(t) + '</div>'; }).join('') : '');
+  }
+  return head + html + '</div>';
+}
+function render() {
+  if (!joined) return;
+  var ta = document.querySelector('#say textarea'), draft = ta ? ta.value : '', focus = ta && document.activeElement === ta;
+  app.innerHTML = bodyHtml();
+  var nt = document.querySelector('#say textarea'); if (nt && draft) nt.value = draft; if (nt && focus) nt.focus();
+}
+function poll() {
+  clearTimeout(timer);
+  call('pub_joinState', S, me.emp_id, me.name, ver).then(function (r) {
+    if (!joined) { joined = true; setMe(Object.assign(getMe(), { emp_id: me.emp_id, name: me.name })); }
+    if (!r.unchanged) { st = r; ver = r.version; render(); }
+    timer = setTimeout(poll, POLL_MS + Math.random() * 1000); // 錯開輪詢，避免 50 支手機同時打
+  }, function (e) {
+    if (!joined) { app.innerHTML = askHtml(e); return; }
+    timer = setTimeout(poll, POLL_MS * 2);
+  });
+}
+function callRetry(fn, args, n) { // 伺服器忙碌就稍後自動重送
+  return call.apply(null, [fn].concat(args)).catch(function (e) {
+    if (e.code !== 'BUSY' || n >= 3) throw e;
+    return new Promise(function (res) { setTimeout(res, 1200 + Math.random() * 2500); }).then(function () { return callRetry(fn, args, (n || 0) + 1); });
+  });
+}
+function send(input) {
+  busy = true; render();
+  callRetry('pub_respond', [S, me.emp_id, me.name, Object.assign({ activity_id: st.activity.activity_id }, input)]).then(function () {
+    busy = false; ver = ''; var ta = document.querySelector('#say textarea'); if (ta) ta.value = ''; toast('已送出'); poll();
+  }, function (e) { busy = false; render(); toast(e.message); });
+}
+app.addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  if (ev.target.id === 'who') {
+    me = { emp_id: ev.target.elements.emp_id.value.trim(), name: ev.target.elements.name.value.trim() };
+    if (!me.emp_id || !me.name) { app.innerHTML = askHtml({ message: '請填員工代號與姓名' }); return; }
+    return poll();
+  }
+  if (ev.target.id === 'say') { var t = ev.target.elements.text.value.trim(); if (t) send({ text: t }); }
+});
+app.addEventListener('click', function (ev) { var b = ev.target.closest('[data-opt]'); if (b && !b.disabled) send({ option_index: Number(b.dataset.opt) }); });
+if (!S) app.innerHTML = errorHtml({ message: '網址缺少單元編號' });
+else if (me.emp_id && me.name) poll(); else app.innerHTML = askHtml();
+</script>
+</body>
+</html>
