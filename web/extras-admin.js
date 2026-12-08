@@ -480,9 +480,8 @@
     });
     if (!rows.length) html += '<div class="empty">這門課還沒有講師</div>';
     var inCourse = {}; rows.forEach(function (r) { inCourse[r.lecturer_id] = 1; });
-    html += S.lecAdd ? '<div class="lx-add"><b>加入講師</b><select id="lx-pick"><option value="">從講師名單挑選…</option>' +
-        (S.lecturers || []).filter(function (l) { return !inCourse[l.lecturer_id]; }).map(function (l) { return '<option value="' + e(l.lecturer_id) + '">' + e(l.name) + (l.title ? '（' + e(l.title) + '）' : '') + '</option>'; }).join('') +
-        '</select><span class="small muted">或新增</span><input id="lx-new" placeholder="新講師姓名"><button class="btn primary" data-act="lxAddGo">加入</button><button class="btn ghost" data-act="lxAdd">取消</button></div>'
+    html += S.lecAdd ? '<div class="lx-add"><b>加入講師</b><div style="flex:1;min-width:260px;max-width:360px"><input id="lx-new" placeholder="輸入姓名（2 個字以上），從名冊挑選" autocomplete="off"></div>' +
+        '<span class="small muted">院內同仁自動帶入員代、職稱、單位、信箱；院外講師選「手動輸入」</span><button class="btn ghost" data-act="lxAdd">取消</button></div>'
       : '<button class="btn" data-act="lxAdd" style="align-self:flex-start">＋ 加入講師</button>';
     return html + '</div><p class="small muted" style="margin:0">講師專屬連結內含金鑰，請只寄給該講師本人。</p></div>';
   };
@@ -532,7 +531,7 @@
     if (act === 'lxToggle') { if (ev && ev.target.closest('[data-stop],[data-copy]')) return true; lxOpen(el.getAttribute('data-lid')); return true; }
     if (act === 'lxBio') { S.lecBio = true; window.renderCourse(); var ta = document.querySelector('[data-lxf="bio"]'); if (ta) ta.focus(); return true; }
     if (act === 'lxCancel') { S.lecOpen = null; S.lecD = null; S.lecAsk = null; window.renderCourse(); return true; }
-    if (act === 'lxAdd') { S.lecAdd = !S.lecAdd; window.renderCourse(); return true; }
+    if (act === 'lxAdd') { S.lecAdd = !S.lecAdd; window.renderCourse(); var ni = document.getElementById('lx-new'); if (ni) ni.focus(); return true; }
     if (act === 'lxQuick') {
       var lid = el.getAttribute('data-lid'), inp = document.getElementById('lxq-' + lid), v = inp ? inp.value.trim() : '';
       if (!EMAIL_RE.test(v)) { window.toast('信箱格式不正確'); if (inp) inp.focus(); return true; }
@@ -572,6 +571,119 @@
     }
     return false;
   };
+
+  /* ---------- 新增講師：輸入姓名（2 個字以上）從講師名單與全院名冊挑選；院外講師手動輸入 ---------- */
+  (function () {
+    var st3 = document.createElement('style');
+    st3.textContent = '.ac-wrap{position:relative}.ac-box{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:30;background:#fff;border:1px solid #e3d2c1;border-radius:12px;box-shadow:0 6px 20px rgba(60,40,10,.14);overflow:hidden;min-width:300px}' +
+      '.ac-h{font-size:11px;font-weight:700;color:#8a7a66;padding:8px 12px 4px;letter-spacing:.04em}' +
+      '.ac-it{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;cursor:pointer;font:inherit}' +
+      '.ac-it:hover,.ac-it.on{background:#fdf3e3}.ac-it b{font-size:15px;color:#2b2116;white-space:nowrap}.ac-it span{font-size:12px;color:#7a6a58;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.ac-it.ext{border-top:1px solid #f0e4d4;color:#8a5400;font-size:14px}.ac-tip{font-size:12px;color:#8a7a66;padding:8px 12px}' +
+      '.ac-picked{font-size:12px;color:#27500a;margin:4px 0 0 4px}';
+    document.head.appendChild(st3);
+  })();
+  var AC = { input: null, q: '', res: null, items: [], idx: -1, timer: null, seq: 0 };
+  function acTarget(el) {
+    if (!el || el.tagName !== 'INPUT') return null;
+    if (el.id === 'lx-new') return 'lx';
+    if (el.id === 'nl-name' && document.querySelector('[data-act="saveLecturer"]')) return 'form';
+    return null;
+  }
+  function acClose() { var b = document.getElementById('ac-box'); if (b) b.remove(); AC.items = []; AC.idx = -1; }
+  function acRender() {
+    acClose();
+    var el = AC.input; if (!el || !document.body.contains(el)) return;
+    var q = el.value.trim(), html = '', items = [];
+    if (q.length < 2) { if (q.length === 1) html = '<div class="ac-tip">再輸入 1 個字開始搜尋全院名冊</div>'; }
+    else if (!AC.res || AC.res.q !== q) html = '<div class="ac-tip">搜尋中…</div>';
+    else {
+      var lecIds = {};
+      if (AC.res.lecturers.length) {
+        html += '<div class="ac-h">講師名單</div>';
+        AC.res.lecturers.forEach(function (l) { lecIds[l.lecturer_id] = 1; items.push({ kind: 'lec', d: l }); html += '<button type="button" class="ac-it" data-ac="' + (items.length - 1) + '"><b>' + e(l.name) + '</b><span>' + e([l.emp_id, l.title, l.unit].filter(Boolean).join('・') || '已在講師名單') + '</span></button>'; });
+      }
+      var st = AC.res.staff.filter(function (x) { return !x.lecturer_id || !lecIds[x.lecturer_id]; });
+      if (st.length) {
+        html += '<div class="ac-h">全院名冊（帶入員代、職稱、單位、信箱）</div>';
+        st.forEach(function (x) { items.push({ kind: 'staff', d: x }); html += '<button type="button" class="ac-it" data-ac="' + (items.length - 1) + '"><b>' + e(x.name) + '</b><span>' + e([x.emp_id, x.unit, x.title].filter(Boolean).join('・')) + '</span></button>'; });
+      }
+      if (!AC.res.lecturers.length && !st.length) html += '<div class="ac-tip">講師名單與全院名冊都找不到「' + e(q) + '」</div>';
+      items.push({ kind: 'ext', d: { name: q } });
+      html += '<button type="button" class="ac-it ext" data-ac="' + (items.length - 1) + '">＋ 院外講師，手動輸入「' + e(q) + '」</button>';
+    }
+    if (!html) return;
+    AC.items = items;
+    var wrap = el.parentNode; wrap.classList.add('ac-wrap');
+    wrap.insertAdjacentHTML('beforeend', '<div class="ac-box" id="ac-box" role="listbox">' + html + '</div>');
+  }
+  function acSearch() {
+    var el = AC.input, q = el ? el.value.trim() : '';
+    clearTimeout(AC.timer); acRender();
+    if (q.length < 2) return;
+    var my = ++AC.seq;
+    AC.timer = setTimeout(function () {
+      API.api_staffSearch('', q).then(function (r) { if (my !== AC.seq) return; AC.res = { q: q, lecturers: r.lecturers || [], staff: r.staff || [] }; acRender(); }, function () { /* 搜尋失敗就讓使用者手動輸入 */ });
+    }, 250);
+  }
+  function acPick(it) {
+    var mode = acTarget(AC.input); acClose();
+    if (!it) return;
+    if (mode === 'lx') {
+      var all = (S.detail.sessions || []).map(function (x) { return x.session_id; }), done = function (lid) {
+        return API.api_lecUnits('', S.detail.course.course_id, lid, all).then(function () { S.lecAdd = false; S.lecSaved = lid; window.toast('已加入講師'); return lxReload(lid); });
+      };
+      var inCourse = (S.lecDash || []).some(function (r) { return r.lecturer_id === (it.d.lecturer_id || ''); });
+      if (inCourse) { window.toast('這位講師已在本課程'); return; }
+      var p = it.kind === 'lec' ? Promise.resolve({ lecturer_id: it.d.lecturer_id })
+        : it.kind === 'staff' && it.d.lecturer_id ? Promise.resolve({ lecturer_id: it.d.lecturer_id })
+        : API.api_addLecturer('', it.kind === 'staff' ? { name: it.d.name, title: it.d.title, unit: it.d.unit, email: it.d.email, emp_id: it.d.emp_id } : { name: it.d.name });
+      p.then(function (r) { return done(r.lecturer_id); }).catch(window.showError);
+      return;
+    }
+    if (mode === 'form') {
+      var lid = it.kind === 'lec' ? it.d.lecturer_id : it.kind === 'staff' ? it.d.lecturer_id : null;
+      if (lid) {  // 已在講師名單：直接從下拉選單選用
+        var sb = document.querySelector('[data-act="saveLecturer"]'), sel = sb && document.querySelector('select[data-pick="' + sb.getAttribute('data-i') + '"]');
+        if (sel) { sel.value = lid; sel.dispatchEvent(new Event('change', { bubbles: true })); window.toast('已選用講師名單中的 ' + it.d.name); return; }
+      }
+      AC.input.value = it.d.name;
+      var set = function (id, v) { var x = document.getElementById(id); if (x && v) x.value = v; };
+      if (it.kind === 'staff') { set('nl-title', it.d.title); set('nl-unit', it.d.unit); set('nl-email', it.d.email); S.nlEmp = it.d.emp_id; }
+      else S.nlEmp = '';
+      var old = document.getElementById('ac-picked'); if (old) old.remove();
+      AC.input.insertAdjacentHTML('afterend', '<div class="ac-picked" id="ac-picked">' + (it.kind === 'staff' ? '✓ 已從全院名冊帶入（員代 ' + e(it.d.emp_id) + '），可再修改' : '院外講師：請填職稱、單位與信箱') + '</div>');
+      var nx = document.getElementById(it.kind === 'staff' ? 'nl-title' : 'nl-title'); if (nx) nx.focus();
+    }
+  }
+  var addLec0 = API.api_addLecturer;
+  API.api_addLecturer = function (t, input) {
+    if (S.nlEmp && !input.emp_id && document.getElementById('nl-name')) { input = Object.assign({}, input, { emp_id: S.nlEmp }); S.nlEmp = ''; }
+    return addLec0(t, input);
+  };
+  document.addEventListener('focusin', function (ev) {
+    if (acTarget(ev.target) === 'form' && !ev.target.placeholder) ev.target.placeholder = '輸入姓名（2 個字以上），從名冊挑選';
+  });
+  document.addEventListener('input', function (ev) {
+    if (!acTarget(ev.target)) return;
+    AC.input = ev.target; if (ev.target.id === 'nl-name') { S.nlEmp = ''; var pk = document.getElementById('ac-picked'); if (pk) pk.remove(); }
+    acSearch();
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (!acTarget(ev.target) || !document.getElementById('ac-box')) return;
+    var n = AC.items.length;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault(); if (!n) return;
+      AC.idx = (AC.idx + (ev.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      [].forEach.call(document.querySelectorAll('.ac-it'), function (b, i) { b.classList.toggle('on', i === AC.idx); });
+    } else if (ev.key === 'Enter' && AC.idx >= 0) { ev.preventDefault(); ev.stopPropagation(); acPick(AC.items[AC.idx]); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); acClose(); }
+  }, true);
+  document.addEventListener('mousedown', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-ac]');
+    if (b) { ev.preventDefault(); ev.stopPropagation(); acPick(AC.items[Number(b.getAttribute('data-ac'))]); return; }
+    if (!(ev.target.closest && ev.target.closest('.ac-box')) && ev.target !== AC.input) acClose();
+  }, true);
 
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',

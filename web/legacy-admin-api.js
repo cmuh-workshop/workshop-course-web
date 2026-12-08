@@ -283,6 +283,7 @@
   API.api_nudgePreconfirm = function (t, id, ids) {
     return rpc('admin_lg_nudge_pre', { p_course: id, p_regs: ids || [] }).then(function (r) { return { queued: r.queued, sent: r.queued, left: 0 }; });
   };
+  API.api_staffSearch = function (t, q) { return rpc('admin_lg_staff_search', { p_q: q }); };
   API.api_lecUnits = function (t, id, lid, sids) { return rpc('admin_lg_lec_units', { p_course: id, p_lid: lid, p_sessions: sids || [] }); };
   API.api_sendThanks = function (t, id, ids) { return rpc('admin_lg_send_thanks', { p_course: id, p_ids: ids || [] }); };
 
