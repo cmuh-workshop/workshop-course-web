@@ -355,7 +355,7 @@
     }).then(function (r) {
       if (r.ok) return path;
       return r.json().catch(function () { return {}; }).then(function (d) {
-        throw err('UPLOAD', /size|large|exceed/i.test((d && (d.message || d.error)) || '') ? '檔案超過 20 MB，請改貼雲端連結' : '檔案上傳失敗，請稍後再試或改貼雲端連結');
+        throw err('UPLOAD', /size|large|exceed/i.test((d && (d.message || d.error)) || '') ? '檔案超過 50 MB，請改貼雲端連結' : '檔案上傳失敗，請稍後再試或改貼雲端連結');
       });
     });
   }

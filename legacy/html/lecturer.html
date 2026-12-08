@@ -277,7 +277,7 @@ function materialsHtml() {
   var list = d.materials, open = upOpen || !!upErr || !!upDraft;
   var myMats = list.filter(function (m) { return m.mine; }).length;
   return '<section class="lc-sec" id="sec-mat">' +
-    secHead(2, '課程講義', '可上傳檔案（20 MB 內）或貼上雲端硬碟、YouTube、線上簡報連結；也可寄給承辦人代為上傳', list.length ? '<span class="lc-pill ok">' + list.length + ' 份</span>' : '<span class="lc-pill no">尚未提供</span>') +
+    secHead(2, '課程講義', '可上傳檔案（50 MB 內）或貼上雲端硬碟、YouTube、線上簡報連結；也可寄給承辦人代為上傳', list.length ? '<span class="lc-pill ok">' + list.length + ' 份</span>' : '<span class="lc-pill no">尚未提供</span>') +
     (list.length ? '<div class="lm-list">' + list.map(function (m) {
       var s = byId[m.session_id] || {};
       return '<div class="lm-item"><span class="lm-ic">' + (MAT_ICON[m.kind] || '📄') + '</span><div class="lm-t"><a href="' + esc(m.file_url) + '" target="_blank" rel="noopener">' + esc(m.title) + '</a>' +

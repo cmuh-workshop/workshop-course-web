@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=412611f4"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=b8cf5a89"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -997,7 +997,7 @@ function matFormHtml(id, sessions, err, busy, v) {
         return '<option value="' + esc(s.session_id) + '"' + sel(s.session_id, v.session_id) + '>' + esc(matUnitLabel(s)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span>講義名稱</span><input type="text" name="title" value="' + esc(v.title || '') + '" placeholder="未填會用檔名或網址"></label>' +
       '<label class="f"><span>公開時間</span><select name="visible_phase"><option value="before">課前公開</option><option value="after"' + sel('after', v.visible_phase) + '>課後公開</option></select></label>' +
-      '<label class="f m-file"' + (link ? ' hidden' : '') + '><span>檔案（20 MB 以內）</span><input type="file" name="file"></label>' +
+      '<label class="f m-file"' + (link ? ' hidden' : '') + '><span>檔案（50 MB 以內）</span><input type="file" name="file"></label>' +
       '<label class="f m-link"' + (link ? '' : ' hidden') + '><span>連結網址</span><input type="url" name="url" value="' + esc(v.url || '') + '" placeholder="https://… 雲端硬碟、YouTube、簡報網址"></label></div>' +
     '<p class="small muted m-link"' + (link ? '' : ' hidden') + ' style="margin:0">雲端硬碟的檔案請先把共用設為「知道連結的任何人」，學員才打得開。</p>' +
     '<label class="toggle"><input type="checkbox" name="video"' + (v.video ? ' checked' : '') + '><span>這是線上自學影片（學員看完要按「我看完了」才算出席）</span></label>' +
@@ -1037,7 +1037,7 @@ function readMatForm(f, done, fail) {
   }
   var file = f.elements.file.files[0];
   if (!file) return fail({ message: '請選擇檔案' });
-  if (file.size > 20 * 1024 * 1024) return fail({ message: '檔案超過 20 MB，請改用「貼上連結」' });
+  if (file.size > 50 * 1024 * 1024) return fail({ message: '檔案超過 50 MB，請改用「貼上連結」（例如上傳到雲端硬碟後貼連結）' });
   if (!input.title) input.title = file.name.replace(/\.[^.]+$/, '');
   var rd = new FileReader();
   rd.onload = function () { input.file_name = file.name; input.mime = file.type; input.base64 = String(rd.result).split(',')[1] || ''; done(input); };
