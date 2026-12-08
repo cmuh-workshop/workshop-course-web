@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+.sec { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--md-primary); margin: 22px 0 2px; padding: 0 4px; }
+.sec::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--md-primary); }
+.q { background: #fff; border-radius: 16px; padding: 14px 18px; margin-top: 10px; transition: box-shadow .15s ease; }
+.q + .q { margin-top: 10px; }
+.q .t { font-weight: 600; margin-bottom: 8px; }
+.opt { display: flex; gap: 10px; align-items: center; padding: 7px 10px; margin: 0 -10px; border-radius: 10px; cursor: pointer; }
+.opt:hover { background: var(--md-surface-container-low); }
+.opt:has(input:checked) { background: var(--md-primary-container); }
+.scale { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.scale label { position: relative; border-radius: 999px; min-width: 48px; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 14px; cursor: pointer; white-space: nowrap;
+  background: var(--md-surface-container-low); color: var(--md-on-surface); font-weight: 500; }
+.scale label:hover { background: var(--md-surface-container-high); }
+.scale input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.scale label:has(input:checked) { background: var(--md-primary); color: var(--md-on-primary); }
+.scale label:has(input:focus-visible) { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.pp { display: grid; gap: 6px; }
+.pp .small { margin-top: 4px; font-weight: 600; color: var(--md-on-surface-variant); }
+.req { color: var(--err); }
+.q.bad { box-shadow: inset 0 0 0 2px var(--err); }
+</style>
+</head>
+<body>
+<div class="wrap pub" id="app" data-base="<?= data.base ?>" data-s="<?= data.s ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var SID = app.getAttribute('data-s') || '';
+var me = getMe(), form = null, answers = {}, busy = false;
+
+function bar() { return '<div class="brandbar"><span class="name">課後問卷</span><a class="btn sm" href="' + esc(pageUrl('my')) + '">我的學習專區</a></div>'; }
+function askHtml(err) {
+  return bar() + '<form id="who" class="card stack login" style="margin-top:0" novalidate><h2 style="font-size:17px;margin:0">請輸入報名時的資料</h2>' +
+    (err ? errorHtml(err) : '') +
+    '<label class="f"><span>員工代號</span><input type="text" name="emp_id" value="' + esc(me.emp_id || '') + '"></label>' +
+    '<label class="f"><span>姓名</span><input type="text" name="name" value="' + esc(me.name || '') + '"></label>' +
+    '<button class="btn primary" type="submit">開始填寫</button></form>';
+}
+function radios(name, v, list) {
+  return list.map(function (n) {
+    return '<label><input type="radio" name="' + name + '" value="' + n + '"' + (Number(v) === n ? ' checked' : '') + '>' + n + '</label>';
+  }).join('');
+}
+var FIVE = [5, 4, 3, 2, 1];
+function qHtml(q) {
+  var v = answers[q.id], name = 'q_' + q.id;
+  var head = '<div class="t">' + esc(q.id) + '. ' + esc(q.text) + (q.req ? ' <span class="req">*</span>' : '') + '</div>';
+  if (q.type === 'single') {
+    var isOther = typeof v === 'string' && /^其他[：:]/.test(v);
+    return '<div class="q" data-q="' + esc(q.id) + '">' + head + q.opts.map(function (o) {
+      var on = v === o || (isOther && o === '其他');
+      return '<label class="opt"><input type="radio" name="' + name + '" value="' + esc(o) + '"' + (on ? ' checked' : '') + '>' + esc(o) + '</label>';
+    }).join('') + (q.other ? '<input type="text" name="other_' + esc(q.id) + '" placeholder="選「其他」時請說明" maxlength="100" value="' +
+      esc(isOther ? v.replace(/^其他[：:]\s*/, '') : '') + '">' : '') + '</div>';
+  }
+  if (q.type === 'scale') {
+    return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<div class="scale">' + radios(name, v, FIVE) +
+      '</div><div class="small muted">5 非常同意．4 同意．3 普通．2 不同意．1 非常不同意</div></div>';
+  }
+  if (q.type === 'prepost') {
+    var p = v || {};
+    return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<div class="pp">' +
+      '<span class="small">上課前</span><div class="scale">' + radios(name + '_pre', p.pre, FIVE) + '</div>' +
+      '<span class="small">上課後</span><div class="scale">' + radios(name + '_post', p.post, FIVE) + '</div>' +
+      '</div><div class="small muted">5 非常有信心 … 1 非常沒信心</div></div>';
+  }
+  if (q.type === 'textarea') return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<textarea name="' + name + '" maxlength="2000" rows="4">' + esc(v || '') + '</textarea></div>';
+  return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<input type="text" name="' + name + '" maxlength="200" value="' + esc(v || '') + '"></div>';
+}
+function formHtml(err) {
+  var qs = form.questions || [], sec = null, body = '';
+  qs.forEach(function (q) {
+    if (q.section && q.section !== sec) { sec = q.section; body += '<h2 class="sec">' + esc(sec) + '</h2>'; }
+    body += qHtml(q);
+  });
+  return bar() + '<form id="sv" class="card stack" novalidate><div><div class="small muted">' + esc(me.name) + '．' + esc(me.emp_id) + '</div>' +
+    '<h1 style="font-size:20px;margin:4px 0 0">' + esc(form.session_title) + '</h1>' +
+    '<div class="small muted">' + esc(form.course_title) + (form.due_at ? '．請於 ' + esc(form.due_at) + ' 前填寫' : '') + '</div></div>' +
+    (err ? errorHtml(err) : '') + '<div>' + body + '</div>' +
+    '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '送出中…' : '送出') + '</button></form>';
+}
+function doneHtml(at) {
+  return bar() + '<div class="card big-ok stack"><div class="mark">✅</div><h1 style="font-size:20px;margin:0">感謝您的填答</h1>' +
+    '<p class="muted">' + esc(form.session_title) + '<br>已於 ' + esc(at) + ' 送出</p></div>';
+}
+function picked(f, name) { var c = [].filter.call(f.querySelectorAll('[name="' + name + '"]'), function (e) { return e.checked; })[0]; return c ? c.value : ''; }
+function collect() {
+  var f = document.getElementById('sv'), out = {};
+  (form.questions || []).forEach(function (q) {
+    var n = 'q_' + q.id;
+    if (q.type === 'single') {
+      var v = picked(f, n), o = f.querySelector('[name="other_' + q.id + '"]');
+      if (v === '其他' && q.other && o && o.value.trim()) v = '其他：' + o.value.trim();
+      if (v) out[q.id] = v;
+    } else if (q.type === 'scale') { var s = picked(f, n); if (s) out[q.id] = Number(s); }
+    else if (q.type === 'prepost') {
+      var pre = picked(f, n + '_pre'), post = picked(f, n + '_post');
+      if (pre || post) out[q.id] = { pre: pre ? Number(pre) : '', post: post ? Number(post) : '' };
+    } else { var t = f.querySelector('[name="' + n + '"]'); if (t && t.value.trim()) out[q.id] = t.value; }
+  });
+  return out;
+}
+function load() {
+  app.innerHTML = bar() + '<div class="empty">載入中…</div>';
+  call('pub_surveyForm', SID, me.emp_id, me.name).then(function (d) {
+    form = d; setMe(Object.assign(getMe(), { emp_id: me.emp_id, name: me.name }));
+    if (d.submitted_at) { app.innerHTML = doneHtml(d.submitted_at); return; }
+    answers = {};
+    (d.questions || []).forEach(function (q) { if (q.type === 'text' && /員工代號/.test(q.text)) answers[q.id] = me.emp_id; });
+    app.innerHTML = formHtml();
+  }, function (e) {
+    form = null;
+    if (e.code === 'ID_MISMATCH' || e.code === 'VALIDATION') app.innerHTML = askHtml(e);
+    else app.innerHTML = bar() + errorHtml(e) + '<p><a class="btn sm" href="#" id="again">換一個人填寫</a></p>';
+  });
+}
+app.addEventListener('click', function (ev) {
+  if (ev.target.id === 'again') { ev.preventDefault(); app.innerHTML = askHtml(); }
+});
+app.addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  if (ev.target.id === 'who') {
+    me = { emp_id: ev.target.elements.emp_id.value.trim(), name: ev.target.elements.name.value.trim() };
+    if (!me.emp_id || !me.name) { app.innerHTML = askHtml({ message: '請填員工代號與姓名' }); return; }
+    return load();
+  }
+  if (busy) return;
+  answers = collect();
+  busy = true; app.innerHTML = formHtml();
+  call('pub_submitSurvey', SID, me.emp_id, me.name, answers).then(function (d) {
+    busy = false; app.innerHTML = doneHtml(d.submitted_at); window.scrollTo(0, 0);
+  }, function (e) {
+    busy = false;
+    if (e.code === 'ALREADY_SUBMITTED') { app.innerHTML = bar() + '<div class="card big-ok stack"><div class="mark">✅</div><h1 style="font-size:20px;margin:0">' + esc(e.message) + '</h1></div>'; return; }
+    app.innerHTML = formHtml(e); window.scrollTo(0, 0);
+  });
+});
+if (!SID) app.innerHTML = bar() + errorHtml({ message: '網址缺少單元編號' });
+else if (me.emp_id && me.name) load(); else app.innerHTML = askHtml();
+</script>
+</body>
+</html>

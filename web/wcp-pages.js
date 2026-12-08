@@ -1,7 +1,7 @@
 // 舊頁面的網址：舊系統是同一個網址加 ?page=xxx，新平台是各自的檔案
 (function () {
   var FILES = { home: 'index.html', register: 'register.html', course: 'register.html', my: 'my.html', admin: 'admin.html',
-    checkin: 'checkin.html', qr: 'qr.html', live: 'live.html' };
+    checkin: 'checkin.html', qr: 'qr.html', live: 'live.html', survey: 'survey.html' };
   // 舊網址的參數名 → 頁面用的短名稱（與舊系統 Router.ALIASES 相同）
   var ALIASES = { cid: 'c', sid: 's', session: 's', mode: 'm', key: 'k', tok: 't' };
   window.wcpPageUrl = function (page, params) {

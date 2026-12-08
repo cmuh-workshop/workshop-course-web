@@ -13,7 +13,7 @@ export type Db = (fn: string, args: unknown[]) => Promise<any>;
 export type Deps = { env: Env; db: Db; fetch: typeof fetch };
 
 const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read';
-const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled', 'reminder', 'notice'] as const;
+const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled', 'reminder', 'notice', 'survey', 'survey_nag'] as const;
 
 export const fnBase = (e: Env) => e.supabaseUrl.replace(/\/$/, '') + '/functions/v1/mail';
 export const redirectUri = (e: Env) => fnBase(e) + '/callback';
@@ -170,18 +170,23 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   if ((m.kind === 'reminder' && m.status !== 'registered') || (m.kind === 'notice' && m.status === 'cancelled')) {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
   }
+  if ((m.kind === 'survey' || m.kind === 'survey_nag') && (m.status !== 'registered' || m.survey_done)) {
+    return { to: m.to_email, cc: '', subject: '', html: '', skip: m.survey_done ? '已填寫問卷，不需寄出' : '報名已取消，不需寄出' };
+  }
   if (m.kind === 'waitlist' && m.status !== 'waitlisted') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.status === 'registered' ? '寄出前已轉為正取，改寄轉正取通知' : '寄出前報名已取消，不需寄出' };
   }
   let sessions = m.sessions || [];
-  if (m.kind === 'reminder') sessions = sessions.filter((s: any) => s.session_id === m.extra?.session_id);  // 只列要提醒的那一場
+  if (m.kind === 'reminder' || m.kind === 'survey' || m.kind === 'survey_nag') sessions = sessions.filter((s: any) => s.session_id === m.extra?.session_id);  // 只列這一場
   const data: MailData = {
     kind: m.kind, name: m.to_name, course: m.course, sessions,
     waitlist_no: m.extra?.waitlist_no ?? m.waitlist_no, reason: m.extra?.reason, by_admin: !!m.extra?.by_admin,
     days: m.extra?.days === 0 || m.extra?.days === '0' ? 0 : Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || ''), raw: !!m.extra?.raw } : undefined,
+    due: m.extra?.due ? String(m.extra.due) : undefined,
   };
   const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder';
-  const links = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
+  const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
+  if (m.extra?.session_id) links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(m.extra.session_id);
   if (m.kind !== 'cancelled') {
     // 一鍵登入：3 天內有效、只能用一次（資料庫只存雜湊）
     const tok = randomToken();

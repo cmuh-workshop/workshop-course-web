@@ -35,6 +35,7 @@ const PAGES = [
   { src: 'checkin', out: 'checkin.html', title: '課程簽到' },
   { src: 'qr', out: 'qr.html', title: '投影簽到 QR', admin: true },
   { src: 'live', out: 'live.html', title: '當日看板', admin: true },
+  { src: 'survey', out: 'survey.html', title: '課後問卷' },
 ];
 for (const p of PAGES) {
   let h = resolve(read(p.src));

@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag';
   name: string;
   course: Course;
   sessions: Session[];
@@ -11,12 +11,13 @@ export type MailData = {
   reason?: string;
   by_admin?: boolean;
   days?: number;                 // 上課提醒：幾天後上課
+  due?: string;                  // 課後問卷：填寫截止時間（YYYY-MM-DD HH:mm）
   notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
 };
-export type Links = { my: string; course: string; ics?: string };
+export type Links = { my: string; course: string; ics?: string; survey?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒',
 };
 const WEEK = '日一二三四五六';
 
@@ -53,6 +54,8 @@ export function subjectOf(d: MailData): string {
       if (d.days === 0) return `【課程即將開始】${t}`;
       return `【上課提醒】${t} ${dateText(s.date)}${s.start_time ? ' ' + s.start_time : ''}`;
     }
+    case 'survey': return `【課後問卷】${t}${d.sessions[0]?.title ? '｜' + d.sessions[0].title : ''}`;
+    case 'survey_nag': return `【問卷提醒】${t} 課後問卷即將截止`;
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
   }
 }
@@ -60,7 +63,7 @@ export function subjectOf(d: MailData): string {
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
   reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
-  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -134,6 +137,18 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
       note = '請提前到場簽到；如確定無法出席，請盡早取消，把名額留給候補同仁。';
       break;
+    case 'survey':
+      lead = `感謝您參加${t}。請於 <b>${esc(d.due || '')}</b> 前填寫課後問卷，約需 5 分鐘。您的回饋是課程改善與師資培育成效評估的重要依據。`;
+      if (links.survey) btns.push(button(links.survey, '填寫課後問卷', true));
+      showSchedule = false;
+      note = '只有簽到這個單元的學員可以填寫；開啟後輸入員工代號與姓名即可。';
+      break;
+    case 'survey_nag':
+      lead = `${t}的課後問卷將於 <b>${esc(d.due || '')}</b> 截止，尚未收到您的填答，請撥空填寫（約 5 分鐘）。`;
+      if (links.survey) btns.push(button(links.survey, '填寫課後問卷', true));
+      showSchedule = false;
+      note = '若您已填寫，請忽略此信，謝謝！';
+      break;
     case 'notice':
       if (d.notice?.raw) { // 承辦人自訂的完整信件：內文照填寫的寄出（已含稱呼與署名），不另加上課資訊
         lead = linkify(d.notice.body || ''); showSchedule = false;
@@ -175,7 +190,7 @@ export function sample(kind: MailData['kind'], name: string): MailData {
   const d = new Date(Date.now() + 10 * 86400000);
   const ymd = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
   return {
-    kind, name: name || '王小明', days: 3,
+    kind, name: name || '王小明', days: 3, due: ymd + ' 23:59',
     notice: { subject: '上課教室異動', body: '因場地調整，本次課程改至第一醫療大樓 10 樓 第二會議室。\n其他時間不變，請準時出席。' },
     course: { course_id: 'SAMPLE', title: '全人醫療照護下的醫病共享決策', venue: '立夫教學大樓 6 樓 第一講堂', mode: 'onsite', cert_item: '06.醫病溝通', cert_hours: 1.5 },
     sessions: [{ session_id: 'SAMPLE-1', title: '', date: ymd, start_time: '17:30', end_time: '19:00' }],

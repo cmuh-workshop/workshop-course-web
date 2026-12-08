@@ -291,6 +291,196 @@
     });
   };
 
+  /* ---------- 課後問卷：統計沿用舊系統 SurveyService 的算法（資料由 admin_lg_survey_raw 一次取回） ---------- */
+  var SV_TYPES = ['text', 'single', 'scale', 'prepost', 'textarea'];
+  function svRaw(sid) { return rpc('admin_lg_survey_raw', { p_session: sid }); }
+  function svLink(sid) { return new URL(window.wcpPageUrl('survey', { session: sid }), location.href).href; }
+  function avg(arr) { return arr.length ? Math.round(arr.reduce(function (a, b) { return a + b; }, 0) / arr.length * 10) / 10 : null; }
+  function mean2(arr) { var v = arr.filter(function (x) { return typeof x === 'number' && isFinite(x); }); return v.length ? Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length * 100) / 100 : null; }
+  function tagsOf(r) { var t = r.tags; return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; }
+  function versionQs(s) {
+    var map = {}, h = s.history || {};
+    Object.keys(h).forEach(function (v) { map[Number(v)] = h[v] || []; });
+    map[Number(s.version) || 1] = s.questions || [];
+    return map;
+  }
+  function questionStats(q, rows) {
+    var vals = rows.map(function (r) { return (r.answers || {})[q.id]; }).filter(function (v) { return v !== undefined && v !== null && v !== ''; });
+    var o = { id: q.id, text: q.text, type: q.type, section: q.section || '', aspect: q.aspect || '', answered: vals.length };
+    if (q.type === 'scale') {
+      var nums = vals.map(Number).filter(function (v) { return v >= 1 && v <= 5; });
+      o.avg = avg(nums); o.dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      nums.forEach(function (v) { o.dist[v]++; });
+    } else if (q.type === 'single') {
+      o.counts = {}; o.other_texts = [];
+      (q.opts || []).forEach(function (k) { o.counts[k] = 0; });
+      vals.forEach(function (v) {
+        var m = String(v).match(/^其他[：:]\s*(.*)$/);
+        if (m && q.other) { o.counts['其他'] = (o.counts['其他'] || 0) + 1; o.other_texts.push(m[1]); }
+        else if (String(v) in o.counts) o.counts[String(v)]++;
+      });
+    } else if (q.type === 'prepost') {
+      o.pre_avg = avg(vals.map(function (v) { return Number(v.pre); }).filter(Boolean));
+      o.post_avg = avg(vals.map(function (v) { return Number(v.post); }).filter(Boolean));
+    }
+    return o;
+  }
+  function comments(qs, rows) {
+    var out = [];
+    rows.forEach(function (r) {
+      qs.forEach(function (q) {
+        if (q.type !== 'textarea') return;
+        var t = str((r.answers || {})[q.id]);
+        if (t) out.push({ response_id: r.response_id, question_id: q.id, question_text: q.text, text: t, tags: tagsOf(r)[q.id] || [] });
+      });
+    });
+    return out;
+  }
+  function kpi(qs, rows) {
+    var A = rows.map(function (r) { return r.answers || {}; });
+    var scale = qs.filter(function (q) { return q.type === 'scale'; }), pp = qs.filter(function (q) { return q.type === 'prepost'; });
+    var nums = function (q) { return A.map(function (a) { return Number(a[q.id]); }).filter(function (v) { return v >= 1 && v <= 5; }); };
+    var overallQs = scale.filter(function (q) { return q.aspect === '整體'; });
+    var overall = [].concat.apply([], overallQs.map(nums));
+    var aspects = [];
+    scale.forEach(function (q) { if (q.aspect && q.aspect !== '整體' && aspects.indexOf(q.aspect) < 0) aspects.push(q.aspect); });
+    var gains = pp.map(function (q) {
+      var pre = mean2(A.map(function (a) { return a[q.id] && Number(a[q.id].pre); })), post = mean2(A.map(function (a) { return a[q.id] && Number(a[q.id].post); }));
+      return { id: q.id, pre: pre, post: post, gain: pre === null || post === null ? null : Math.round((post - pre) * 100) / 100 };
+    });
+    var g = gains.map(function (x) { return x.gain; }).filter(function (v) { return v !== null; });
+    var high = pp.length ? A.filter(function (a) {
+      var v = pp.map(function (q) { return a[q.id] && Number(a[q.id].post); }).filter(function (n) { return n >= 1 && n <= 5; });
+      return v.length === pp.length && v.reduce(function (t, n) { return t + n; }, 0) / v.length >= 4;
+    }).length : 0;
+    var last = gains[gains.length - 1];
+    return {
+      n: A.length,
+      overall: { id: overallQs.map(function (q) { return q.id; }).join('、'), mean: mean2(overall),
+        satisfied_pct: overall.length ? Math.round(overall.filter(function (v) { return v >= 4; }).length / overall.length * 1000) / 10 : null },
+      aspects: aspects.map(function (k) { return { name: k, mean: mean2([].concat.apply([], scale.filter(function (q) { return q.aspect === k; }).map(nums))) }; }),
+      prepost: gains, gain_avg: g.length ? mean2(g) : null, gain_min: g.length ? Math.min.apply(null, g) : null,
+      high_pct: A.length && pp.length ? Math.round(high / A.length * 1000) / 10 : null,
+      last_post: last ? { id: last.id, text: (pp[pp.length - 1] || {}).text, mean: last.post } : null,
+    };
+  }
+  function svMissing(d) {
+    var done = {}; d.responses.forEach(function (r) { done[r.reg_id] = true; });
+    return d.regs.filter(function (r) { return r.status === 'registered' && r.in_unit && !done[r.reg_id]; })
+      .map(function (r) { return { reg_id: r.reg_id, emp_id: r.emp_id, name: r.name, email: r.email }; })
+      .sort(function (a, b) { return a.emp_id < b.emp_id ? -1 : a.emp_id > b.emp_id ? 1 : 0; });
+  }
+  function svTemplate(s) {
+    return { subject: '【提醒】' + s.course_title + '｜課後問卷填寫（約 3 分鐘）',
+      body: '{姓名} 您好：\n\n感謝您參加「' + s.course_title + '」。\n我們尚未收到您的課後問卷，您的回饋將作為課程改善與師資培育成效評估的重要依據，懇請撥冗填寫（約 3 分鐘）：\n\n{問卷連結}\n\n若您已填寫，請忽略此信，謝謝！\n\n教學部 師資培育中心 敬上' };
+  }
+  function svCheckedIn(d) { var ok = {}; d.regs.forEach(function (r) { if (r.status === 'registered' && r.checked) ok[r.reg_id] = true; }); return Object.keys(ok).length; }
+  API.api_surveyStats = function (t, sid) {
+    return svRaw(sid).then(function (d) {
+      var s = d.session, vq = versionQs(s), byV = {}, tagCounts = {}, rows = d.responses, current = Number(s.version) || 1;
+      rows.forEach(function (r) { var v = Number(r.survey_version) || 1; (byV[v] = byV[v] || []).push(r); });
+      rows.forEach(function (r) { var tg = tagsOf(r); Object.keys(tg).forEach(function (k) { (tg[k] || []).forEach(function (x) { tagCounts[x] = (tagCounts[x] || 0) + 1; }); }); });
+      if (!byV[current]) byV[current] = [];
+      var versions = Object.keys(byV).map(Number).sort(function (a, b) { return b - a; }).map(function (v) {
+        var qs = vq[v] || s.questions || [];
+        return { version: v, current: v === current, responses: byV[v].length, questions: qs.map(function (q) { return questionStats(q, byV[v]); }), comments: comments(qs, byV[v]) };
+      });
+      var checked = svCheckedIn(d), denom = Number(s.denom) || checked;
+      return { session_id: s.session_id, session_title: s.title || ('第 ' + s.seq + ' 單元'), due_at: s.due_at, checked_in: checked,
+        denom: denom, denom_source: s.denom ? '實到人數（手動設定）' : '簽到人數', responses: rows.length,
+        rate: denom ? Math.round(rows.length / denom * 1000) / 10 : 0, tag_counts: tagCounts, kpi: kpi(s.questions || [], byV[current]), legacy_unit: 0,
+        questions: s.questions || [], version: current, versions: versions };
+    });
+  };
+  API.api_surveyMissing = function (t, sid) {
+    return svRaw(sid).then(function (d) {
+      var nm = {}, names = {};
+      d.regs.forEach(function (r) { nm[r.reg_id] = r.name; });
+      d.responses.forEach(function (r) { names[r.response_id] = nm[r.reg_id] || '（名單外）'; });
+      return { list: svMissing(d), template: svTemplate(d.session), link: svLink(sid), last_sent: d.session.remind_last || '', names: names };
+    });
+  };
+  API.api_surveyPanel = function (t, sid) {
+    return svRaw(sid).then(function (d) {
+      var s = d.session, qs = s.questions || [], regs = {}, regCount = 0;
+      d.regs.forEach(function (r) { regs[r.reg_id] = r; if (r.status === 'registered' && r.in_unit) regCount++; });
+      var checked = svCheckedIn(d), resp = d.responses;
+      var att = s.denom ? { count: Number(s.denom), source: '實到人數', manual: true } : checked ? { count: checked, source: '簽到人數', manual: false } : { count: regCount || null, source: '暫用報名人數', manual: false };
+      var k = kpi(qs, resp), scale = qs.filter(function (q) { return q.type === 'scale'; });
+      var numsOf = function (id) { return resp.map(function (r) { return Number((r.answers || {})[id]); }).filter(function (v) { return v >= 1 && v <= 5; }); };
+      var tabs = d.sessions.map(function (x) { var p = String(x.date || '').split('-');
+        return { sid: x.session_id, label: '第' + '一二三四五六七八九十'.charAt(Number(x.seq) - 1) + '單元' + (p.length === 3 ? '（' + Number(p[1]) + '/' + Number(p[2]) + '）' : '') }; });
+      var tpl = svTemplate(s), link = svLink(sid);
+      return {
+        session_id: s.session_id, course_id: s.course_id, title: s.course_title + '｜' + (s.title || ('第 ' + s.seq + ' 單元')) + '｜課後問卷', tabs: tabs,
+        questions: qs, attended: att,
+        stats: { n: resp.length, responseRate: att.count ? Math.round(resp.length / att.count * 1000) / 10 : null,
+          overall: { id: k.overall.id, mean: k.overall.mean, satisfiedPct: k.overall.satisfied_pct },
+          facets: k.aspects, items: scale.map(function (q) { return { id: q.id, label: q.text, mean: mean2(numsOf(q.id)) }; }),
+          retro: k.prepost.map(function (p) { var q = qs.filter(function (z) { return z.id === p.id; })[0] || {}; return { id: p.id, label: q.text, pre: p.pre, post: p.post, gain: p.gain }; }),
+          highPct: k.high_pct, lastPost: k.last_post, byFirstUnit: null },
+        rows: resp.map(function (r) { var g = regs[r.reg_id]; return { response_id: r.response_id, name: g ? g.name : '', id: g ? g.emp_id : '', status: g ? '名單內' : '名單外', at: r.submitted_at, revisions: 1, answers: r.answers || {} }; }),
+        missing: svMissing(d).map(function (m) { return { reg_id: m.reg_id, id: m.emp_id, name: m.name, email: m.email }; }),
+        urls: tabs.map(function (x) { return { label: x.label, url: svLink(x.sid) }; }), url: link, sheetUrl: '',
+        remind: { subject: tpl.subject, body: tpl.body, url: link, last: s.remind_last || '' },
+      };
+    });
+  };
+  API.api_surveyRemind = function (t, sid, ids, subject, body) {
+    return rpc('admin_lg_survey_remind', { p_session: sid, p_regs: ids || [], p_subject: subject, p_body: body, p_link: svLink(sid) });
+  };
+  API.api_surveyDenominator = function (t, sid, n) { return rpc('admin_lg_survey_denom', { p_session: sid, p_n: Math.floor(Number(n) || 0) }); };
+  API.api_surveyReset = function (t, sid) { return rpc('admin_lg_survey_reset', { p_session: sid }); };
+  API.api_reopenSurvey = function (t, sid, empId, date) { return rpc('admin_lg_survey_reopen', { p_session: sid, p_emp: empId, p_date: date }); };
+  API.api_setCommentTags = function (t, rid, qid, tags) { return rpc('admin_lg_survey_tags', { p_response: rid, p_question: qid, p_tags: tags || [] }); };
+  API.api_aiLatest = function () { return Promise.resolve(null); };
+  API.api_saveSurveyQuestions = function (t, sid, questions) {
+    var qs = Array.isArray(questions) ? questions : [], errs = [], seen = {}, used = {}, out = [], n = 0;
+    if (!qs.length) errs.push('至少要有 1 題');
+    qs.forEach(function (q) { if (q && str(q.id)) seen[str(q.id)] = true; });
+    qs.forEach(function (q, i) {
+      q = q || {};
+      var label = '第 ' + (i + 1) + ' 題', id = str(q.id);
+      if (!str(q.text)) errs.push(label + '缺少題目');
+      if (SV_TYPES.indexOf(q.type) < 0) errs.push(label + '題型不正確');
+      var opts = (Array.isArray(q.opts) ? q.opts : []).map(str).filter(String);
+      if (q.type === 'single' && opts.length < 2) errs.push(label + '至少要 2 個選項');
+      if (id && used[id]) errs.push(label + '的代號 ' + id + ' 重複');
+      if (id) used[id] = true;
+      var o = { id: id, section: str(q.section), type: q.type, text: str(q.text), req: q.req === true };
+      if (str(q.aspect)) o.aspect = str(q.aspect);
+      if (q.type === 'single') { o.opts = opts; if (q.other === true) o.other = true; }
+      out.push(o);
+    });
+    if (errs.length) return Promise.reject(err('VALIDATION', '題目有問題', errs));
+    out.forEach(function (o) { if (!o.id) { do { n++; } while (seen['Q' + n] || used['Q' + n]); o.id = 'Q' + n; used[o.id] = true; } });
+    return rpc('admin_lg_survey_save', { p_session: sid, p_questions: out });
+  };
+  API.api_exportResponses = function (t, sid, hideNames) {
+    return svRaw(sid).then(function (d) {
+      var s = d.session, regs = {};
+      d.regs.forEach(function (r) { regs[r.reg_id] = r; });
+      var qs = (s.questions || []).filter(function (q) { return !(hideNames && q.type === 'text' && /員工代號|姓名/.test(q.text)); });
+      var head = (hideNames ? [] : ['員工代號', '姓名']).concat(['送出時間']);
+      qs.forEach(function (q) { if (q.type === 'prepost') head.push(q.id + ' 課前', q.id + ' 課後'); else head.push(q.id + ' ' + q.text); });
+      var lines = [head.map(csvCell).join(',')];
+      d.responses.forEach(function (r) {
+        var g = regs[r.reg_id] || {}, a = r.answers || {};
+        var row = (hideNames ? [] : [g.emp_id || '', g.name || '']).concat([r.submitted_at]);
+        qs.forEach(function (q) { var v = a[q.id]; if (q.type === 'prepost') row.push(v ? v.pre : '', v ? v.post : ''); else row.push(v === undefined || v === null ? '' : v); });
+        lines.push(row.map(csvCell).join(','));
+      });
+      return { filename: s.course_id + '_' + s.session_id + '_課後問卷全部回覆.csv', csv: '﻿' + lines.join('\r\n') + '\r\n' };
+    });
+  };
+  API.api_exportComments = function (t, sid) {
+    return API.api_surveyStats(t, sid).then(function (st) {
+      var lines = [['題目', '意見', '標籤'].map(csvCell).join(',')];
+      st.versions.forEach(function (v) { v.comments.forEach(function (c) { lines.push([c.question_text, c.text, c.tags.join('、')].map(csvCell).join(',')); }); });
+      return { filename: st.session_id + '_課後意見.csv', csv: '﻿' + lines.join('\r\n') + '\r\n' };
+    });
+  };
+
   /* ---------- 寄信設定（院內 365 信箱） ---------- */
   function mailSettings() {
     return Promise.all([rpc('admin_mail_overview'), rpc('admin_mail_log', { p: { limit: 300 } })]).then(function (r) {

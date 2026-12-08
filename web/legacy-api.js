@@ -237,6 +237,14 @@
     return rpc('checkin_walkin', { p_session: s, p_mode: m, p_tok: t, p: input || {} }).then(ckResult);
   };
 
+  /* ---------- 課後問卷（員工代號＋姓名，需有這個單元的簽到紀錄） ---------- */
+  API.pub_surveyForm = function (s, empId, name) {
+    return rpc('survey_form', { p_session: s, p_emp: empId, p_name: name }).then(ckResult);
+  };
+  API.pub_submitSurvey = function (s, empId, name, answers) {
+    return rpc('survey_submit', { p_session: s, p_emp: empId, p_name: name, p_answers: answers || {} }).then(ckResult);
+  };
+
   /* ---------- 模擬 google.script.run ---------- */
   function runner(ok, fail) {
     var target = {

@@ -22,7 +22,7 @@
   var css = document.createElement('style');
   css.textContent = [
     '[data-act="sheet"]{display:none}',
-    '[data-act="exportResp"],[data-url*="page=board"],.u2-links .link:nth-child(3){display:none}',
+    '.svp a.btn[href=""],.svp a.btn:not([href]),[data-act="exportResp"],[data-url*="page=board"],.u2-links .link:nth-child(3),[data-act="svCompare"],[data-act="svAi"]{display:none}',
     '.wcp-soon{border:1px dashed var(--line);background:#fffdf8}',
     '.wcp-soon h2{font-size:16px;margin:0 0 6px}',
     // 列表：近 30 天報名、需要注意
@@ -165,7 +165,6 @@
     return '<div class="card wcp-soon"><h2>' + title + '．轉換中</h2><p class="small muted" style="margin:0">' + what +
       '這部分正在轉換到新平台，這段期間請繼續使用舊系統處理。</p></div>';
   }
-  window.loadSurvey = function () { window.renderCourse(); };
   window.loadExport = function () { window.renderCourse(); };
   window.loadLecturerTab = function () {
     window.renderCourse();
@@ -173,9 +172,9 @@
   };
   // 出席分頁的連結：舊系統是「網址?page=qr」，新平台由 index.html 轉到對應的檔案
   window.siteBase = function () { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); };
-  window.surveyTab = function () { return soon('學員問卷', '課後問卷連結、回收統計、題目編輯與催填，'); };
   window.exportTab = function () { return soon('匯出', '時數清冊、評鑑匯出與結案報告，'); };
   window.lecturerCloseCard = function () { return ''; };
+  window.svAiCard = function () { return ''; };  // AI 整理意見：轉換後再開放
   window.lecturerPrepCard = function () {
     var rows = S.lecDash || [];
     if (!rows.length) return '';
@@ -222,7 +221,6 @@
       var n = (S.lecDash || []).length;
       return ovCalm0(mod, title, n ? '講師 ' + n + ' 位' : '尚未指定講師', n ? '講師課前確認、講義與專屬連結轉換中。' : '按右上「編輯課程」在單元加入講師。', '', '');
     }
-    if (mod === 'survey') return ovCalm0(mod, title, '轉換中', '課後問卷轉換中，這段期間請用舊系統。', '', '');
     return ovCalm0.apply(this, arguments);
   };
 
