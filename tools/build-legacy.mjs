@@ -3,6 +3,7 @@
 // 舊頁面的程式不改；資料改由 web/legacy-api.js 轉給新平台，新功能放在 web/extras-*.js。
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SRC = path.join(ROOT, 'legacy', 'html');
@@ -54,6 +55,12 @@ for (const p of PAGES) {
   h = h.replace('</head>', '<script src="wcp-pages.js"></script>\n</head>')
     .replace(/<body>/, '<body>\n<script>window.pageUrl = window.wcpPageUrl;</script>');
   if (fs.existsSync(path.join(OUT, `extras-${p.src}.js`))) h = h.replace(/<\/body>\s*<\/html>\s*$/, `<script src="extras-${p.src}.js"></script>\n</body>\n</html>\n`);
+  // 程式檔加上版本號（內容雜湊）：更新後瀏覽器立即讀到新版，不會沿用快取的舊檔
+  h = h.replace(/src="((?:legacy-api|legacy-admin-api|catalog|wcp-pages|extras-[\w-]+)\.js)"/g, (m, f) => {
+    const fp = path.join(OUT, f);
+    if (f === 'catalog.js') return m; // catalog.js 在下面才產生，內容很少變動
+    return fs.existsSync(fp) ? `src="${f}?v=${crypto.createHash('sha256').update(fs.readFileSync(fp)).digest('hex').slice(0, 8)}"` : m;
+  });
   if (/<\?/.test(h)) throw new Error(p.src + ' 還有未處理的樣板語法：' + h.match(/<\?[^>]*>/)[0]);
   fs.writeFileSync(path.join(OUT, p.out), `<!-- 由 tools/build-legacy.mjs 產生（舊系統第 70 版版面），請改 legacy/html 或 web/extras-*.js 後重新產生 -->\n` + h);
   console.log('已產生 web/' + p.out, Math.round(h.length / 1024) + ' KB');
