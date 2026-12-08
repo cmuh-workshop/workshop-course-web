@@ -1,0 +1,32 @@
+<script>
+// 投影 QR、當日看板、互動白板等承辦人頁面共用：沒有權杖時就地顯示管理者登入（權杖與總控台共用）。
+function requireLogin(onReady) {
+  var app = document.getElementById('app'), email = '', msg = '';
+  window.onSignedOut = function (m) { msg = m || ''; draw(); };
+  function draw() {
+    app.innerHTML = '<form class="card login stack" id="lg-form" autocomplete="on"><h1 style="font-size:19px;margin:0">請先登入（管理者）</h1>' +
+      '<label class="f"><span>帳號（員工代號或信箱）</span><input type="text" id="lg-email" name="username" autocomplete="username" value="' + esc(email) + '"></label>' +
+      '<label class="f"><span>密碼</span><input type="password" id="lg-password" name="password" autocomplete="current-password"></label>' +
+      '<button class="btn primary" type="submit" id="lg-login">登入</button>' +
+      (msg ? '<div class="alert err" role="alert">' + esc(msg) + '</div>' : '') + '</form>';
+    var form = document.getElementById('lg-form'), b = document.getElementById('lg-login');
+    document.getElementById(email ? 'lg-password' : 'lg-email').focus();
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (b.disabled) return;
+      b.disabled = true;
+      email = document.getElementById('lg-email').value.trim();
+      call('api_login', email, document.getElementById('lg-password').value)
+        .then(function (r) { setToken(r.token); onReady(); }, function (e) { msg = e.message; draw(); });
+    });
+  }
+  if (getToken()) return onReady();
+  // 從總控台按鈕開啟的分頁：用一次性交接碼換權杖，免再登入
+  readHandoff(function (code) {
+    if (!code) return draw();
+    app.innerHTML = '<div class="empty">登入中…</div>';
+    call('api_redeemHandoff', code).then(function (r) { setToken(r.token); onReady(); },
+      function (e) { msg = e.code === 'HANDOFF_EXPIRED' ? '連結已失效（超過 2 分鐘或已使用過），請重新登入' : e.message; draw(); });
+  });
+}
+</script>

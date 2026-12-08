@@ -1,5 +1,5 @@
 // 舊系統版面移植：把 legacy/html 的舊頁面樣板（原樣複製自 Apps Script 第 70 版）組成新平台的靜態網頁。
-//   node tools/build-legacy.mjs   → web/index.html（課程報名首頁）、web/register.html（報名頁）、web/my.html（我的學習專區）
+//   node tools/build-legacy.mjs   → web/index.html（課程報名首頁）、web/register.html（報名頁）、web/my.html（我的學習專區）、web/admin.html（承辦總控台）
 // 舊頁面的程式不改；資料改由 web/legacy-api.js 轉給新平台，新功能放在 web/extras-*.js。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,20 +21,29 @@ const HEAD = `<meta name="viewport" content="width=device-width, initial-scale=1
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js"></script>`;
 
+// 總控台：不需要分享預覽與加到主畫面；多載入總控台的轉接程式
+const ADMIN_HEAD = `<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js"></script><script src="legacy-admin-api.js"></script>`;
+
 const PAGES = [
   { src: 'home', out: 'index.html', title: '工作坊課程平台｜課程報名' },
   { src: 'register', out: 'register.html', title: '工作坊課程平台｜課程報名' },
   { src: 'my', out: 'my.html', title: '工作坊課程平台｜我的學習專區' },
+  { src: 'admin', out: 'admin.html', title: '師資培育中心｜承辦總控台', admin: true },
 ];
 for (const p of PAGES) {
   let h = resolve(read(p.src));
   h = h.replace(/<base target="_top">\s*/, '')
     .replace(/<meta name="viewport"[^>]*>\s*/g, '')
-    .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n<title>${p.title}</title>\n${HEAD}`)
+    .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n<title>${p.title}</title>\n${p.admin ? ADMIN_HEAD : HEAD}`)
     .replace(/<html>/, '<html lang="zh-Hant">')
     .replace(/data-base="<\?= data\.base \?>"/g, 'data-base="index.html"')
     .replace(/data-c="<\?= data\.c \?>"/g, 'data-c=""')
-    .replace("app.getAttribute('data-c') || ''", "(new URLSearchParams(location.search).get('cid') || '')");
+    .replace("app.getAttribute('data-c') || ''", "(new URLSearchParams(location.search).get('cid') || '')")
+    .replace('<?!= JSON.stringify(CertCatalog.forClient()) ?>', 'window.WCP_CATALOG.forClient')
+    .replace('<?!= JSON.stringify(COURSE_TYPES) ?>', 'window.WCP_CATALOG.COURSE_TYPES');
   // 舊頁面的網址（?page=xxx）換成新平台的檔案
   h = h.replace('</head>', '<script src="wcp-pages.js"></script>\n</head>')
     .replace(/<body>/, '<body>\n<script>window.pageUrl = window.wcpPageUrl;</script>');
@@ -44,4 +53,4 @@ for (const p of PAGES) {
   console.log('已產生 web/' + p.out, Math.round(h.length / 1024) + ' KB');
 }
 const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'legacy', 'catalog.json'), 'utf8'));
-fs.writeFileSync(path.join(OUT, 'catalog.js'), '// 由 tools/build-legacy.mjs 產生：舊系統的課程類型與師培認證項目\nwindow.WCP_CATALOG = ' + JSON.stringify({ CERT_CATALOG: cat.CERT_CATALOG, COURSE_TYPES: cat.COURSE_TYPES }) + ';\n');
+fs.writeFileSync(path.join(OUT, 'catalog.js'), '// 由 tools/build-legacy.mjs 產生：舊系統的課程類型與師培認證項目\nwindow.WCP_CATALOG = ' + JSON.stringify({ CERT_CATALOG: cat.CERT_CATALOG, COURSE_TYPES: cat.COURSE_TYPES, forClient: cat.forClient }) + ';\n');

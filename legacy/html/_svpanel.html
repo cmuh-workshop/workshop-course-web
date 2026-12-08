@@ -1,0 +1,285 @@
+<style>
+.svp{--ink:#201b16;--sub:#51453a;--line:#ecdccb;--bg:#f8ecdf;--card:#fff;--pri:#8a5400;--ok:#2e7d5b;--ok-soft:#e3f2ea;--mid:#b07a12;--mid-soft:#fbf1dc;--bad:#b5442c;--bad-soft:#fbeae6;}
+.svp, .svp *{box-sizing:border-box}
+.svp{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","微軟正黑體","Noto Sans TC","PingFang TC",system-ui,sans-serif;line-height:1.6;font-size:15px}
+.svp .wrap{max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+.svp .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.svp h1{margin:0;font-size:24px;letter-spacing:.02em}
+.svp .top p{margin:4px 0 0;color:var(--sub);font-size:14px}
+.svp .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.svp .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 16px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--ink);text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,box-shadow .15s}
+.svp .btn:hover{border-color:#b9c6d3;background:#f7f9fb}
+.svp .btn:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.svp .btn:disabled{opacity:.55;cursor:default}
+.svp .btn.pri,.svp .btn.primary{background:var(--pri);color:#fff;border-color:var(--pri)}
+.svp .btn.pri:hover,.svp .btn.primary:hover{background:#184d72;border-color:#184d72}
+.svp .btn.warn{color:var(--bad);border-color:#e9c3b9}
+.svp .btn.warn.arm{background:var(--bad);color:#fff}
+.svp .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.svp .tab{min-height:38px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 18px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--sub)}
+.svp .tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.svp .att{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 18px;margin-bottom:16px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.svp .att input{width:100px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px;font-family:inherit}
+.svp .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.svp .tile{background:var(--card);border:0;border-left:5px solid var(--line);border-radius:16px;padding:14px 18px}
+.svp .tile.ok{border-left-color:var(--ok)}
+.svp .tile.mid{border-left-color:var(--mid)}
+.svp .tile.na{border-left-color:#e4d6c6}
+.svp .tile .k{font-size:14px;color:var(--sub)}
+.svp .tile .v{font-size:28px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.svp .tile .s{font-size:13px;color:var(--sub)}
+.svp .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.svp .stack{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}
+.svp .miss{columns:4 180px;column-gap:24px;margin:6px 0 16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 44px;font-size:15px}
+.svp .miss li{padding:4px 0;break-inside:avoid}
+.svp .miss label{cursor:pointer}
+.svp .rm{margin-bottom:18px}
+.svp .fl{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.svp .fi{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;box-sizing:border-box}
+.svp .pv{white-space:pre-wrap;background:#f7f9fb;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6}
+.svp .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;overflow:auto}
+.svp h2{font-size:17px;margin:0 0 12px}
+.svp h2.sec{display:flex;align-items:center;gap:10px;font-size:18px;margin:30px 0 12px}
+.svp h2.sec::before{content:'';width:5px;height:20px;border-radius:3px;background:var(--pri)}
+.svp table{width:100%;border-collapse:collapse;font-size:15px}
+.svp th{text-align:left;color:var(--sub);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.svp td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.svp tr:last-child td{border-bottom:none}
+.svp .gbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.svp .gbar i{display:block;height:100%;background:var(--pri)}
+.svp .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.svp .t-ok{background:var(--ok-soft);color:var(--ok)}
+.svp .t-mid{background:var(--mid-soft);color:var(--mid)}
+.svp .t-bad{background:var(--bad-soft);color:var(--bad)}
+.svp .sub{color:var(--sub);font-size:12px}
+.svp .names{border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font-size:14px;user-select:all;background:#fff}
+.svp .ptabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:0}
+.svp .ptab{position:relative;display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:10px 16px 12px;font-size:15px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--sub);border-radius:10px 10px 0 0}
+.svp .ptab:hover{background:#eef2f6;color:var(--ink)}
+.svp .ptab.on{color:var(--pri);font-weight:700}
+.svp .ptab.on::after{content:'';position:absolute;left:10px;right:10px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--pri)}
+.svp .ptab .n{min-width:24px;padding:1px 8px;border-radius:999px;background:#e6ecf2;color:var(--sub);font-size:12px;font-weight:600;text-align:center}
+.svp .ptab.on .n{background:var(--pri);color:#fff}
+.svp .list{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:6px 8px;margin:0;list-style:none}
+.svp .list .it{display:grid;grid-template-columns:34px 7em 1fr;gap:4px 12px;align-items:baseline;padding:12px 12px;border-bottom:1px solid #edf1f5;border-radius:10px}
+.svp .list .it:last-child{border-bottom:0}
+.svp .list .it:hover{background:#f7f9fb}
+.svp .list .no{color:#9aa8b6;font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+.svp .list .who{font-weight:700;color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+.svp .list .tx{font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.svp .list .none{padding:18px 12px;color:var(--sub);font-size:14px}
+@media(max-width:640px){.svp .list .it{grid-template-columns:28px 1fr}
+.svp .list .tx{grid-column:2}}
+.svp .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.svp .tools .sp{flex:1 1 auto}
+.svp .switch{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;color:var(--ink);cursor:pointer;white-space:nowrap;user-select:none}
+.svp .switch input{width:16px;height:16px;margin:0;accent-color:var(--pri)}
+.svp .switch:has(input:checked){border-color:var(--pri);background:#eaf2f8;color:var(--pri)}
+.svp .tip{color:var(--ok);font-size:13px}
+.svp .qrs{display:flex;gap:16px;flex-wrap:wrap}
+.svp .qr{text-align:center;flex:1;min-width:220px}
+.svp .qr .img{width:180px;height:180px;margin:6px auto;background:#fff}
+.svp .qr .img img{width:100%;height:100%;display:block;image-rendering:pixelated}
+.svp .qr a{font-size:12px;word-break:break-all;color:var(--pri)}
+.svp .empty{color:var(--sub);padding:14px 0;text-align:center}
+.svp .login{max-width:420px;margin:40px auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.svp .login .f{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.svp .login input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;font-family:inherit}
+.svp .alert.err{color:var(--bad);font-size:14px}
+.svp #printArea{display:none}
+@media(max-width:860px){.svp .tiles{grid-template-columns:1fr 1fr}
+.svp .grid2{grid-template-columns:1fr}}
+@media print{body.printing>*{display:none!important}
+body.printing>#printArea{display:block!important}
+@page{size:A4;margin:1.5cm}}
+.svp{display:block;border-radius:20px;padding:18px 18px 8px;margin-top:4px}
+.svp .btn::after{display:none}
+.svp .btn{box-shadow:none;isolation:auto;overflow:visible;letter-spacing:0}
+.svp th,.svp td{font-size:15px;letter-spacing:0}
+.svp th{font-size:14px}
+.svp .att input{max-width:110px}
+.svp .fi{min-height:0}
+.svp .qr{display:block}
+.svp .qr img{width:100%;height:100%;padding:0;border-radius:0;box-shadow:none}
+.svp .empty{padding:18px 0}
+.svp .ptab{min-height:0}
+.svp .bar2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.svp .subt{color:var(--sub);font-size:14px}
+</style>
+<script>
+// 課後問卷管理面板（共用元件）：管理介面「問卷」分頁與 ?page=surveys 共用同一份畫面。
+// SvPanel.mount(容器, 單元編號, {tabs: 是否顯示單元切換, onTab: 切換單元時的回呼})
+var SvPanel = (function () {
+var ROOT=null, OPT={}, SID='', D=null, QTAB='';
+var TARGET={rate:90,mean:4,sat:85,facet:4,gain:1,practice:80,intent:80,nps:30};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+function fmt(v,suf){return v===null||v===undefined?'—':(v+(suf||''));}
+function cls(v,t){return v===null||v===undefined?'na':(v>=t?'ok':'mid');}
+function qrImg(text){if(typeof qrcode!=='function')return '';var q=qrcode(0,'M');q.addData(text);q.make();return '<img alt="QR" src="'+q.createDataURL(6,4)+'">';}
+function tabLabel(){var t=(D&&D.tabs||[]).filter(function(x){return x.sid===SID;})[0];return t?t.label:'此單元';}
+// 開放題分頁標籤：預設問卷的 D1／D2 沿用原面板的名稱，其他題目用題目文字
+function openQs(){return (D.questions||[]).filter(function(q){return q.type==='textarea';}).map(function(q){
+  var l=q.id==='D1'&&/最有信心/.test(q.text)?'信心來源與不足':q.id==='D2'&&/更有信心/.test(q.text)?(/第二單元/.test(q.text)?'提升信心所需支援（含第二單元）':'提升信心所需支援（延伸課程）'):(q.text.length>16?q.text.slice(0,16)+'…':q.text);
+  return [q.id,l];});}
+
+function load(){
+  ROOT.innerHTML='<div class="empty">載入中…</div>';
+  call('api_surveyPanel',getToken(),SID).then(function(d){D=d;if(!SID)SID=d.session_id;var o=openQs();if(!o.some(function(q){return q[0]===QTAB;}))QTAB=o.length?o[0][0]:'';render();},
+    function(e){if(e.code==='UNAUTHENTICATED'&&typeof requireLogin==='function')return requireLogin(load);ROOT.innerHTML='<div class="empty">載入失敗：'+escH(e.message)+'</div>';});
+}
+
+function tile(k,v,s,c){var t=el('div','tile '+c);t.appendChild(el('div','k',k));t.appendChild(el('div','v',v));t.appendChild(el('div','s',s));return t;}
+
+function remindBox(d){
+  var R=d.remind,b=el('div','box rm');b.appendChild(el('h2',null,'提醒信（寄給上方勾選的未填寫者）'));
+  if(R.last)b.appendChild(el('p','sub','上次寄送：'+R.last));
+  b.appendChild(el('label','fl','主旨'));var sj=el('input','fi');sj.value=R.subject;b.appendChild(sj);
+  b.appendChild(el('label','fl','內文'));var bd=el('textarea','fi');bd.rows=11;bd.value=R.body;b.appendChild(bd);
+  b.appendChild(el('p','sub','可使用 {姓名}、{問卷連結}，寄出時會自動帶入每位學員的姓名與本單元問卷網址。'));
+  b.appendChild(el('label','fl','範例預覽'));var pv=el('div','pv');b.appendChild(pv);
+  function sample(){var p=d.missing.filter(function(x){return x.email;})[0]||{name:'王小明',email:'（範例）'};var f=function(t){return t.split('{姓名}').join(p.name).split('{問卷連結}').join(R.url);};pv.textContent='收件人：'+p.name+' <'+p.email+'>\n主旨：'+f(sj.value)+'\n\n'+f(bd.value);}
+  sj.oninput=sample;bd.oninput=sample;sample();
+  var bar=el('div','tools');var rs=el('button','btn','還原範例');var go=el('button','btn pri','一鍵寄出提醒信');var tip=el('span','tip');var armed=false;
+  rs.onclick=function(){sj.value=R.subject;bd.value=R.body;sample();};
+  go.onclick=function(){var ids=[].slice.call(document.querySelectorAll('.mc')).filter(function(c){return c.checked;}).map(function(c){return c.value;});
+    if(!ids.length){tip.textContent='請先勾選收件人。';return;}
+    if(!armed){armed=true;go.textContent='確認寄出 '+ids.length+' 封？再按一次';tip.textContent='';setTimeout(function(){if(armed){armed=false;go.textContent='一鍵寄出提醒信';}},8000);return;}
+    armed=false;go.disabled=true;go.textContent='寄送中…';
+    call('api_surveyRemind',getToken(),SID,ids,sj.value,bd.value).then(function(r){go.disabled=false;go.textContent='一鍵寄出提醒信';tip.textContent='已寄出 '+r.sent+' 封'+(r.noEmail.length?'；無 Email：'+r.noEmail.join('、'):'')+(r.failed.length?'；寄送失敗：'+r.failed.join('、'):'')+(r.queued>r.sent+r.failed.length?'；'+(r.queued-r.sent-r.failed.length)+' 封額度不足，稍後自動寄出':'');},
+      function(e){go.disabled=false;go.textContent='一鍵寄出提醒信';tip.textContent=e.code==='VALIDATION'?e.message:'寄送失敗：'+e.message;});};
+  bar.appendChild(rs);bar.appendChild(go);bar.appendChild(tip);b.appendChild(bar);return b;
+}
+// 上方工具列：已填人數＋開啟試算表／重新整理／清除此單元回覆（兩段確認）
+function toolbar(d){
+  var bar=el('div','bar2');bar.appendChild(el('div','subt',d.title+'・已填 '+d.stats.n+' 人'));
+  var r=el('div','bar');
+  var sh=el('a','btn','開啟試算表');sh.href=d.sheetUrl;sh.target='_blank';r.appendChild(sh);
+  var rl=el('button','btn','重新整理');rl.onclick=load;r.appendChild(rl);
+  var rs=el('button','btn warn','清除此單元回覆'),armT=null;
+  rs.onclick=function(){
+    if(!rs.classList.contains('arm')){rs.classList.add('arm');rs.textContent='再按一次：確定清除'+tabLabel().replace(/（.*）/,'')+'全部回覆';armT=setTimeout(function(){rs.classList.remove('arm');rs.textContent='清除此單元回覆';},5000);return;}
+    clearTimeout(armT);rs.disabled=true;call('api_surveyReset',getToken(),SID).then(function(){load();},function(e){rs.disabled=false;alert(e.message);});};
+  r.appendChild(rs);bar.appendChild(r);return bar;
+}
+function renderTabs(app){
+  if(!OPT.tabs||!(D.tabs||[]).length)return;
+  var tb=el('div','tabs');
+  (D.tabs||[]).forEach(function(t){var b=el('button','tab'+(t.sid===SID?' on':''),t.label);b.onclick=function(){if(t.sid===SID)return;SID=t.sid;QTAB='';if(OPT.onTab)OPT.onTab(SID);load();};tb.appendChild(b);});
+  app.appendChild(tb);
+}
+function render(){
+  var d=D,s=d.stats,app=ROOT;app.innerHTML='';
+  app.appendChild(toolbar(d));
+  renderTabs(app);
+  // 實到人數
+  var at=el('div','att');at.appendChild(el('span',null,'回收率分母：'));
+  var inp=el('input');inp.type='number';inp.min='0';inp.placeholder='實到人數';inp.value=d.attended.source==='實到人數'?d.attended.count:'';
+  at.appendChild(inp);var sv=el('button','btn','儲存實到人數');at.appendChild(sv);
+  at.appendChild(el('span','sub','目前使用：'+(d.attended.count||'—')+' 人（'+d.attended.source+'）'));
+  sv.onclick=function(){sv.disabled=true;call('api_surveyDenominator',getToken(),SID,inp.value||0).then(function(){load();},function(e){sv.disabled=false;alert(e.message);});};
+  app.appendChild(at);
+  // 指標
+  var gains=s.retro.map(function(r){return r.gain;}).filter(function(x){return x!==null;});
+  var minGain=gains.length?Math.min.apply(null,gains):null, avgGain=gains.length?Math.round(gains.reduce(function(a,b){return a+b;},0)/gains.length*100)/100:null;
+  var rid=s.retro.length?s.retro[0].id+'–'+s.retro[s.retro.length-1].id:'';
+  var fm=s.facets.map(function(f){return f.mean;}).filter(function(x){return x!==null;});
+  var tl=el('div','tiles');
+  tl.appendChild(tile('問卷回收率',fmt(s.responseRate,'%'),s.n+' / '+(d.attended.count||'—')+' 人・目標 ≥ 90%',cls(s.responseRate,TARGET.rate)));
+  tl.appendChild(tile('整體滿意度（'+(s.overall.id||'—')+'）',fmt(s.overall.mean),'滿意比例 '+fmt(s.overall.satisfiedPct,'%')+'・目標 ≥ 4.0／85%',(s.overall.mean===null)?'na':(s.overall.mean>=4&&s.overall.satisfiedPct>=85?'ok':'mid')));
+  if(s.facets.length)tl.appendChild(tile(s.facets.map(function(f){return f.name;}).join('／'),s.facets.map(function(f){return fmt(f.mean);}).join('／'),'各面向目標 ≥ 4.0',fm.length<s.facets.length?'na':(Math.min.apply(null,fm)>=4?'ok':'mid')));
+  if(s.retro.length){
+    tl.appendChild(tile('自我效能平均提升',fmt(avgGain,' 分'),rid+' 最低 '+fmt(minGain)+'・目標每題 ≥ 1',cls(minGain,TARGET.gain)));
+    tl.appendChild(tile('課後具信心比例',fmt(s.highPct,'%'),rid+' 課後平均 ≥ 4・目標 ≥ 80%',cls(s.highPct,80)));
+    tl.appendChild(tile('應用信心（'+s.lastPost.id+' 課後）',fmt(s.lastPost.mean),'應用所學解決問題或工作任務・目標 ≥ 4.0',cls(s.lastPost.mean,4)));
+  }
+  app.appendChild(tl);
+  // 學習成效與滿意度明細
+  var g=el('div','stack');
+  var b1=el('div','box');b1.appendChild(el('h2',null,'自我效能（課前／課後回溯自評，1–5）'));
+  var t1=el('table');t1.innerHTML='<tr><th>題目</th><th>課前</th><th>課後</th><th>提升</th><th></th></tr>';
+  s.retro.forEach(function(r){var tr=el('tr');tr.appendChild(el('td',null,r.id+' '+r.label));tr.appendChild(el('td',null,fmt(r.pre)));tr.appendChild(el('td',null,fmt(r.post)));
+    var gt=el('td');gt.appendChild(el('span','tag '+(r.gain===null?'':(r.gain>=1?'t-ok':'t-mid')),r.gain===null?'—':(r.gain>0?'+':'')+r.gain));tr.appendChild(gt);
+    var bt=el('td');var gb=el('div','gbar');var bi=el('i');bi.style.width=(r.post?r.post/5*100:0)+'%';gb.appendChild(bi);bt.appendChild(gb);tr.appendChild(bt);t1.appendChild(tr);});
+  b1.appendChild(t1);
+  if(s.byFirstUnit){var bf=s.byFirstUnit;b1.appendChild(el('p','sub','有上第一單元：'+bf.yes.n+' 人，平均提升 '+fmt(bf.yes.gain)+'，課後具信心 '+fmt(bf.yes.highPct,'%')+'｜只上第二單元：'+bf.no.n+' 人，平均提升 '+fmt(bf.no.gain)+'，課後具信心 '+fmt(bf.no.highPct,'%')));}
+  var b2=el('div','box');b2.appendChild(el('h2',null,'滿意度各題平均（1–5）'));
+  var t2=el('table');
+  s.items.forEach(function(x){var tr=el('tr');tr.appendChild(el('td',null,x.id+' '+x.label));tr.appendChild(el('td',null,fmt(x.mean)));
+    var bt=el('td');var gb=el('div','gbar');var bi=el('i');bi.style.width=(x.mean?x.mean/5*100:0)+'%';gb.appendChild(bi);bt.appendChild(gb);tr.appendChild(bt);t2.appendChild(tr);});
+  b2.appendChild(t2);g.appendChild(b2);if(s.retro.length)g.appendChild(b1);app.appendChild(g);
+  // 未填名單
+  app.appendChild(el('h2','sec','尚未填寫（報名此單元者，共 '+d.missing.length+' 人）'));
+  if(!d.missing.length)app.appendChild(el('div','names','全部已填寫'));
+  else{var ol=el('ol','miss');d.missing.forEach(function(p){var li=el('li');var lb=el('label');var cb=el('input');cb.type='checkbox';cb.className='mc';cb.value=p.reg_id;cb.checked=!!p.email;cb.disabled=!p.email;lb.appendChild(cb);lb.appendChild(document.createTextNode(' '+p.name+'（'+p.id+'）'+(p.email?'':'・無 Email')));li.appendChild(lb);ol.appendChild(li);});app.appendChild(ol);app.appendChild(remindBox(d));}
+  // 質性回饋
+  app.appendChild(el('h2','sec','質性回饋'));
+  var tools=el('div','tools');var tip=el('span','tip');
+  var hide=el('label','switch');var hc=el('input');hc.type='checkbox';hide.appendChild(hc);hide.appendChild(document.createTextNode('匯出時隱藏姓名'));
+  [['複製文字',doCopy],['下載 Excel（全部回覆）',doCsv],['下載 Word（成果摘要）',doDoc],['列印／存成 PDF',doPrint]].forEach(function(x,i){var b=el('button','btn'+(i===0?' pri':''),x[0]);b.onclick=function(){x[1](hc.checked,tip);};tools.appendChild(b);});
+  tools.appendChild(tip);tools.appendChild(el('span','sp'));tools.appendChild(hide);app.appendChild(tools);
+  var QS=openQs();
+  var pt=el('div','ptabs'),pl=el('ol','list');
+  QS.forEach(function(q){var cnt=d.rows.filter(function(r){return String(r.answers[q[0]]||'').trim();}).length;var b=el('button','ptab'+(QTAB===q[0]?' on':''),q[1]);b.appendChild(el('span','n',String(cnt)));b.onclick=function(){QTAB=q[0];render();};pt.appendChild(b);});
+  var qs=d.rows.filter(function(r){return String(r.answers[QTAB]||'').trim();});
+  if(!qs.length)pl.appendChild(el('li','none','尚無回覆'));
+  qs.forEach(function(r,i){var x=el('li','it');x.appendChild(el('span','no',String(i+1)));x.appendChild(el('span','who',r.name||'（未具名）'));x.appendChild(el('span','tx',String(r.answers[QTAB]).trim()));pl.appendChild(x);});
+  app.appendChild(pt);app.appendChild(pl);
+  // 回覆列表
+  app.appendChild(el('h2','sec','回覆列表（'+d.rows.length+'）'));
+  var oid=s.overall.id?s.overall.id.split('、')[0]:'',lid=s.lastPost?s.lastPost.id:'';
+  var b3=el('div','box');var t3=el('table');t3.innerHTML='<tr><th>姓名</th><th>員工代號</th><th>名單狀態</th><th>送出時間</th><th>修改次數</th><th>整體滿意</th><th>應用信心（課後）</th></tr>';
+  if(!d.rows.length){var er=el('tr');var ec=el('td','empty','尚無回覆');ec.colSpan=7;er.appendChild(ec);t3.appendChild(er);}
+  d.rows.forEach(function(r){var tr=el('tr');[r.name,r.id].forEach(function(v){tr.appendChild(el('td',null,v));});
+    var st=el('td');st.appendChild(el('span','tag '+(r.status==='名單內'?'t-ok':'t-mid'),r.status));tr.appendChild(st);
+    [r.at,r.revisions,oid?r.answers[oid]:null,lid?(r.answers[lid]||{}).post:null].forEach(function(v){tr.appendChild(el('td',null,v==null?'':String(v)));});t3.appendChild(tr);});
+  b3.appendChild(t3);app.appendChild(b3);
+  // QR
+  app.appendChild(el('h2','sec','填答網址與 QR Code（可投影給學員掃描）'));
+  var qb=el('div','box qrs');
+  d.urls.forEach(function(q){var c=el('div','qr');c.appendChild(el('b',null,q.label));var im=el('div','img');im.innerHTML=qrImg(q.url);c.appendChild(im);var a=el('a',null,q.url);a.href=q.url;a.target='_blank';c.appendChild(a);qb.appendChild(c);});
+  app.appendChild(qb);
+}
+
+/* ---------- 匯出 ---------- */
+function nm(r,hide,i){return hide?('學員 '+(i+1)):r.name;}
+function stamp(){var d=new Date();function z(n){return(n<10?'0':'')+n;}return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate());}
+function save(name,mime,content,tip){var blob=new Blob(['﻿'+content],{type:mime});var u=URL.createObjectURL(blob);var a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove();},500);tip.textContent='已下載 '+name;}
+function escH(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
+function summaryLines(){var s=D.stats;var out=[
+  ['問卷回收率',fmt(s.responseRate,'%')+'（'+s.n+' / '+(D.attended.count||'—')+' 人，'+D.attended.source+'）'],
+  ['整體滿意度（'+(s.overall.id||'—')+'）','平均 '+fmt(s.overall.mean)+'，滿意比例 '+fmt(s.overall.satisfiedPct,'%')]];
+  if(s.facets.length)out.push(['各面向平均',s.facets.map(function(f){return (f.name==='講師教材'?'講師與教材':f.name)+' '+fmt(f.mean);}).join('、')]);
+  if(s.retro.length){out.push(['自我效能（課前→課後）',s.retro.map(function(r){return r.id+' '+fmt(r.pre)+'→'+fmt(r.post)+'（'+(r.gain===null?'—':(r.gain>0?'+':'')+r.gain)+'）';}).join('；')]);
+    out.push(['課後具信心比例',fmt(s.highPct,'%')]);out.push(['應用信心（'+s.lastPost.id+' 課後）',fmt(s.lastPost.mean)]);}
+  return out;}
+function QL(){return openQs().map(function(q){return [q[0],q[1].replace(/（.*）$/,'')];});}
+function doCopy(hide,tip){
+  var out=[D.title+'｜成果摘要',''];summaryLines().forEach(function(x){out.push(x[0]+'：'+x[1]);});
+  QL().forEach(function(q){var rs=D.rows.filter(function(r){return String(r.answers[q[0]]||'').trim();});if(!rs.length)return;out.push('','【'+q[1]+'】');rs.forEach(function(r,i){out.push('・'+nm(r,hide,i)+'：'+String(r.answers[q[0]]).trim());});});
+  var t=out.join('\n');function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');tip.textContent='已複製';}catch(e){tip.textContent='複製失敗，請改用下載';}ta.remove();}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){tip.textContent='已複製';},fb);else fb();
+}
+function doCsv(hide,tip){
+  var items=D.questions||[];
+  var head=['姓名','員工代號','名單狀態','送出時間','修改次數'];items.forEach(function(it){if(it.type==='prepost'){head.push(it.id+' 課前',it.id+' 課後');}else head.push(it.id+' '+it.text);});
+  var rows=D.rows.map(function(r,i){var a=r.answers,o=[nm(r,hide,i),hide?'':r.id,r.status,r.at,r.revisions];items.forEach(function(it){var v=a[it.id];if(it.type==='prepost'){o.push(v?v.pre:'',v?v.post:'');}else o.push(v==null?'':v);});return o;});
+  var c=[head].concat(rows).map(function(x){return x.map(function(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
+  save('課後問卷_'+tabLabel().replace(/（.*）/,'')+'_'+stamp()+'.csv','text/csv;charset=utf-8',c,tip);
+}
+function reportHtml(hide){
+  var F='font-family:Microsoft JhengHei,sans-serif;';
+  var h='<h2 style="'+F+'">'+escH(D.title)+'｜成果摘要</h2><p style="'+F+'color:#555">彙整日期：'+escH(new Date().toLocaleDateString('zh-TW'))+'</p>';
+  h+='<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;'+F+'font-size:11pt;width:100%">';
+  summaryLines().forEach(function(x){h+='<tr><td style="background:#e8eef4;width:30%">'+escH(x[0])+'</td><td>'+escH(x[1])+'</td></tr>';});h+='</table>';
+  QL().forEach(function(q){var rs=D.rows.filter(function(r){return String(r.answers[q[0]]||'').trim();});if(!rs.length)return;
+    h+='<h3 style="'+F+'">'+escH(q[1])+'（'+rs.length+' 則）</h3><ul style="'+F+'font-size:11pt">';rs.forEach(function(r,i){h+='<li>'+escH(nm(r,hide,i))+'：'+escH(String(r.answers[q[0]]).trim())+'</li>';});h+='</ul>';});
+  return h;
+}
+function doDoc(hide,tip){var d='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4;margin:2cm}</style></head><body>'+reportHtml(hide)+'</body></html>';save('課後問卷成果摘要_'+tabLabel().replace(/（.*）/,'')+'_'+stamp()+'.doc','application/msword',d,tip);}
+function doPrint(hide){var pa=document.getElementById('printArea');if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}pa.innerHTML=reportHtml(hide);document.body.classList.add('printing');setTimeout(function(){window.print();document.body.classList.remove('printing');},100);}
+
+
+function mount(el, sid, opt){ROOT=el;ROOT.classList.add('svp');OPT=opt||{};SID=sid||'';D=null;QTAB='';load();}
+return { mount: mount, reload: function(){ load(); }, sid: function(){ return SID; } };
+})();
+</script>

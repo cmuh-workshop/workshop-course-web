@@ -1,0 +1,310 @@
+// 舊系統版面移植（總控台）：把舊總控台呼叫的 google.script.run.api_xxx(token, ...) 轉給新平台，
+// 回傳舊頁面原本的資料格式。登入改用新平台的承辦人帳號（Supabase），與新版總控台共用登入狀態。
+// 需先載入 legacy-api.js（提供 google.script.run 模擬與 WCP_API）。
+(function () {
+  'use strict';
+  var CFG = window.APP_CONFIG || {};
+  var API = window.WCP_API;
+  var CAT = window.WCP_CATALOG || {};
+  var DOMAIN = '@tool.caaumed.org.tw';   // 帳號只填員工代號時補上院內信箱網域
+
+  /* ---------- 登入狀態（與新版總控台共用 localStorage 'wcp-admin'） ---------- */
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem('wcp-admin') || 'null'); } catch (e) { session = null; }
+  function saveSession(s) {
+    session = s;
+    try { if (s) localStorage.setItem('wcp-admin', JSON.stringify(s)); else localStorage.removeItem('wcp-admin'); } catch (e) { /* 只在本次有效 */ }
+  }
+  // 舊頁面用 sessionStorage 的 wcp_token 判斷是否已登入：有新平台登入就先放一個標記
+  try { if (session) sessionStorage.setItem('wcp_token', 'sb'); else sessionStorage.removeItem('wcp_token'); } catch (e) { /* 無痕模式 */ }
+
+  function err(code, message, details) { return { ok: false, code: code || 'INTERNAL', message: message || '系統發生錯誤，請稍後再試', details: details || undefined }; }
+  function authFetch(path, body, method, token) {
+    var h = { apikey: CFG.key, 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return fetch(CFG.url + '/auth/v1/' + path, { method: method || 'POST', headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw d; return d; }); });
+  }
+  function keep(d) { saveSession({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); }
+  function token() {
+    if (!session) return Promise.reject(err('UNAUTHENTICATED', '請重新登入'));
+    if (session.expires_at - Date.now() > 60000) return Promise.resolve(session.access_token);
+    return authFetch('token?grant_type=refresh_token', { refresh_token: session.refresh_token })
+      .then(function (d) { keep(d); return d.access_token; }, function () { saveSession(null); throw err('UNAUTHENTICATED', '登入已逾時，請重新登入'); });
+  }
+  // 資料庫錯誤訊息「標題：項目一；項目二」→ 舊頁面的 {message, details}
+  function dbErr(msg) {
+    msg = String(msg || '系統發生錯誤，請稍後再試');
+    if (/沒有權限/.test(msg)) return err('UNAUTHENTICATED', '請用承辦人帳號重新登入');
+    var m = /^([^：]{1,20})：(.+)$/.exec(msg);
+    if (m && /有誤|還不能發布/.test(m[1])) return err('VALIDATION', m[1], m[2].split('；'));
+    return err('ERROR', msg);
+  }
+  function rpc(fn, args) {
+    return token().then(function (t) {
+      return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify(args || {}) });
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (d) {
+        if (r.status === 401) { saveSession(null); throw err('UNAUTHENTICATED', '登入已逾時，請重新登入'); }
+        if (!r.ok) throw dbErr(d && d.message);
+        return d;
+      });
+    }, function (e) { throw e && e.ok === false ? e : err('NETWORK', '連線失敗，請檢查網路後再試'); });
+  }
+  function mailFn(body) {
+    return token().then(function (t) {
+      return fetch(CFG.url + '/functions/v1/mail', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (d && d.ok === false) throw err('MAIL', d.message || '寄信服務發生錯誤');
+        if (!r.ok) throw err('MAIL', '寄信服務回應 ' + r.status + '，請稍後再試');
+        return d;
+      });
+    });
+  }
+  window.WCP_ADMIN = { rpc: rpc, mailFn: mailFn, logout: function () { saveSession(null); }, hasSession: function () { return !!session; } };
+
+  function siteBase() { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); }
+  function pageUrl(p, q) { return window.wcpPageUrl ? new URL(window.wcpPageUrl(p, q), location.href).href : siteBase() + '?page=' + p; }
+  function p2(n) { return ('0' + n).slice(-2); }
+  function tpStr(iso) {
+    if (!iso) return '';
+    var d = new Date(iso); if (isNaN(d)) return String(iso);
+    var t = new Date(d.getTime() + 8 * 3600000);
+    return t.getUTCFullYear() + '-' + p2(t.getUTCMonth() + 1) + '-' + p2(t.getUTCDate()) + ' ' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes());
+  }
+  function str(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+
+  /* ---------- 課程表單檢查（與舊系統 CourseService 相同規則，錯誤一次列出） ---------- */
+  var MODES = ['onsite', 'online', 'async', 'hybrid'];
+  function certErrors(cat, item, hours) {
+    var C = (CAT.forClient || {})[str(cat)], e = [];
+    if (!str(cat)) return e;
+    if (!C) return ['認證類別不正確'];
+    if (!str(item)) e.push('請選擇認證項目');
+    else if (C.items.indexOf(str(item)) < 0) e.push('認證項目不正確，請重新選擇');
+    if (str(hours) !== '' && !(Number(hours) > 0)) e.push('認證時數需大於 0');
+    return e;
+  }
+  function draftErrors(p) {
+    var e = [];
+    if (!str(p.title)) e.push('請填課程名稱');
+    if (!/^\d+$/.test(str(p.capacity)) || !(Number(p.capacity) > 0)) e.push('名額需為正整數');
+    if (str(p.reg_open_at) && str(p.reg_close_at) && str(p.reg_close_at) <= str(p.reg_open_at)) e.push('報名截止時間需晚於開始時間');
+    if (MODES.indexOf(str(p.mode)) < 0) e.push('上課方式不正確');
+    e = e.concat(certErrors(p.cert_category, p.cert_item, p.cert_hours));
+    (Array.isArray(p.presurvey_questions) ? p.presurvey_questions : []).forEach(function (q, i) {
+      if (!str(q.text)) e.push('課前調查第 ' + (i + 1) + ' 題沒有題目');
+      if ((q.type === 'single' || q.type === 'multi') && (q.opts || []).length < 2) e.push('課前調查第 ' + (i + 1) + ' 題至少要有 2 個選項');
+    });
+    if (Array.isArray(p.presurvey_questions) && p.presurvey_questions.length > 10) e.push('課前調查最多 10 題');
+    return e;
+  }
+  function publishErrors(p) {
+    var e = draftErrors(p), ss = p.sessions || [], isAsync = p.mode === 'async';
+    if (!ss.length) e.push('請填上課日期與時間');
+    ss.forEach(function (s, i) {
+      var ok = Number(s.hours) > 0 && (isAsync || (str(s.date) && str(s.start_time) && str(s.end_time)));
+      if (!ok) e.push(ss.length > 1 ? '第 ' + (i + 1) + ' 單元缺少日期、時間或時數' : '上課時間缺少日期、開始／結束時間或時數');
+    });
+    if (!str(p.reg_open_at) || !str(p.reg_close_at)) e.push('請設定報名開始與截止時間');
+    return e;
+  }
+
+  /* ---------- 登入 ---------- */
+  API.api_login = function (email, password) {
+    var e = str(email).toLowerCase();
+    if (!e || !password) return Promise.reject(err('BAD_LOGIN', '請輸入帳號與密碼'));
+    if (e.indexOf('@') < 0) e += DOMAIN;
+    return authFetch('token?grant_type=password', { email: e, password: String(password) }).then(function (d) {
+      keep(d);
+      return rpc('admin_me');
+    }, function (d) {
+      var m = (d && (d.error_description || d.msg || d.message)) || '';
+      throw err('BAD_LOGIN', /not confirmed/i.test(m) ? '信箱尚未確認，請先到院內信箱點確認連結' : /rate|too many/i.test(m) ? '嘗試次數太多，請稍後再試' : '帳號或密碼錯誤');
+    }).then(function (me) {
+      if (!me || !me.is_admin) { saveSession(null); throw err('BAD_LOGIN', '這個帳號不是承辦人，請聯絡系統管理者'); }
+      return { token: 'sb', email: me.email, role: 'organizer', name: me.name || '' };
+    });
+  };
+
+  /* ---------- 課程 ---------- */
+  API.api_listCourses = function () { return rpc('admin_lg_courses'); };
+  API.api_getCourse = function (t, id) {
+    return rpc('admin_lg_course', { p_course: id }).then(function (d) {
+      var c = encodeURIComponent(id);
+      d.links = {
+        register: pageUrl('register', { cid: id }), course: pageUrl('register', { cid: id }),
+        sessions: d.sessions.map(function (s) {
+          return { session_id: s.session_id, label: d.sessions.length > 1 ? '第 ' + s.seq + ' 單元' : '',
+            survey: siteBase() + '?page=survey&session=' + encodeURIComponent(s.session_id),
+            checkin: siteBase() + '?page=qr&session=' + encodeURIComponent(s.session_id) + '&mode=in',
+            checkout: siteBase() + '?page=qr&session=' + encodeURIComponent(s.session_id) + '&mode=out',
+            board: siteBase() + '?page=board&session=' + encodeURIComponent(s.session_id) };
+        }),
+      };
+      void c;
+      return d;
+    });
+  };
+  API.api_checkPublish = function (t, input) { return Promise.resolve(publishErrors(input || {})); };
+  API.api_saveDraft = function (t, input) {
+    input = input || {};
+    var e = draftErrors(input);
+    var cur = window.st && window.st.form; // 已發布的課程修改時，發布條件也要符合
+    if (input.course_id && cur && cur.status && cur.status !== 'draft') e = publishErrors(input);
+    if (e.length) return Promise.reject(err('VALIDATION', '資料有誤', e));
+    return rpc('admin_lg_save', { p: input });
+  };
+  API.api_publish = function (t, id) { return rpc('admin_lg_publish', { p_course: id }); };
+  API.api_copyCourse = function (t, id) { return rpc('admin_lg_copy', { p_course: id }); };
+  API.api_finish = function (t, id) { return rpc('admin_lg_finish', { p_course: id }); };
+  API.api_listLecturers = function () { return rpc('admin_lg_lecturers'); };
+  API.api_addLecturer = function (t, input) { return rpc('admin_lg_lecturer_save', { p: Object.assign({}, input, { lecturer_id: '' }) }); };
+  API.api_updateLecturer = function (t, id, input) { return rpc('admin_lg_lecturer_save', { p: Object.assign({}, input, { lecturer_id: id }) }); };
+  API.api_addTask = function (t, id, input) { return rpc('admin_lg_task_add', { p_course: id, p_title: str(input && input.title), p_due: str(input && input.due_date) }); };
+  API.api_toggleTask = function (t, id, done) { return rpc('admin_lg_task_toggle', { p_task: id, p_done: !!done }); };
+  API.api_removeTask = function (t, id) { return rpc('admin_lg_task_remove', { p_task: id }); };
+  // 可貼到 LINE、信件的純文字課程卡片
+  API.api_courseCard = function (t, id) {
+    return Promise.all([API.api_getCourse(t, id), rpc('admin_lg_lecturers'), rpc('admin_lg_regs', { p_course: id })]).then(function (r) {
+      var d = r[0], c = d.course, names = {}, taken = r[2].filter(function (x) { return x.status === 'registered'; }).length;
+      r[1].forEach(function (l) { names[l.lecturer_id] = l.name + (l.title ? ' ' + l.title : ''); });
+      var WD = '日一二三四五六', lines = ['【' + c.title + '】'];
+      d.sessions.forEach(function (s) {
+        var p = String(s.date || '').split('-'), when = p.length === 3 ? (+p[1]) + '/' + (+p[2]) + '（' + WD[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '）' : '日期待定';
+        var who = (s.lecturer_ids || []).map(function (x) { return names[x]; }).filter(Boolean).join('、');
+        lines.push('・' + (d.sessions.length > 1 ? '第 ' + s.seq + ' 單元 ' : '') + when + (s.start_time ? ' ' + s.start_time + '–' + s.end_time : '') + (who ? '（' + who + '）' : ''));
+      });
+      if (c.venue) lines.push('地點：' + c.venue);
+      lines.push('名額：' + c.capacity + ' 人（尚餘 ' + Math.max(0, Number(c.capacity) - taken) + ' 位）');
+      if (c.reg_close_at) lines.push('報名截止：' + c.reg_close_at);
+      lines.push('報名連結：' + d.links.register);
+      return lines.join('\n');
+    });
+  };
+  // 首頁儀表板：舊版面只用來顯示寄信失敗的提醒
+  API.api_dashboard = function () {
+    return rpc('admin_mail_overview').then(function (m) {
+      return { kpi: { mail_queued: Number(m.queued) || 0, mail_failed: Number(m.failed) || 0, mail_quota_out: false }, week: [], overdue: [] };
+    }, function () { return { kpi: { mail_queued: 0, mail_failed: 0, mail_quota_out: false }, week: [], overdue: [] }; });
+  };
+  API.api_retryAllFailed = function () { return rpc('admin_mail_retry', { p_ids: null }).then(function (r) { return { retried: r.count }; }); };
+
+  /* ---------- 報名名單 ---------- */
+  API.api_listRegs = function (t, id) { return rpc('admin_lg_regs', { p_course: id }); };
+  API.api_addReg = function (t, id, input) { return rpc('admin_lg_reg_add', { p_course: id, p: input || {} }); };
+  API.api_updateReg = function (t, regId, patch) { return rpc('admin_lg_reg_update', { p_reg: regId, p: patch || {} }); };
+  API.api_cancelReg = function (t, regId) {
+    return rpc('admin_cancel_registration', { p_reg: regId, p_reason: '承辦人取消' }).then(function (r) {
+      if (r && r.ok === false) throw err('ERROR', r.message);
+      return r;
+    });
+  };
+  API.api_cancelRegs = function (t, ids) {
+    var n = 0, promoted = 0;
+    return (ids || []).reduce(function (p, id) {
+      return p.then(function () { return API.api_cancelReg(t, id).then(function (r) { n++; if (r && r.promoted_reg_id) promoted++; }); });
+    }, Promise.resolve()).then(function () { return { cancelled: n, promoted: promoted }; });
+  };
+  API.api_approveRegs = function (t, id, ids, mail) {
+    var m = mail || 'reg_ok';
+    return rpc('admin_lg_approve', { p_course: id, p_regs: ids || null, p_mail: m === 'none' ? 'none' : 'reg_ok' })
+      .then(function (r) { return { approved: r.approved, mail: m === 'none' ? 'none' : 'reg_ok' }; });
+  };
+  API.api_importRegs = function (t, id, rows) { return rpc('admin_lg_reg_import', { p_course: id, p_rows: rows || [] }); };
+  API.api_regFillFromStaff = function (t, id) { return rpc('admin_lg_fill_staff', { p_course: id }); };
+  API.api_regNotice = function (t, id, ids, subject, body) {
+    return rpc('admin_lg_notice', { p_course: id, p_regs: ids || [], p_subject: subject, p_body: body }).then(function (r) {
+      return { queued: r.queued, sent: r.queued, noEmail: r.noEmail || [], failed: [] }; // 寄出由寄信服務在背景處理（約 1 分鐘內）
+    });
+  };
+  function csvCell(v) {
+    var s = v === undefined || v === null ? '' : String(v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  var ST_TEXT = { registered: '已報名', waitlisted: '候補中', pending: '待審核', cancelled: '已取消' };
+  API.api_exportRegs = function (t, id) {
+    return Promise.all([API.api_getCourse(t, id), API.api_listRegs(t, id)]).then(function (r) {
+      var seqOf = {}; r[0].sessions.forEach(function (s) { seqOf[s.session_id] = Number(s.seq); });
+      var lines = [['報名編號', '員工代號', '姓名', '單位', '職類', '信箱', '個人信箱', '狀態', '候補序號', '組別', '報名單元', '報名時間', '取消時間'].map(csvCell).join(',')];
+      r[1].forEach(function (x) {
+        var seqs = (x.session_ids || []).map(function (s) { return seqOf[s]; }).filter(Boolean).sort(function (a, b) { return a - b; });
+        lines.push([x.reg_id, x.emp_id, x.name, x.unit, x.job_category, x.email, x.alt_email, ST_TEXT[x.status] || x.status, x.waitlist_no,
+          x.group_no, seqs.length ? '第 ' + seqs.join('、') + ' 單元' : '', x.created_at, x.cancelled_at].map(csvCell).join(','));
+      });
+      return { filename: id + '_報名名單.csv', csv: '﻿' + lines.join('\r\n') + '\r\n' };
+    });
+  };
+  API.api_staffImport = function (t, rows) {
+    return rpc('admin_lg_staff_import', { p_rows: rows || [] }).then(function (r) { return { imported: r.count, skipped: Math.max(0, (rows || []).length - r.count) }; });
+  };
+  API.api_learningRecord = function (t, emp) { return rpc('admin_lg_learner', { p_emp: emp }); };
+
+  /* ---------- 講師資訊：講師頁、課前確認、講義轉換前，先列出這門課的講師 ---------- */
+  API.api_lecturerDashboard = function (t, id) {
+    return Promise.all([rpc('admin_lg_course', { p_course: id }), rpc('admin_lg_lecturers')]).then(function (r) {
+      var by = {}; r[1].forEach(function (l) { by[l.lecturer_id] = l; });
+      var order = [], units = {};
+      r[0].sessions.forEach(function (s) { (s.lecturer_ids || []).forEach(function (x) { if (order.indexOf(x) < 0) order.push(x); (units[x] = units[x] || []).push(Number(s.seq)); }); });
+      return order.filter(function (x) { return by[x]; }).map(function (x) {
+        var l = by[x];
+        return { lecturer_id: x, name: l.name, title: l.title, unit: l.unit, sessions: units[x], prep_done: true, wcp_pending: true,
+          materials: 0, mats: [], link: '', prep_custom: false, prep_count: 0 };
+      });
+    });
+  };
+  API.api_lecturerReplies = function () { return Promise.resolve([]); };
+
+  /* ---------- 寄信設定（院內 365 信箱） ---------- */
+  function mailSettings() {
+    return Promise.all([rpc('admin_mail_overview'), rpc('admin_mail_log', { p: { limit: 300 } })]).then(function (r) {
+      var o = r[0] || {}, log = r[1] || [], today = tpStr(new Date().toISOString()).slice(0, 10), since = Date.now() - 14 * 86400000;
+      var groups = {}, up = {}, nextAt = '';
+      log.forEach(function (q) {
+        var at = q.sent_at || q.created_at, key = tpStr(at).slice(0, 13) + '|' + q.course_id + '|' + q.kind;
+        if (q.status === 'sent' && new Date(at).getTime() >= since) {
+          var g = groups[key] || (groups[key] = { at: tpStr(at), course_id: q.course_id, title: q.course_title || '', type: q.kind, ms: 0, gmail: 0, fallback: 0 });
+          g.ms++;
+        }
+        if (q.status === 'queued' || q.status === 'sending') {
+          var u = up[q.course_id + '|' + q.kind] || (up[q.course_id + '|' + q.kind] = { at: tpStr(q.next_at || q.created_at), course_id: q.course_id, title: q.course_title || '', type: q.kind, n: 0 });
+          u.n++;
+          if (!nextAt || tpStr(q.next_at || q.created_at) < nextAt) nextAt = tpStr(q.next_at || q.created_at);
+        }
+      });
+      var recent = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 6);
+      var upcoming = Object.keys(up).map(function (k) { return up[k]; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).slice(0, 6);
+      return {
+        configured: true, linked: !!o.linked, sender: o.sender || '', sender_name: o.sender_name || '', linked_at: tpStr(o.linked_at),
+        provider: o.enabled ? 'ms365' : 'paused', enabled: !!o.enabled, want: o.enabled ? 'ms365' : 'paused', gmail_left: 0,
+        token_error: o.token_error || '', test_sent_at: tpStr(o.test_sent_at), held: Number(o.held) || 0,
+        remind_d3: o.remind_d3 !== false, remind_d1: o.remind_d1 !== false,
+        activity: { today_sent: Number(o.sent_today) || 0, queued: Number(o.queued) || 0, next_at: nextAt, today_fallback: 0, failed: Number(o.failed) || 0,
+          upcoming: upcoming, recent: recent },
+        today: today, log: log,
+      };
+    });
+  }
+  API.api_mailSettings = function () { return mailSettings(); };
+  API.api_msAuthUrl = function () { return mailFn({ action: 'auth_start' }).then(function (d) { return { url: d.url }; }); };
+  API.api_msTest = function () {
+    return mailFn({ action: 'test', kind: 'reg_ok', name: '' }).then(function (d) {
+      if (d.ok === false) throw err('MAIL', d.message || '測試信寄送失敗');
+      return { to: d.to || '' };
+    });
+  };
+  API.api_msUnlink = function () { return rpc('admin_mail_unlink').then(mailSettings); };
+  API.api_setMailProvider = function (t, v) { return rpc('admin_mail_enable', { p_on: v === 'ms365' }).then(mailSettings); };
+  API.api_mailRemind = function (t, d3, d1) { return rpc('admin_mail_settings_set', { p: { remind_d3: !!d3, remind_d1: !!d1 } }).then(mailSettings); };
+
+  /* ---------- 公告信與變更紀錄（新功能） ---------- */
+  API.api_sendNotice = function (t, id, subject, body, wait) {
+    return rpc('admin_send_notice', { p_course: id, p_subject: subject, p_body: body, p_include_wait: !!wait });
+  };
+  API.api_courseAudit = function (t, id) { return rpc('admin_course_audit', { p_course: id }); };
+  API.api_regStats = function () { return rpc('admin_dashboard'); };
+})();

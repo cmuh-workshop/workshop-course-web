@@ -11,7 +11,7 @@ export type MailData = {
   reason?: string;
   by_admin?: boolean;
   days?: number;                 // 上課提醒：幾天後上課
-  notice?: { subject: string; body: string };  // 公告信
+  notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
 };
 export type Links = { my: string; course: string; ics?: string };
 
@@ -22,6 +22,10 @@ const WEEK = '日一二三四五六';
 
 export function esc(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+}
+// 文字內的網址變成可點的連結（先跳脫再轉換）
+export function linkify(s: string): string {
+  return esc(s).replace(/https?:\/\/[^\s<>"'）〕」]+/g, (u) => `<a href="${u}" style="color:#7a4a00">${u}</a>`).replace(/\r?\n/g, '<br>');
 }
 export function dateText(ymd?: string | null): string {
   if (!ymd) return '日期待定';
@@ -48,7 +52,7 @@ export function subjectOf(d: MailData): string {
       const s = d.sessions[0] || {};
       return `【上課提醒】${t} ${dateText(s.date)}${s.start_time ? ' ' + s.start_time : ''}`;
     }
-    case 'notice': return `【課程公告】${t}｜${d.notice?.subject || ''}`;
+    case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
   }
 }
 
@@ -130,9 +134,14 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       note = '請提前到場簽到；如確定無法出席，請盡早取消，把名額留給候補同仁。';
       break;
     case 'notice':
+      if (d.notice?.raw) { // 承辦人自訂的完整信件：內文照填寫的寄出（已含稱呼與署名），不另加上課資訊
+        lead = linkify(d.notice.body || ''); showSchedule = false;
+        btns.push(button(links.my, '查看或取消報名', true));
+        break;
+      }
       lead = `以下是${t}的課程公告：</p>` +
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td style="border-left:4px solid #5b3fa8;padding:4px 0 4px 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">` +
-        `<b>${esc(d.notice?.subject || '')}</b><br>${esc(d.notice?.body || '').replace(/\r?\n/g, '<br>')}</td></tr></table><p style="margin:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">上課資訊：`;
+        `<b>${esc(d.notice?.subject || '')}</b><br>${linkify(d.notice?.body || '')}</td></tr></table><p style="margin:0 0 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">上課資訊：`;
       btns.push(button(links.my, '查看或取消報名', true));
       note = '如有疑問，請聯絡教學部 師資培育中心。';
       break;
@@ -147,12 +156,12 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
     (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，內容為示範資料。學員實際收到的信會是同樣的樣式。</td></tr></table></td></tr>` : '') +
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:26px 28px 22px">` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(KIND_TEXT[d.kind])}</td></tr></table>` +
-    para(`${esc(d.name)} 您好：`) + para(lead) +
+    (d.notice?.raw ? '' : para(`${esc(d.name)} 您好：`)) + para(lead) +
     (showSchedule ? scheduleBlock(d) : '') +
     (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
     (note ? `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">${note}</p>` : '') +
     (/[?&]tok=/.test(links.my) ? `<p style="margin:6px 0 0;font-family:${FONT};font-size:13px;line-height:1.6;color:#8a7a66">「查看或取消報名」3 天內點開免登入；之後請用員工代號與姓名登入。</p>` : '') +
-    `<p style="margin:22px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>教學部 師資培育中心</p>` +
+    (d.notice?.raw ? '' : `<p style="margin:22px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>教學部 師資培育中心</p>`) +
     `</td></tr>` +
     `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#8a7a66">此信由課程報名系統自動寄出。` +
     (links.ics && (d.kind === 'reg_ok' || d.kind === 'promoted') ? '信中也附上行事曆檔，在 Outlook 點開即可加入。' : '') + `</td></tr>` +
