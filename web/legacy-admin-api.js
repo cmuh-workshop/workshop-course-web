@@ -469,6 +469,46 @@
     });
   };
 
+  /* ---------- 結案報告：下載 Word 檔（.doc，Word 可直接開啟編修），內容同舊系統 closingReport ---------- */
+  API.api_closingReport = function (t, id) {
+    return Promise.all([rpc('admin_lg_closing', { p_course: id }), hoursData({ course_id: id })]).then(function (r) {
+      var c = r[0], h = r[1];
+      var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]; }); };
+      var pct = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; };
+      var table = function (rows) {
+        return '<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%">' + rows.map(function (row, i) {
+          return '<tr>' + row.map(function (v) { return (i ? '<td>' : '<th style="background:#f3e6d2">') + esc(v) + (i ? '</td>' : '</th>'); }).join('') + '</tr>';
+        }).join('') + '</table>';
+      };
+      var dates = h.sessions.map(function (s) { return s.date; }).filter(String).sort();
+      var label = function (s) { return s.unit_label || s.session_title || '全程'; };
+      var cert = c.cert_item ? certLabel(c.cert_category) + '－' + c.cert_item + (Number(c.cert_hours) > 0 ? ' ' + c.cert_hours + ' 小時' : '') : '不認證';
+      var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; });
+      var now = new Date(), stamp = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate()) + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes());
+      var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+        '<head><meta charset="utf-8"><title>' + esc(c.title) + ' 結案報告</title><style>body{font-family:"Microsoft JhengHei",sans-serif;font-size:12pt;line-height:1.6}h1{font-size:20pt}h2{font-size:15pt;margin-top:18pt}h3{font-size:13pt}td,th{font-size:11pt}</style></head><body>' +
+        '<h1>' + esc(c.title) + ' 結案報告</h1>' +
+        '<h2>課程基本資料</h2>' +
+        '<p>課程編號：' + esc(c.course_id) + '</p>' +
+        '<p>日期：' + esc(dates.length ? (dates[0] === dates[dates.length - 1] ? dates[0] : dates[0] + '～' + dates[dates.length - 1]) : '—') + '；共 ' + h.sessions.length + ' 個單元</p>' +
+        '<p>地點：' + esc(c.venue || '—') + '；講師：' + esc(c.lecturers.join('、') || '—') + '</p>' +
+        '<p>課程認證：' + esc(cert) + '</p>' +
+        '<p>名額 ' + esc(c.capacity || '—') + ' 人；正取報名 ' + c.registered + ' 人；候補 ' + c.waitlisted + ' 人；取消 ' + c.cancelled + ' 人</p>' +
+        '<h2>出席與時數</h2>' +
+        table([['單元', '日期', '時間', '報名', '出席', '出席率', '符合時數人數', '單元時數']].concat(h.sessions.map(function (s) {
+          return [label(s), s.date, s.time, s.registered, s.attended, pct(s.attended, s.registered), s.qualified, s.hours];
+        }))) +
+        '<h2>課後問卷</h2>' +
+        table([['單元', '簽到', '回收', '回收率', '整體滿意度（5 分）']].concat(h.sessions.map(function (s) {
+          return [label(s), s.attended, s.responses, pct(s.responses, s.attended), s.satisfaction == null ? '—' : s.satisfaction];
+        }))) +
+        '<h3>意見標籤統計</h3>' + (tags.length ? tags.map(function (k) { return '<p>' + esc(k) + '：' + c.tags[k] + ' 則</p>'; }).join('') : '<p>（尚未標記）</p>') +
+        (c.lecturer_replies.length ? '<h2>講師回覆</h2>' + c.lecturer_replies.map(function (x) { return '<p><b>' + esc(x.name) + '</b>：' + esc(x.text).replace(/\n/g, '<br>') + '</p>'; }).join('') : '') +
+        '<p style="color:#777">產出時間：' + stamp + '</p></body></html>';
+      return { blob: new Blob(['﻿', html], { type: 'application/msword' }), filename: id + ' ' + c.title + ' 結案報告.doc' };
+    });
+  };
+
   /* ---------- 課後問卷：統計沿用舊系統 SurveyService 的算法（資料由 admin_lg_survey_raw 一次取回） ---------- */
   var SV_TYPES = ['text', 'single', 'scale', 'prepost', 'textarea'];
   function svRaw(sid) { return rpc('admin_lg_survey_raw', { p_session: sid }); }

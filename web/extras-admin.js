@@ -181,7 +181,9 @@
         '<label class="f" style="max-width:180px"><span>迄日</span><input type="date" id="ev-to" value="' + e(to) + '"></label>' +
         '<label class="toggle"><input type="checkbox" id="ev-only"' + (S.evAll ? '' : ' checked') + '>只含這門課</label></div>' +
         '<div><button class="btn primary" data-act="wcpEvExport">下載評鑑匯出（Excel）</button></div></div>' +
-      soon('結案報告', '課程基本資料、出席與時數、問卷統計整理成文件，');
+      '<div class="card stack">' + h('結案報告') +
+        '<p class="small muted" style="margin:0">下載一份 Word 檔：課程基本資料（日期、地點、講師、認證、報名人數）、各單元出席與時數、課後問卷回收率與滿意度、意見標籤統計、講師回覆。可在 Word 裡再編修。</p>' +
+        '<div><button class="btn primary" data-act="wcpClosing">下載結案報告（Word）</button></div></div>';
   };
   window.svAiCard = function () { return ''; };  // AI 整理意見：轉換後再開放
   // 課後問卷填寫期間：承辦人可設定整個單元的開放與截止時間（空白開放時間＝單元開始時）
@@ -468,6 +470,15 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
         window.toast('已下載（' + r.sessions + ' 個單元）'); window.renderCourse();
       }, function (er) { window.renderCourse(); window.showError({ message: (er.details && er.details.join('、')) || er.message }); });
+      return;
+    }
+    if (act === 'wcpClosing') {
+      el.disabled = true; el.textContent = '產生中…';
+      API.api_closingReport('', S.detail.course.course_id).then(function (r) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = r.filename; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        window.toast('已下載結案報告'); window.renderCourse();
+      }, function (er) { window.renderCourse(); window.showError(er); });
       return;
     }
     if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }
