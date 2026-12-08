@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<?!= include('html/_public') ?>
+<style>
+.done-mark { font-size: 56px; line-height: 1; }
+.big-msg { font-size: 22px; font-weight: 700; margin: 8px 0 0; }
+.group { font-size: 30px; font-weight: 800; color: var(--brand); }
+</style>
+</head>
+<body>
+<div class="wrap pub" id="app" data-base="<?= data.base ?>" data-s="<?= data.s ?>" data-m="<?= data.m ?>" data-t="<?= data.t ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<script>
+var app = document.getElementById('app');
+var S = app.getAttribute('data-s') || '', M = app.getAttribute('data-m') || '', T = app.getAttribute('data-t') || '';
+var me = getMe(), busy = false, walk = null;
+var MODE_LABEL = M === 'out' ? '簽退' : '簽到';
+
+function bar() { return '<div class="brandbar"><span class="name">課程' + MODE_LABEL + '</span><a class="btn sm" href="' + esc(pageUrl('my')) + '">我的學習專區</a></div>'; }
+function field(name, label, val, type) {
+  return '<label class="f"><span>' + esc(label) + '</span><input type="' + (type || 'text') + '" name="' + name + '" value="' + esc(val || '') + '" autocomplete="off"></label>';
+}
+function askHtml(err) {
+  return bar() + '<form id="who" class="card stack" novalidate><h1 style="font-size:20px;margin:0">' + MODE_LABEL + '</h1>' +
+    (err ? errorHtml(err) : '') +
+    field('emp_id', '員工代號', me.emp_id) + field('name', '姓名', me.name) +
+    '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '處理中…' : '確認' + MODE_LABEL) + '</button>' +
+    '<p class="small muted" style="margin:0">員工代號與姓名會記在這支手機，下次自動帶入。</p></form>';
+}
+function walkHtml(err) {
+  var w = walk;
+  return bar() + '<form id="walk" class="card stack" novalidate><h1 style="font-size:20px;margin:0">你尚未報名這個單元</h1>' +
+    '<div class="muted">' + esc(w.course_title) + '<br>' + esc(w.session_title) + '</div>' +
+    (w.eligible_text ? '<div class="alert warn">' + esc(w.eligible_text) + '</div>' : '') +
+    '<p style="margin:0">要現場報名並同時完成簽到嗎？</p>' + (err ? errorHtml(err) : '') +
+    '<div class="grid2">' + field('emp_id', '員工代號', me.emp_id) + field('name', '姓名', me.name) + field('unit', '單位', me.unit) +
+    '<label class="f"><span>職類</span><select name="job_category"><option value="">請選擇</option>' + JOB_CATEGORIES.map(function (j) {
+      return '<option' + (j === me.job_category ? ' selected' : '') + '>' + esc(j) + '</option>'; }).join('') + '</select></label>' +
+    field('email', '院內信箱', me.email, 'email') + '</div>' +
+    '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '處理中…' : '現場報名並簽到') + '</button></form>';
+}
+function resultHtml(r) {
+  if (r.result === 'checked_in') {
+    return bar() + '<div class="card big-ok stack"><div class="done-mark">✅</div><div class="big-msg">簽到完成</div>' +
+      '<div class="muted">' + esc(r.check_in_at.slice(11)) + '．' + esc(r.session_title || '') + '</div>' +
+      (r.group_no ? '<div>你在 <span class="group">第 ' + esc(r.group_no) + ' 組</span></div>' : '<div class="muted">等待分組</div>') + '</div>';
+  }
+  if (r.result === 'checked_out') {
+    return bar() + '<div class="card big-ok stack"><div class="done-mark">👋</div><div class="big-msg">簽退完成</div>' +
+      '<div class="muted">在場 ' + esc(r.minutes_present) + ' 分鐘</div>' +
+      '<div class="small muted">' + (r.qualified ? '已達出席時數標準' : '未達出席時數標準（需達表定時間 80%），如有疑問請洽承辦人') + '</div></div>';
+  }
+  if (r.result === 'already') {
+    return bar() + '<div class="card big-ok stack"><div class="done-mark">ℹ️</div><div class="big-msg">' + (r.check_out_at ? '已經簽退過了' : '已經簽到過了') + '</div>' +
+      '<div class="muted">' + esc((r.check_out_at || r.check_in_at || '').slice(11)) + '</div></div>';
+  }
+  return '';
+}
+function errorPage(e) {
+  var rescan = e.code === 'TOKEN_EXPIRED';
+  return bar() + '<div class="card big-ok stack"><div class="done-mark">' + (rescan ? '🔄' : '⚠️') + '</div><div class="big-msg">' + esc(e.message) + '</div>' +
+    (rescan ? '' : '<button class="btn" data-act="retry">重新輸入</button>') + '</div>';
+}
+// 人多時伺服器忙碌（BUSY）就自動稍後重試，最多 3 次
+function callRetry(fn, args, n) {
+  return call.apply(null, [fn].concat(args)).catch(function (e) {
+    if (e.code !== 'BUSY' || n >= 3) throw e;
+    return new Promise(function (res) { setTimeout(res, 1200 + Math.random() * 1800); }).then(function () { return callRetry(fn, args, (n || 0) + 1); });
+  });
+}
+function submitWho(input) {
+  busy = true; me = Object.assign(getMe(), input); setMe(me); app.innerHTML = askHtml(); // 先存，重掃不必重打
+  callRetry('pub_checkin', [S, M, T, input.emp_id, input.name]).then(function (r) {
+    busy = false;
+    if (r.result === 'need_walkin') { walk = r; app.innerHTML = walkHtml(); return; }
+    app.innerHTML = resultHtml(r);
+  }, function (e) {
+    busy = false;
+    if (e.code === 'ID_MISMATCH' || e.code === 'VALIDATION') app.innerHTML = askHtml(e); else app.innerHTML = errorPage(e);
+  });
+}
+app.addEventListener('submit', function (ev) {
+  ev.preventDefault(); if (busy) return;
+  var f = ev.target, v = function (k) { return f.elements[k] ? f.elements[k].value.trim() : ''; };
+  if (f.id === 'who') {
+    if (!v('emp_id') || !v('name')) { app.innerHTML = askHtml({ message: '請填員工代號與姓名' }); return; }
+    return submitWho({ emp_id: v('emp_id'), name: v('name') });
+  }
+  if (f.id === 'walk') {
+    var input = { emp_id: v('emp_id'), name: v('name'), unit: v('unit'), job_category: v('job_category'), email: v('email') };
+    busy = true; me = Object.assign(getMe(), input); setMe(me); app.innerHTML = walkHtml();
+    // 用 need_walkin 時拿到的現場報名券（10 分鐘內有效），不是 60 秒就過期的 QR 權杖
+    callRetry('pub_walkin', [S, M, walk.ticket || T, input]).then(function (r) {
+      busy = false; app.innerHTML = resultHtml(r);
+    }, function (e) {
+      busy = false;
+      if (e.code === 'TOKEN_EXPIRED' || e.code === 'TOO_LATE') app.innerHTML = errorPage(e); else app.innerHTML = walkHtml(e);
+    });
+  }
+});
+app.addEventListener('click', function (ev) { if (ev.target.closest('[data-act=retry]')) app.innerHTML = askHtml(); });
+
+if (!S || !T || (M !== 'in' && M !== 'out')) app.innerHTML = bar() + errorHtml({ message: '網址不完整，請重新掃描投影幕上的 QR' });
+else app.innerHTML = askHtml();
+</script>
+</body>
+</html>

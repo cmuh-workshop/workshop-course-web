@@ -22,6 +22,7 @@
   var css = document.createElement('style');
   css.textContent = [
     '[data-act="sheet"]{display:none}',
+    '[data-act="exportResp"],[data-url*="page=board"],.u2-links .link:nth-child(3){display:none}',
     '.wcp-soon{border:1px dashed var(--line);background:#fffdf8}',
     '.wcp-soon h2{font-size:16px;margin:0 0 6px}',
     // 列表：近 30 天報名、需要注意
@@ -164,14 +165,14 @@
     return '<div class="card wcp-soon"><h2>' + title + '．轉換中</h2><p class="small muted" style="margin:0">' + what +
       '這部分正在轉換到新平台，這段期間請繼續使用舊系統處理。</p></div>';
   }
-  window.loadAttend = function () { window.renderCourse(); };
   window.loadSurvey = function () { window.renderCourse(); };
   window.loadExport = function () { window.renderCourse(); };
   window.loadLecturerTab = function () {
     window.renderCourse();
     API.api_lecturerDashboard('', S.detail.course.course_id).then(function (r) { S.lecDash = r; window.renderCourse(); }, function () { /* 略過 */ });
   };
-  window.attendTab = function () { return soon('學員出席', '簽到／簽退 QR、當日看板、出席勾選與 Teams 匯入、時數計算，'); };
+  // 出席分頁的連結：舊系統是「網址?page=qr」，新平台由 index.html 轉到對應的檔案
+  window.siteBase = function () { return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, ''); };
   window.surveyTab = function () { return soon('學員問卷', '課後問卷連結、回收統計、題目編輯與催填，'); };
   window.exportTab = function () { return soon('匯出', '時數清冊、評鑑匯出與結案報告，'); };
   window.lecturerCloseCard = function () { return ''; };
@@ -216,12 +217,7 @@
   };
   window.ovCalm = function (mod, title, msg, detail, actions, foot) {
     if (mod === 'reg') return ovCalm0(mod, title, msg, detail, actions, (foot || '') + regMailLine());
-    if (mod === 'attend') {
-      var d = S.detail, today = window.todayYmd();
-      var next = d ? d.sessions.slice().sort(function (a, b) { return String(a.date + a.start_time) < String(b.date + b.start_time) ? -1 : 1; }).filter(function (x) { return x.date && x.date >= today; })[0] : null;
-      var txt = next ? '下次上課 <b>' + e(window.md(next.date)) + ' ' + e(next.start_time || '') + '</b>，' + (window.daysTo(next.date) === 0 ? '就是今天' : '還有 ' + window.daysTo(next.date) + ' 天') + '．' + e(window.unitTitle(next)) : detail;
-      return ovCalm0(mod, title, msg, txt + '<div class="small muted" style="margin-top:6px">簽到 QR、當日看板轉換中，這段期間請用舊系統。</div>', '', (foot || '') + remindLine());
-    }
+    if (mod === 'attend') return ovCalm0(mod, title, msg, detail, actions, (foot || '') + remindLine());
     if (mod === 'lecturer') {
       var n = (S.lecDash || []).length;
       return ovCalm0(mod, title, n ? '講師 ' + n + ' 位' : '尚未指定講師', n ? '講師課前確認、講義與專屬連結轉換中。' : '按右上「編輯課程」在單元加入講師。', '', '');

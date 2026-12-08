@@ -259,6 +259,38 @@
   };
   API.api_lecturerReplies = function () { return Promise.resolve([]); };
 
+  /* ---------- 簽到 QR、當日看板、出席 ---------- */
+  // 承辦人頁面（投影 QR、當日看板）與總控台共用同一個登入，不需要交接碼
+  API.api_handoff = function () { return token().then(function () { return { code: 'sb' }; }); };
+  API.api_redeemHandoff = function () { return token().then(function () { return { token: 'sb' }; }); };
+  API.api_qr = function (t, s, m) {
+    return rpc('admin_lg_qr', { p_session: s, p_mode: m }).then(function (p) {
+      p.url = new URL(window.wcpPageUrl('checkin', { session: s, mode: m, tok: p.token }), location.href).href;
+      return p;
+    });
+  };
+  API.api_live = function (t, s) { return rpc('admin_lg_live', { p_session: s }); };
+  API.api_manualCheckin = function (t, s, regId, hm) { return rpc('admin_lg_manual_checkin', { p_session: s, p_reg: regId, p_hm: str(hm) }); };
+  API.api_manualCheckout = function (t, s, regId, hm, note) { return rpc('admin_lg_manual_checkout', { p_session: s, p_reg: regId, p_hm: str(hm), p_note: str(note) }); };
+  API.api_changeGroup = function (t, regId, g) { return rpc('admin_lg_change_group', { p_reg: regId, p_group: str(g) }); };
+  API.api_remindAbsent = function (t, s) { return rpc('admin_lg_remind_absent', { p_session: s }); };
+  API.api_attendance = function (t, id) { return rpc('admin_lg_attendance', { p_course: id }); };
+  API.api_setTimes = function (t, s, regId, i, o) { return rpc('admin_lg_set_times', { p_session: s, p_reg: regId, p_in: str(i), p_out: str(o) }); };
+  API.api_setPresence = function (t, s, ids, on) { return rpc('admin_lg_set_presence', { p_session: s, p_regs: Array.isArray(ids) ? ids : [ids], p_present: !!on }); };
+  API.api_exportAttendance = function (t, id) {
+    return API.api_attendance(t, id).then(function (a) {
+      var TEXT = { ok: '達標', not_ok: '未達標', in: '已簽到、未簽退', absent: '未到', na: '—' };
+      var lines = [['員工代號', '姓名', '單位', '組別'].concat(a.sessions.map(function (s) { return '第 ' + s.seq + ' 單元'; })).map(csvCell).join(',')];
+      a.rows.forEach(function (r) {
+        lines.push([r.emp_id, r.name, r.unit, r.group_no].concat(a.sessions.map(function (s) {
+          var c = r.cells[s.session_id] || { state: 'na' };
+          return TEXT[c.state] + ((c.state === 'ok' || c.state === 'not_ok') && c.minutes_present !== '' ? '（' + c.minutes_present + ' 分）' : '');
+        })).map(csvCell).join(','));
+      });
+      return { filename: id + '_出席紀錄.csv', csv: '\ufeff' + lines.join('\r\n') + '\r\n' };
+    });
+  };
+
   /* ---------- 寄信設定（院內 365 信箱） ---------- */
   function mailSettings() {
     return Promise.all([rpc('admin_mail_overview'), rpc('admin_mail_log', { p: { limit: 300 } })]).then(function (r) {

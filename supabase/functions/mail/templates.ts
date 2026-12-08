@@ -50,6 +50,7 @@ export function subjectOf(d: MailData): string {
     case 'cancelled': return `【取消報名】${t}`;
     case 'reminder': {
       const s = d.sessions[0] || {};
+      if (d.days === 0) return `【課程即將開始】${t}`;
       return `【上課提醒】${t} ${dateText(s.date)}${s.start_time ? ' ' + s.start_time : ''}`;
     }
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
@@ -128,7 +129,7 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       btns.push(button(links.course, '查看課程', false));
       break;
     case 'reminder':
-      lead = (d.days === 1 ? '提醒您<b>明天</b>就要上課了' : `提醒您 <b>${esc(d.days ?? 3)} 天後</b>上課`) + `，以下是${t}的上課資訊：`;
+      lead = (d.days === 0 ? `${t}<b>即將開始</b>，現場還沒有看到您的簽到` : d.days === 1 ? '提醒您<b>明天</b>就要上課了' : `提醒您 <b>${esc(d.days ?? 3)} 天後</b>上課`) + (d.days === 0 ? '。上課資訊如下：' : `，以下是${t}的上課資訊：`);
       btns.push(button(links.my, '查看或取消報名', true));
       if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
       note = '請提前到場簽到；如確定無法出席，請盡早取消，把名額留給候補同仁。';

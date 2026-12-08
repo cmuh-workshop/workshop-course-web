@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<style>
+.cols3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.person { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.person:last-child { border-bottom: 0; }
+.person .who { min-width: 0; }
+.person .who div { overflow-wrap: anywhere; }
+.person select { width: auto; padding: 3px 6px; font-size: 13px; }
+.grp { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.grp .card { padding: 10px; }
+.tag-walkin { font-size: 11px; background: var(--warn-soft); color: var(--warn); border-radius: 4px; padding: 0 5px; }
+/* 分組看板：每組一張色塊卡片，學員掃碼簽到後名牌翻面變色 */
+.gboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.gcard { background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 1px 3px rgba(60,40,20,.12); display: flex; flex-direction: column; }
+.ghead { position: relative; padding: 18px 20px 16px; background: linear-gradient(135deg, var(--g1), var(--g2)); color: var(--gt); overflow: hidden; }
+.ghead::after { content: ''; position: absolute; right: -40px; bottom: -60px; width: 170px; height: 170px; border-radius: 50%; background: rgba(255,255,255,.28); }
+.ghead .gname { font-size: 26px; font-weight: 800; position: relative; z-index: 1; }
+.ghead .gcount { position: relative; z-index: 1; font-size: 15px; font-weight: 600; margin-top: 2px; }
+.ghead .gcount b { font-size: 22px; }
+.gbar { height: 6px; background: rgba(255,255,255,.55); border-radius: 3px; margin-top: 8px; position: relative; z-index: 1; overflow: hidden; }
+.gbar i { display: block; height: 100%; background: var(--gt); border-radius: 3px; transition: width .6s ease; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 14px; perspective: 800px; }
+.tile { border-radius: 12px; padding: 10px 8px; text-align: center; font-size: 19px; font-weight: 700; border: 2px dashed #d9cfc4; color: #9a8b7d; background: #fbf8f4; min-height: 56px; display: flex; flex-direction: column; justify-content: center; }
+.tile small { display: block; font-size: 12px; font-weight: 600; margin-top: 2px; }
+.tile.on { border: 2px solid var(--gc); background: var(--gc); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.tile.out { opacity: .72; }
+.tile.flip { animation: flipIn .9s cubic-bezier(.3,1.4,.5,1); }
+@keyframes flipIn { 0% { transform: rotateY(-180deg) scale(1.05); } 60% { transform: rotateY(12deg) scale(1.08); } 100% { transform: rotateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tile.flip { animation: none; } }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 14px; }
+.legend .tile { display: inline-flex; min-height: 0; padding: 2px 10px; font-size: 13px; }
+.board-only .manage { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap admin-wide" id="app" data-s="<?= data.s ?>" data-base="<?= data.base ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<?!= include('html/_login') ?>
+<script>
+var app = document.getElementById('app');
+var S = app.getAttribute('data-s') || '';
+var BASE = app.getAttribute('data-base') || '';
+function qrUrl(m) { return BASE + '?page=qr&session=' + encodeURIComponent(S) + '&mode=' + m; }
+var d = null, q = '', timer = null, busy = false, needsRender = false, lastSelect = 0;
+var seen = null, boardOnly = false; // seen：上一輪每位學員是否已到，用來決定哪些名牌要翻面
+// 第 1～6 組的色塊（超過 6 組循環使用）：表頭漸層淺色、標題深色、已到名牌實色
+var GCOLORS = [
+  ['#dbe7ff', '#b9cdf7', '#1e3a8a', '#2563eb'], ['#ffe2c6', '#f6c79c', '#7c3a0a', '#e2731b'],
+  ['#d6f3df', '#addfbe', '#14532d', '#16a34a'], ['#e9ddff', '#cdb8f6', '#4c1d95', '#7c3aed'],
+  ['#ffdbe3', '#f6b5c4', '#881337', '#e11d48'], ['#d2f2ee', '#a6e0d8', '#134e4a', '#0d9488']];
+var GREY = ['#ece7e1', '#ddd4ca', '#5b4b3d', '#8a7a6b'];
+function gColor(no, idx) { var n = Number(no); return no === '' ? GREY : GCOLORS[((n >= 1 ? n - 1 : idx) % GCOLORS.length + GCOLORS.length) % GCOLORS.length]; }
+function groupBoard() {
+  var buckets = {}, order = [];
+  d.people.forEach(function (p) {
+    var k = d.grouping_on ? (p.group_no || '') : 'all';
+    if (!buckets[k]) { buckets[k] = []; order.push(k); }
+    buckets[k].push(p);
+  });
+  order.sort(function (a, b) { if (a === '') return 1; if (b === '') return -1; return (Number(a) || 999) - (Number(b) || 999) || (a < b ? -1 : 1); });
+  var names = {}; (d.groups || []).forEach(function (g) { names[g.group_no] = g.group_name; });
+  var html = '<div class="gboard">' + order.map(function (k, idx) {
+    var ppl = buckets[k], c = k === 'all' ? GCOLORS[0] : gColor(k, idx);
+    var present = ppl.filter(function (p) { return p.state !== 'absent'; }).length;
+    var title = k === 'all' ? '全體學員' : k === '' ? '未分組' : (names[k] && names[k] !== '第 ' + k + ' 組' ? names[k] : '第 ' + toCn(k) + ' 組');
+    return '<div class="gcard" style="--g1:' + c[0] + ';--g2:' + c[1] + ';--gt:' + c[2] + ';--gc:' + c[3] + '">' +
+      '<div class="ghead"><div class="gname">' + esc(title) + '</div><div class="gcount">已到 <b>' + present + '</b> / ' + ppl.length + '</div>' +
+      '<div class="gbar"><i style="width:' + (ppl.length ? Math.round(present * 100 / ppl.length) : 0) + '%"></i></div></div>' +
+      '<div class="tiles">' + ppl.map(function (p) {
+        var on = p.state !== 'absent', flip = seen && seen[p.reg_id] === false && on;
+        return '<div class="tile' + (on ? ' on' : '') + (p.state === 'out' ? ' out' : '') + (flip ? ' flip' : '') + '" title="' + esc(p.unit || '') + '">' + esc(p.name) +
+          (p.state === 'in' ? '<small>' + esc(String(p.check_in_at).slice(11, 16)) + ' 報到</small>' : p.state === 'out' ? '<small>已簽退</small>' : '<small>未到</small>') + '</div>';
+      }).join('') + '</div></div>';
+  }).join('') + '</div>';
+  seen = {}; d.people.forEach(function (p) { seen[p.reg_id] = p.state !== 'absent'; });
+  return html;
+}
+function toCn(n) { var m = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']; n = Number(n); return n >= 1 && n <= 10 ? m[n] : String(n); }
+var POLL_MS = 3000;
+
+function personRow(p) {
+  var groups = (d.groups || []).map(function (g) { return g.group_no; }).filter(Boolean);
+  var opts = ['<option value="">未分組</option>'].concat(groups.map(function (n) { return '<option value="' + esc(n) + '"' + (p.group_no === n ? ' selected' : '') + '>第 ' + esc(n) + ' 組</option>'; }))
+    .concat(['<option value="__new">新組別…</option>']).join('');
+  var time = p.state === 'out' ? p.check_in_at.slice(11) + '–' + p.check_out_at.slice(11) + '（' + p.minutes_present + ' 分' + (p.qualified ? '' : '，未達 80%') + '）'
+    : p.state === 'in' ? p.check_in_at.slice(11) + ' 簽到' : '';
+  var act = p.state === 'absent' ? '<button class="btn sm" data-act="in" data-id="' + esc(p.reg_id) + '">代簽到</button>'
+    : p.state === 'in' ? '<button class="btn sm" data-act="out" data-id="' + esc(p.reg_id) + '">補簽退</button>' : '';
+  return '<div class="person"><div class="who"><div>' + esc(p.name) + ' <span class="small muted">' + esc(p.emp_id) + '</span>' +
+    (p.source === 'walkin' ? ' <span class="tag-walkin">現場</span>' : '') + '</div><div class="small muted">' + esc(p.unit) + (time ? '．' + esc(time) : '') + '</div></div>' +
+    '<div class="row" style="flex-wrap:nowrap">' + (d.grouping_on ? '<select data-group="' + esc(p.reg_id) + '" aria-label="組別">' + opts + '</select>' : '') + act + '</div></div>';
+}
+function list(title, rows, empty) {
+  return '<div class="card stack"><h2 style="font-size:16px;margin:0">' + title + '（' + rows.length + '）</h2>' +
+    (rows.length ? rows.map(personRow).join('') : '<p class="muted small" style="margin:0">' + empty + '</p>') + '</div>';
+}
+function render() {
+  if (!d) { app.innerHTML = '<div class="empty">載入中…</div>'; return; }
+  var c = d.counts, ql = q.toLowerCase();
+  var ppl = d.people.filter(function (p) { return !ql || [p.name, p.emp_id, p.unit].some(function (v) { return String(v || '').toLowerCase().indexOf(ql) >= 0; }); });
+  var by = function (s) { return ppl.filter(function (p) { return p.state === s; }); };
+  function kpi(n, l) { return '<div class="card kpi"><div class="n">' + esc(n) + '</div><div class="l">' + esc(l) + '</div></div>'; }
+  var noOut = d.ended ? d.people.filter(function (p) { return p.state === 'in'; }) : [];
+  app.innerHTML =
+    '<div class="top"><div><div class="small muted">當日看板．每 3 秒更新</div><h1>' + esc(d.course_title) + '</h1><div class="muted">' +
+      esc(d.session.title) + '．' + esc(d.session.date) + ' ' + esc(d.session.start_time) + '–' + esc(d.session.end_time) + '</div></div>' +
+      '<div class="row"><button class="btn" data-act="qr" data-m="in">投影簽到 QR</button>' +
+      '<button class="btn" data-act="qr" data-m="out">投影簽退 QR</button>' +
+      '<button class="btn manage" data-act="remind">提醒未到者</button>' +
+      '<button class="btn primary" data-act="mode">' + (boardOnly ? '顯示名單管理' : '投影模式（只顯示看板）') + '</button></div></div>' +
+    '<div class="stack"><div class="kpis">' + kpi(c.expected, '應到') + kpi(c.checked_in, '已簽到') + kpi(c.checked_out, '已簽退') + kpi(c.walkin, '現場報名') + '</div>' +
+    (noOut.length ? '<div class="alert warn">課程已結束，以下 ' + noOut.length + ' 位有簽到但沒有簽退，請補登離開時間：' + noOut.map(function (p) { return esc(p.name); }).join('、') + '</div>' : '') +
+    groupBoard() +
+    '<div class="legend small muted"><span class="tile">未到</span><span class="tile on" style="--gc:#2563eb">已報到</span><span class="tile on out" style="--gc:#2563eb">已簽退</span><span>學員掃簽到 QR 後，名牌會翻面變成該組顏色．每 3 秒更新</span></div>' +
+    '<div class="manage stack"><h2 style="font-size:16px;margin:8px 0 0">名單管理（代簽到、補簽退、換組）</h2>' +
+    '<input type="text" id="q" placeholder="搜尋姓名、員工代號、單位" value="' + esc(q) + '" style="max-width:320px">' +
+    '<div class="cols3">' + list('未到', by('absent'), '全員到齊') + list('已到、未簽退', by('in'), '—') + list('已簽退', by('out'), '—') + '</div></div></div>';
+  document.body.classList.toggle('board-only', boardOnly);
+}
+function poll() {
+  clearTimeout(timer);
+  call('api_live', getToken(), S).then(function (r) {
+    if (!d || r.version !== d.version || r.ended !== d.ended) needsRender = true;
+    d = r;
+    var blocked = busy || (document.activeElement && document.activeElement.tagName === 'SELECT' && document.activeElement.dataset.group && Date.now() - lastSelect < 5000);
+    if (needsRender && !blocked) { // 被擋下的更新先記著，下一輪補畫
+      needsRender = false;
+      var focus = document.activeElement && document.activeElement.id === 'q', pos = focus ? document.activeElement.selectionStart : 0;
+      render();
+      if (focus) { var el = document.getElementById('q'); el.focus(); el.setSelectionRange(pos, pos); }
+    }
+    timer = setTimeout(poll, POLL_MS);
+  }, function (e) { if (e.code !== 'UNAUTHENTICATED') { toast(e.message); timer = setTimeout(poll, POLL_MS * 2); } });
+}
+function after(p, ok) {
+  busy = true;
+  p.then(function () { busy = false; needsRender = true; if (document.activeElement) document.activeElement.blur(); toast(ok); poll(); },
+    function (e) { busy = false; toast(e.message); render(); });
+}
+app.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'in') {
+    var now = new Date().toTimeString().slice(0, 5);
+    var dflt = d.ended ? d.session.start_time : (now < d.session.start_time ? d.session.start_time : now);
+    var inHm = prompt('實際到場時間（HH:mm）。課後依紙本補登請填當時的時間', dflt); if (!inHm) return;
+    after(call('api_manualCheckin', getToken(), S, b.dataset.id, inHm.trim()), '已代簽到');
+  }
+  if (b.dataset.act === 'out') {
+    var hm = prompt('實際離開時間（HH:mm，例如 16:20）', new Date().toTimeString().slice(0, 5)); if (!hm) return;
+    var note = prompt('備註（可留白）', '') || '';
+    after(call('api_manualCheckout', getToken(), S, b.dataset.id, hm.trim(), note), '已補簽退');
+  }
+  if (b.dataset.act === 'qr') { openAuthed(qrUrl(b.dataset.m)); return; }
+  if (b.dataset.act === 'mode') { boardOnly = !boardOnly; render(); return; }
+  if (b.dataset.act === 'remind') {
+    if (!confirm('寄「課程即將開始」提醒給所有還沒簽到的學員？')) return;
+    busy = true;
+    call('api_remindAbsent', getToken(), S).then(function (r) { busy = false; toast('已寄出 ' + r.queued + ' 封提醒'); }, function (e) { busy = false; toast(e.message); });
+  }
+});
+app.addEventListener('change', function (ev) {
+  var s = ev.target; if (!s.dataset.group) return;
+  lastSelect = Date.now();
+  var v = s.value;
+  if (v === '__new') { v = prompt('新組別編號（例如 7）', ''); if (!v) { render(); return; } }
+  after(call('api_changeGroup', getToken(), s.dataset.group, v.trim()), '已換組');
+});
+function qRun(t) { q = t.value; var pos = t.selectionStart; render(); var el = document.getElementById('q'); el.focus(); el.setSelectionRange(pos, pos); }
+// 中文輸入法選字期間不重畫（避免重複字），選字完成再更新
+app.addEventListener('input', function (ev) { if (ev.target.id === 'q' && !ev.isComposing) qRun(ev.target); });
+app.addEventListener('compositionend', function (ev) { if (ev.target.id === 'q') qRun(ev.target); });
+if (!S) app.innerHTML = '<div class="alert err">網址缺少單元編號</div>'; else requireLogin(function () { render(); poll(); });
+</script>
+</body>
+</html>

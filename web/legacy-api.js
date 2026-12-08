@@ -225,6 +225,18 @@
     });
   };
 
+  /* ---------- 掃碼簽到、簽退、現場報名（QR 權杖保護，不需登入） ---------- */
+  function ckResult(r) {
+    if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '簽到失敗，請洽承辦人', r && r.details);
+    return r;
+  }
+  API.pub_checkin = function (s, m, t, empId, name) {
+    return rpc('checkin_scan', { p_session: s, p_mode: m, p_tok: t, p_emp: empId, p_name: name }).then(ckResult);
+  };
+  API.pub_walkin = function (s, m, t, input) {
+    return rpc('checkin_walkin', { p_session: s, p_mode: m, p_tok: t, p: input || {} }).then(ckResult);
+  };
+
   /* ---------- 模擬 google.script.run ---------- */
   function runner(ok, fail) {
     var target = {

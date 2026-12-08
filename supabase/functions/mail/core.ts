@@ -178,7 +178,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   const data: MailData = {
     kind: m.kind, name: m.to_name, course: m.course, sessions,
     waitlist_no: m.extra?.waitlist_no ?? m.waitlist_no, reason: m.extra?.reason, by_admin: !!m.extra?.by_admin,
-    days: Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || ''), raw: !!m.extra?.raw } : undefined,
+    days: m.extra?.days === 0 || m.extra?.days === '0' ? 0 : Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || ''), raw: !!m.extra?.raw } : undefined,
   };
   const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder';
   const links = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };

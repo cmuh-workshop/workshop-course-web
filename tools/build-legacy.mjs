@@ -32,6 +32,9 @@ const PAGES = [
   { src: 'register', out: 'register.html', title: '工作坊課程平台｜課程報名' },
   { src: 'my', out: 'my.html', title: '工作坊課程平台｜我的學習專區' },
   { src: 'admin', out: 'admin.html', title: '師資培育中心｜承辦總控台', admin: true },
+  { src: 'checkin', out: 'checkin.html', title: '課程簽到' },
+  { src: 'qr', out: 'qr.html', title: '投影簽到 QR', admin: true },
+  { src: 'live', out: 'live.html', title: '當日看板', admin: true },
 ];
 for (const p of PAGES) {
   let h = resolve(read(p.src));
@@ -41,13 +44,15 @@ for (const p of PAGES) {
     .replace(/<html>/, '<html lang="zh-Hant">')
     .replace(/data-base="<\?= data\.base \?>"/g, 'data-base="index.html"')
     .replace(/data-c="<\?= data\.c \?>"/g, 'data-c=""')
+    .replace(/data-(\w+)="<\?= data\.\w+ \?>"/g, 'data-$1=""')
+    .replace(/(<div[^>]*id="app"[^>]*><\/div>)/, '$1\n<script>window.wcpFillApp && window.wcpFillApp();</script>')
     .replace("app.getAttribute('data-c') || ''", "(new URLSearchParams(location.search).get('cid') || '')")
     .replace('<?!= JSON.stringify(CertCatalog.forClient()) ?>', 'window.WCP_CATALOG.forClient')
     .replace('<?!= JSON.stringify(COURSE_TYPES) ?>', 'window.WCP_CATALOG.COURSE_TYPES');
   // 舊頁面的網址（?page=xxx）換成新平台的檔案
   h = h.replace('</head>', '<script src="wcp-pages.js"></script>\n</head>')
     .replace(/<body>/, '<body>\n<script>window.pageUrl = window.wcpPageUrl;</script>');
-  h = h.replace(/<\/body>\s*<\/html>\s*$/, `<script src="extras-${p.src}.js"></script>\n</body>\n</html>\n`);
+  if (fs.existsSync(path.join(OUT, `extras-${p.src}.js`))) h = h.replace(/<\/body>\s*<\/html>\s*$/, `<script src="extras-${p.src}.js"></script>\n</body>\n</html>\n`);
   if (/<\?/.test(h)) throw new Error(p.src + ' 還有未處理的樣板語法：' + h.match(/<\?[^>]*>/)[0]);
   fs.writeFileSync(path.join(OUT, p.out), `<!-- 由 tools/build-legacy.mjs 產生（舊系統第 70 版版面），請改 legacy/html 或 web/extras-*.js 後重新產生 -->\n` + h);
   console.log('已產生 web/' + p.out, Math.round(h.length / 1024) + ' KB');

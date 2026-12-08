@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('html/_style') ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+body { background: #fff; }
+.screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; text-align: center; }
+.screen h1 { font-size: clamp(22px, 4vw, 44px); margin: 0; }
+.screen .sub { font-size: clamp(15px, 2vw, 24px); color: var(--muted); }
+.mode { display: inline-block; font-size: clamp(20px, 3vw, 36px); font-weight: 800; padding: 4px 22px; border-radius: 999px; color: #fff; background: var(--brand); }
+.mode.out { background: #1d4ed8; }
+.qrbox img { width: min(70vh, 80vw); height: min(70vh, 80vw); image-rendering: pixelated; }
+.foot { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: clamp(14px, 1.8vw, 22px); }
+.count b { font-size: 1.4em; color: var(--brand); }
+</style>
+</head>
+<body>
+<div id="app" data-s="<?= data.s ?>" data-m="<?= data.m ?>" data-base="<?= data.base ?>"></div>
+<div id="toast" class="toast" hidden></div>
+<?!= include('html/_ui') ?>
+<?!= include('html/_login') ?>
+<script>
+var app = document.getElementById('app');
+var S = app.getAttribute('data-s') || '', M = app.getAttribute('data-m') === 'out' ? 'out' : 'in';
+var timer = null, tick = null, left = 0;
+
+function img(text) { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createDataURL(10, 8); }
+function draw(p) {
+  app.innerHTML = '<div class="screen"><div><span class="mode ' + M + '">' + (M === 'out' ? '簽退' : '簽到') + '</span></div>' +
+    '<h1>' + esc(p.course_title) + '</h1><div class="sub">' + esc(p.session_title) + '</div>' +
+    '<div class="qrbox">' + (typeof qrcode === 'function' ? '<img alt="簽到 QR" src="' + img(p.url) + '">' : '<div class="alert err">QR code 載入失敗，請重新整理</div>') + '</div>' +
+    '<div class="foot"><span class="count">已簽到 <b>' + esc(p.checked_in) + '</b> / ' + esc(p.expected) + '</span>' +
+    (M === 'out' ? '<span class="count">已簽退 <b>' + esc(p.checked_out) + '</b></span>' : '') +
+    '<span class="muted" id="left"></span>' +
+    '<a class="btn sm" href="' + esc((app.getAttribute('data-base') || '') + '?page=qr&session=' + encodeURIComponent(S) + '&mode=' + (M === 'out' ? 'in' : 'out')) + '">切換到' + (M === 'out' ? '簽到' : '簽退') + '</a></div>' +
+    '<div class="small muted">請用手機相機掃描．QR 每 ' + esc(p.sec) + ' 秒更新，截圖轉傳無效</div></div>';
+}
+function load() {
+  clearTimeout(timer); clearInterval(tick);
+  call('api_qr', getToken(), S, M).then(function (p) {
+    draw(p); left = p.expires_in;
+    var el = function () { var x = document.getElementById('left'); if (x) x.textContent = left + ' 秒後更新'; };
+    el(); tick = setInterval(function () { left = Math.max(0, left - 1); el(); }, 1000);
+    timer = setTimeout(load, p.expires_in * 1000 + 300);
+  }, function (e) {
+    if (e.code === 'UNAUTHENTICATED') return;
+    app.innerHTML = '<div class="screen"><div class="alert err">' + esc(e.message) + '</div></div>';
+    timer = setTimeout(load, 5000);
+  });
+}
+if (!S) app.innerHTML = '<div class="screen"><div class="alert err">網址缺少單元編號</div></div>';
+else requireLogin(load);
+</script>
+</body>
+</html>
