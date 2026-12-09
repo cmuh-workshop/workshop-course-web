@@ -810,7 +810,7 @@
         table_cell_background_color_map: RT_MARKS.concat(['f3e7d6', '標題色', 'eeeeee', '灰']),
         object_resizing: 'img', image_advtab: false, paste_data_images: true, automatic_uploads: true, browser_spellcheck: true,
         images_upload_handler: function (bi) { return rtUpload(new File([bi.blob()], bi.filename(), { type: bi.blob().type })); },
-        valid_elements: 'p[style],br,h2[style],strong/b,em/i,u,span[style],a[href|target|rel],ol[style],ul[style],li[style],img[src|alt|width|style],' +
+        valid_elements: 'p[style],br,h2[style],strong/b[style],em/i[style],u[style],span[style],a[href|target|rel|style],ol[style],ul[style],li[style],img[src|alt|width|style],' +
           'table[style],thead,tbody,tfoot,tr[style],th[style|colspan|rowspan|scope],td[style|colspan|rowspan],colgroup,col[style|span]',
         valid_styles: { '*': 'color,background-color,font-size,text-align,vertical-align,width,border-collapse,display,margin-left,margin-right,float' },
         content_style: RT_CONTENT_CSS,
