@@ -6,6 +6,7 @@
   'use strict';
   var css = document.createElement('style');
   css.textContent =
+    '.wrap.pub{max-width:1040px}' +  // 12/9：報名頁加寬，課程說明的表格比較好閱讀
     '.rg-live{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#0f5c4a;margin-left:8px;vertical-align:2px}' +
     '.rg-live::before{content:"";width:7px;height:7px;border-radius:50%;background:#1f9e6b;box-shadow:0 0 0 3px rgba(31,158,107,.18)}' +
     '.rg-hot{font-size:13px;color:#a65f00;font-weight:700;margin-left:8px}' +
