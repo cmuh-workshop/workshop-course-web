@@ -693,44 +693,71 @@
     if (!(ev.target.closest && ev.target.closest('.ac-box')) && ev.target !== AC.input) acClose();
   }, true);
 
-  /* ---------- 課程說明：簡易排版編輯器（Quill；粗斜底線、顏色、螢光、清單、對齊、連結、圖片、清除格式） ---------- */
-  var RT_COLORS = ['#3d2f20', '#8a5400', '#b3261e', '#2e6a1f', '#1f5fa8', '#d9730d'];
-  var RT_MARKS = ['#fff3b0', '#ffd9c2', '#dff0d8', '#d9ebff', false];
-  function loadQuill() {
-    if (window.Quill) return Promise.resolve(window.Quill);
-    if (loadQuill.p) return loadQuill.p;
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css'; document.head.appendChild(css);
-    return (loadQuill.p = new Promise(function (ok, no) {
-      var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js';
-      sc.onload = function () { ok(window.Quill); }; sc.onerror = function () { loadQuill.p = null; no(new Error('編輯器載入失敗')); };
+  /* ---------- 課程說明：排版編輯器（TinyMCE 6.8.5，MIT，放在 vendor/tinymce；12/9 由 Quill 改換，為了表格與合併儲存格） ----------
+     標題／內文、字級（小 13／標準 15／大 18／特大 22）、粗斜底線、6 色文字、4 色螢光、清單、對齊、連結、圖片、表格（合併／分割、插入刪除列欄、標題列、儲存格底色）、清除格式
+     圖片：點選後出現 [小 25%][中 50%][大 75%][原寸][靠左][置中]，角落可拖拉；寬度一律存成百分比 */
+  var RT_COLORS = ['3d2f20', '深咖啡', '8a5400', '咖啡', 'b3261e', '紅', '2e6a1f', '綠', '1f5fa8', '藍', 'd9730d', '橘'];
+  var RT_MARKS = ['fff3b0', '黃', 'ffd9c2', '橘', 'dff0d8', '綠', 'd9ebff', '藍'];
+  var RT_ZH = {
+    'Bold': '粗體', 'Italic': '斜體', 'Underline': '底線', 'Text color': '文字顏色', 'Background color': '螢光標記', 'Remove color': '移除顏色',
+    'Custom color': '自訂顏色', 'Numbered list': '編號清單', 'Bullet list': '項目清單', 'Align': '對齊', 'Align left': '靠左', 'Align center': '置中',
+    'Align right': '靠右', 'Justify': '左右對齊', 'Insert/edit link': '插入／修改連結', 'Link...': '連結…', 'Link': '連結', 'Open link': '開啟連結', 'Remove link': '移除連結',
+    'Clear formatting': '清除格式', 'Blocks': '標題／內文', 'Font sizes': '字級', 'Font size {0}': '字級 {0}', 'Block {0}': '{0}',
+    'URL': '網址', 'Text to display': '顯示文字', 'Title': '提示文字', 'Open link in...': '開啟方式', 'Current window': '目前視窗', 'New window': '新視窗',
+    'Save': '確定', 'Cancel': '取消', 'Close': '關閉', 'Table': '表格', 'Insert table': '插入表格', 'Table properties': '表格設定', 'Delete table': '刪除表格',
+    'Cell': '儲存格', 'Row': '列', 'Column': '欄', 'Cell properties': '儲存格設定', 'Merge cells': '合併儲存格', 'Split cell': '分割儲存格',
+    'Insert row before': '上方插入列', 'Insert row after': '下方插入列', 'Delete row': '刪除此列', 'Row properties': '列設定',
+    'Insert column before': '左側插入欄', 'Insert column after': '右側插入欄', 'Delete column': '刪除此欄', 'Row header': '標題列', 'Column header': '標題欄',
+    'Cell background color': '儲存格底色', 'Cut row': '剪下列', 'Copy row': '複製列', 'Paste row before': '貼在上方', 'Paste row after': '貼在下方',
+    'Cut column': '剪下欄', 'Copy column': '複製欄', 'Paste column before': '貼在左側', 'Paste column after': '貼在右側',
+    'Width': '寬度', 'Height': '高度', 'Cell spacing': '儲存格間距', 'Cell padding': '儲存格內距', 'Border width': '框線粗細', 'Border color': '框線顏色',
+    'Border style': '框線樣式', 'Caption': '表格標題', 'Show caption': '顯示表格標題', 'Alignment': '對齊', 'Horizontal align': '水平對齊', 'Vertical align': '垂直對齊',
+    'Top': '上', 'Middle': '中', 'Bottom': '下', 'None': '無', 'Left': '靠左', 'Center': '置中', 'Right': '靠右', 'General': '一般', 'Advanced': '進階',
+    'Background color ': '底色', 'Cell type': '儲存格類型', 'Header cell': '標題格', 'Scope': '範圍', 'Row type': '列類型', 'Header': '標題', 'Body': '內容', 'Footer': '頁尾',
+    'Rich Text Area': '課程說明', 'Paragraph': '內文', 'Heading 2': '標題', 'Text': '文字', 'Undo': '復原', 'Redo': '重做',
+    'Insert image': '插入圖片', 'Image': '圖片', 'Columns': '欄數', 'Rows': '列數', 'Black': '黑', 'Solid': '實線', 'Dotted': '點線', 'Dashed': '虛線', 'Double': '雙線',
+    'Press Alt+0 for help': '', 'Accessibility help': '說明', 'Loading...': '載入中…', 'Edit': '編輯', 'Remove': '移除'
+  };
+  (function () {
+    var c = document.createElement('style');
+    c.textContent = '.rt-box{position:relative;border-radius:8px}.rt-box .tox-tinymce{border:1px solid var(--md-outline);border-radius:8px}' +
+      '.rt-box .tox .tox-toolbar__primary{background:#fbf7f1}.rt-box .tox .tox-tbtn--bespoke .tox-tbtn__select-label{width:4.5em}' +
+      '.rt-box .tox .tox-statusbar{display:none}.rt-up{font-size:12px;color:#8a5400;padding:4px 10px}' +
+      '.tox .tox-collection__item-label{white-space:nowrap}';
+    document.head.appendChild(c);
+  })();
+  var RT_CONTENT_CSS = 'body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.75;color:#2b2116;margin:12px 14px}' +
+    'p{margin:0 0 .4em}h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}img{max-width:100%;height:auto}img[data-mce-selected]{outline:2px solid #c98a2b!important;outline-offset:2px}' +
+    'table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border:1px solid #cdbba5!important;padding:6px 10px;vertical-align:top;min-width:2em}th{background:#f3e7d6;font-weight:700}' +
+    'a{color:#1f5fa8}';
+  function loadTiny() {
+    if (window.tinymce) return Promise.resolve(window.tinymce);
+    if (loadTiny.p) return loadTiny.p;
+    return (loadTiny.p = new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = 'vendor/tinymce/tinymce.min.js';
+      sc.onload = function () { window.tinymce.addI18n('zh_TW', RT_ZH); ok(window.tinymce); };
+      sc.onerror = function () { loadTiny.p = null; no(new Error('編輯器載入失敗')); };
       document.head.appendChild(sc);
     }));
   }
-  (function () {
-    var c = document.createElement('style');
-    c.textContent = '.rt-box{border:1px solid var(--md-outline);border-radius:8px;background:#fff}.rt-box .ql-toolbar.ql-snow{border-radius:8px 8px 0 0}' +
-      '.rt-box .ql-toolbar.ql-snow{border:0;border-bottom:1px solid #eadfce;background:#fbf7f1;padding:6px 8px}' +
-      '.rt-box .ql-container.ql-snow{border:0;font:inherit;font-size:15px}.rt-box .ql-editor{min-height:200px;max-height:520px;overflow:auto;line-height:1.75}' +
-      '.rt-box .ql-editor img{max-width:100%;height:auto}.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item::before{content:"內文"}' +
-      '.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before{content:"標題"}' +
-      '.rt-up{font-size:12px;color:#8a5400;padding:4px 10px}' +
-      '.rt-box .ql-editor .ql-size-small{font-size:13px}.rt-box .ql-editor .ql-size-large{font-size:18px}.rt-box .ql-editor .ql-size-huge{font-size:22px}' +
-      '.rt-box .ql-snow .ql-picker.ql-size{width:92px}.rt-box .ql-snow .ql-picker.ql-size .ql-picker-label::before,.rt-box .ql-snow .ql-picker.ql-size .ql-picker-item::before{content:"標準"}' +
-      '.rt-box .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="small"]::before,.rt-box .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="small"]::before{content:"小"}' +
-      '.rt-box .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="large"]::before,.rt-box .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="large"]::before{content:"大"}' +
-      '.rt-box .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="huge"]::before,.rt-box .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="huge"]::before{content:"特大"}' +
-      '.rt-box{position:relative}.rt-box .ql-editor img{cursor:pointer}.rt-box .ql-editor img.rt-sel{outline:2px solid #c98a2b;outline-offset:2px}' +
-      '.rt-img{position:absolute;z-index:20;display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid #e3d2c1;border-radius:10px;box-shadow:0 4px 14px rgba(60,40,10,.15);padding:5px 6px;font-size:12px}' +
-      '.rt-img button{border:0;background:#f6efe5;border-radius:6px;padding:4px 8px;font:inherit;font-size:12px;cursor:pointer;color:#5c3d10}.rt-img button.on{background:#c98a2b;color:#fff}' +
-      '.rt-img .pc{min-width:42px;text-align:center;font-weight:700;color:#8a5400}.rt-img .sep{width:1px;height:18px;background:#eadfce;margin:0 2px}' +
-      '.rt-grip{position:absolute;z-index:21;width:14px;height:14px;background:#c98a2b;border:2px solid #fff;border-radius:3px;cursor:nwse-resize;box-shadow:0 1px 4px rgba(0,0,0,.25)}';
-    document.head.appendChild(c);
-  })();
   function rtEsc(t) { return String(t).replace(/[&<>]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]; }); }
-  function rtFromText(v) {  // 舊的純文字說明：每行一段，網址變連結
+  function rtFromText(v) {  // 舊的純文字說明：每行一段，網址變連結；舊編輯器（Quill）的字級、對齊 class 換成樣式
     v = String(v || '');
-    if (/^\s*</.test(v)) return v;
-    return v.split(/\r?\n/).map(function (l) { return '<p>' + (rtEsc(l).replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank">' + u + '</a>'; }) || '<br>') + '</p>'; }).join('');
+    if (!/^\s*</.test(v)) {
+      return v.split(/\r?\n/).map(function (l) { return '<p>' + (rtEsc(l).replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank">' + u + '</a>'; }) || '<br>') + '</p>'; }).join('');
+    }
+    if (!/ql-(size|align)-/.test(v)) return v;
+    var d = document.createElement('div'); d.innerHTML = v;
+    var SZ = { small: '13px', large: '18px', huge: '22px' };
+    [].forEach.call(d.querySelectorAll('[class*="ql-"]'), function (el) {
+      [].slice.call(el.classList).forEach(function (k) {
+        var m = k.match(/^ql-size-(\w+)$/); if (m && SZ[m[1]]) el.style.fontSize = SZ[m[1]];
+        m = k.match(/^ql-align-(\w+)$/); if (m) el.style.textAlign = m[1];
+        if (/^ql-/.test(k)) el.classList.remove(k);
+      });
+      if (!el.className) el.removeAttribute('class');
+    });
+    return d.innerHTML;
   }
   function rtUpload(file) {
     if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return Promise.reject(new Error('只支援 PNG、JPG、GIF、WebP 圖片'));
@@ -745,105 +772,89 @@
       return CFG.url + '/storage/v1/object/public/course-images/' + path;
     });
   }
+  function rtImgPct(ed, img) {  // 角落拖拉後：像素寬度換成佔內容寬度的百分比
+    var box = img.closest('td,th') || ed.getBody(), cs = box.ownerDocument.defaultView.getComputedStyle(box);
+    var full = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = img.getBoundingClientRect().width;
+    var pc = Math.max(10, Math.min(100, Math.round(w / full * 100)));
+    img.removeAttribute('height'); img.style.height = ''; img.style.width = '';
+    if (pc >= 100) img.removeAttribute('width'); else img.setAttribute('width', pc + '%');
+  }
+  var rtEd = null;
   function rtMount() {
     var ta = document.querySelector('textarea[data-c="description"]');
+    if (rtEd && !document.body.contains(rtEd.getElement && rtEd.getElement() || document.body)) { try { rtEd.remove(); } catch (er) { /* 已移除 */ } rtEd = null; }
     if (!ta || ta.dataset.rt) return;
     ta.dataset.rt = '1'; ta.style.display = 'none';
-    var box = document.createElement('div'); box.className = 'rt-box'; box.innerHTML = '<div class="rt-ed"></div>';
+    var box = document.createElement('div'); box.className = 'rt-box'; box.innerHTML = '<textarea class="rt-ed"></textarea>';
     var lab = ta.closest('label'); if (lab) lab.after(box); else ta.parentNode.insertBefore(box, ta.nextSibling);  // 放在 label 外面，點擊才不會被轉給隱藏的 textarea
-    loadQuill().then(function (Q) {
-      if (!document.body.contains(ta)) return;
-      var q = new Q(box.querySelector('.rt-ed'), { theme: 'snow', placeholder: '輸入課程說明；可貼上圖片或網址',
-        modules: { toolbar: { container: [[{ header: [false, 2] }, { size: ['small', false, 'large', 'huge'] }], ['bold', 'italic', 'underline'], [{ color: RT_COLORS }, { background: RT_MARKS }],
-          [{ list: 'ordered' }, { list: 'bullet' }, { align: [] }], ['link', 'image'], ['clean']],
-          handlers: { image: function () {
-            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
-            inp.onchange = function () { if (inp.files[0]) rtInsert(q, inp.files[0]); }; inp.click();
-          } } } } });
-      q.clipboard.dangerouslyPasteHTML(rtFromText(ta.value));
-      var sync = function () {
-        var html = q.root.innerHTML;
-        ta.value = q.getText().trim() || /<img/.test(html) ? html : '';
+    var host = box.querySelector('.rt-ed'); host.value = rtFromText(ta.value);
+    loadTiny().then(function (tm) {
+      if (!document.body.contains(host)) return;
+      var sync = function (ed) {
+        var html = ed.getContent(), txt = ed.getContent({ format: 'text' }).trim();
+        ta.value = txt || /<(img|table)/.test(html) ? html : '';
         ta.dispatchEvent(new Event('input', { bubbles: true }));
       };
-      q.on('text-change', function () {
-        var pend = [].filter.call(q.root.querySelectorAll('img'), function (im) { return /^data:/.test(im.getAttribute('src') || '') && !im.dataset.up; });
-        pend.forEach(function (im) {  // 貼上或拖曳進來的圖片：先上傳，再換成網址
-          im.dataset.up = '1';
-          fetch(im.src).then(function (r) { return r.blob(); }).then(function (b) { return rtUpload(new File([b], 'paste', { type: b.type })); })
-            .then(function (u) { im.setAttribute('src', u); sync(); }, function (er) { im.remove(); window.toast(er.message); sync(); });
-        });
-        sync();
-      });
-      [].forEach.call(box.querySelectorAll('.ql-toolbar button, .ql-toolbar .ql-picker'), function (b) {
-        var T = { 'ql-size': '字級', 'ql-bold': '粗體', 'ql-italic': '斜體', 'ql-underline': '底線', 'ql-link': '連結', 'ql-image': '插入圖片', 'ql-clean': '清除格式', 'ql-color': '文字顏色', 'ql-background': '螢光標記', 'ql-align': '對齊', 'ql-header': '標題／內文' };
-        Object.keys(T).forEach(function (k) { if (b.classList.contains(k)) b.title = T[k]; });
-        if (b.classList.contains('ql-list')) b.title = b.value === 'ordered' ? '編號清單' : '項目清單';
-      });
-      box._q = q;
-      rtImageTools(q, box, sync);
-    }, function (er) { ta.style.display = ''; box.remove(); window.toast(er.message + '，先用純文字輸入'); });
-  }
-  // 圖片大小與位置：點一下圖片 → [25%][50%][75%][原寸]、目前百分比、[靠左][置中]，右下角可拖拉；寬度存成百分比（width="62%"）
-  function rtImageTools(q, box, sync) {
-    var sel = null, bar = null, grip = null, Q = window.Quill;
-    function pctOf(img) { var w = img.getAttribute('width'); return /%$/.test(w || '') ? parseInt(w, 10) : 100; }
-    function close() { if (sel) sel.classList.remove('rt-sel'); sel = null; if (bar) bar.remove(); if (grip) grip.remove(); bar = grip = null; }
-    function place() {
-      if (!sel || !bar) return;
-      var br = box.getBoundingClientRect(), r = sel.getBoundingClientRect(), vr = q.root.getBoundingClientRect();
-      var bottom = Math.min(r.bottom, vr.bottom - 4);  // 圖片比編輯區高時，拖拉點與工具列固定在看得到的底部
-      grip.style.left = (Math.min(r.right, vr.right - 12) - br.left - 9) + 'px'; grip.style.top = (bottom - br.top - 9) + 'px';
-      bar.style.left = Math.max(6, r.left - br.left) + 'px'; bar.style.top = (bottom - br.top + 8) + 'px';
-      grip.style.display = r.bottom < vr.top + 10 ? 'none' : '';
-      var pc = pctOf(sel); bar.querySelector('.pc').textContent = pc + '%';
-      [].forEach.call(bar.querySelectorAll('[data-w]'), function (b) { b.classList.toggle('on', +b.getAttribute('data-w') === pc); });
-      var al = (sel.closest('p,h2,li') || {}).className || '';
-      bar.querySelector('[data-al="left"]').classList.toggle('on', !/ql-align-center/.test(al));
-      bar.querySelector('[data-al="center"]').classList.toggle('on', /ql-align-center/.test(al));
-    }
-    function setW(pc) {
-      pc = Math.max(10, Math.min(100, Math.round(pc)));
-      if (pc >= 100) sel.removeAttribute('width'); else sel.setAttribute('width', pc + '%');
-      q.update('user'); sync(); place();
-    }
-    function open(img) {
-      close(); sel = img; img.classList.add('rt-sel');
-      bar = document.createElement('div'); bar.className = 'rt-img';
-      bar.innerHTML = '大小 <button type="button" data-w="25">小 25%</button><button type="button" data-w="50">中 50%</button><button type="button" data-w="75">大 75%</button><button type="button" data-w="100">原寸</button>' +
-        '<span class="pc"></span><span class="sep"></span>位置 <button type="button" data-al="left">靠左</button><button type="button" data-al="center">置中</button>';
-      grip = document.createElement('div'); grip.className = 'rt-grip'; grip.title = '拖拉調整大小';
-      var ir = img.getBoundingClientRect(), vr0 = q.root.getBoundingClientRect();  // 讓圖片底部捲進編輯區
-      if (ir.bottom > vr0.bottom && ir.height < vr0.height) q.root.scrollTop += ir.bottom - vr0.bottom + 12;
-      box.appendChild(bar); box.appendChild(grip); place();
-      bar.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
-      bar.addEventListener('click', function (ev) {
-        var b = ev.target.closest('button'); if (!b || !sel) return;
-        if (b.hasAttribute('data-w')) setW(+b.getAttribute('data-w'));
-        else {
-          var blot = Q.find(sel), at = blot ? blot.offset(q.scroll) : null;
-          if (at != null) q.formatLine(at, 1, 'align', b.getAttribute('data-al') === 'center' ? 'center' : false, 'user');
-          sync(); setTimeout(place, 0);
+      return tm.init({
+        target: host, base_url: new URL('vendor/tinymce', location.href).href.replace(/\/$/, ''), suffix: '.min', language: 'zh_TW',
+        promotion: false, branding: false, menubar: false, statusbar: false, contextmenu: false,
+        plugins: 'lists link table autoresize', min_height: 280, max_height: 640, autoresize_bottom_margin: 20,
+        toolbar: 'blocks fontsize | bold italic underline | forecolor backcolor | numlist bullist align | link rtimage table | removeformat',
+        toolbar_mode: 'wrap',
+        block_formats: '內文=p; 標題=h2', font_size_formats: '小=13px 標準=15px 大=18px 特大=22px',
+        color_map_foreground: RT_COLORS, color_map_background: RT_MARKS, custom_colors: false, color_cols: 6,
+        link_default_target: '_blank', link_target_list: false, link_title: false, link_assume_external_targets: 'https',
+        table_toolbar: 'tablerowheader tablecellbackgroundcolor | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol | tablemergecells tablesplitcells | tabledelete',
+        table_default_attributes: {}, table_default_styles: { 'border-collapse': 'collapse', width: '100%' }, table_sizing_mode: 'relative', table_header_type: 'sectionCells',
+        table_appearance_options: false, table_advtab: false, table_cell_advtab: false, table_row_advtab: false, table_style_by_css: true,
+        table_cell_background_color_map: RT_MARKS.concat(['f3e7d6', '標題色', 'eeeeee', '灰']),
+        object_resizing: 'img', image_advtab: false, paste_data_images: true, automatic_uploads: true, browser_spellcheck: true,
+        images_upload_handler: function (bi) { return rtUpload(new File([bi.blob()], bi.filename(), { type: bi.blob().type })); },
+        valid_elements: 'p[style],br,h2[style],strong/b,em/i,u,span[style],a[href|target|rel],ol[style],ul[style],li[style],img[src|alt|width|style],' +
+          'table[style],thead,tbody,tfoot,tr[style],th[style|colspan|rowspan|scope],td[style|colspan|rowspan],colgroup,col[style|span]',
+        valid_styles: { '*': 'color,background-color,font-size,text-align,vertical-align,width,border-collapse,display,margin-left,margin-right,float' },
+        content_style: RT_CONTENT_CSS,
+        setup: function (ed) {
+          ed.ui.registry.addButton('rtimage', { icon: 'image', tooltip: '插入圖片', onAction: function () {
+            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
+            inp.onchange = function () {
+              var f = inp.files[0]; if (!f) return;
+              window.toast('圖片上傳中…');
+              rtUpload(f).then(function (u) { ed.insertContent('<img src="' + u + '" alt="">'); window.toast('已插入圖片'); }, function (er) { window.toast(er.message); });
+            };
+            inp.click();
+          } });
+          var isImg = function (n) { return n && n.nodeName === 'IMG'; };
+          var pcOf = function (n) { var w = n.getAttribute('width'); return /%$/.test(w || '') ? parseInt(w, 10) : 100; };
+          [[25, '小 25%'], [50, '中 50%'], [75, '大 75%'], [100, '原寸']].forEach(function (x) {
+            ed.ui.registry.addToggleButton('rtw' + x[0], { text: x[1], onAction: function () {
+              var n = ed.selection.getNode(); if (!isImg(n)) return;
+              n.removeAttribute('height'); n.style.width = ''; n.style.height = '';
+              if (x[0] >= 100) n.removeAttribute('width'); else n.setAttribute('width', x[0] + '%');
+              ed.nodeChanged(); ed.undoManager.add(); sync(ed);
+            }, onSetup: function (api) {
+              var f = function () { var n = ed.selection.getNode(); api.setActive(isImg(n) && pcOf(n) === x[0]); };
+              f(); ed.on('NodeChange', f); return function () { ed.off('NodeChange', f); };
+            } });
+          });
+          [['left', '靠左', 'JustifyLeft'], ['center', '置中', 'JustifyCenter']].forEach(function (x) {
+            ed.ui.registry.addToggleButton('rta' + x[0], { text: x[1], onAction: function () { ed.execCommand(x[2]); sync(ed); },
+              onSetup: function (api) {
+                var f = function () { api.setActive(ed.queryCommandState(x[2])); };
+                f(); ed.on('NodeChange', f); return function () { ed.off('NodeChange', f); };
+              } });
+          });
+          ed.ui.registry.addContextToolbar('rtimg', { predicate: isImg, items: 'rtw25 rtw50 rtw75 rtw100 | rtaleft rtacenter', position: 'node', scope: 'node' });
+          ed.on('ObjectResized', function (ev) { if (isImg(ev.target)) { rtImgPct(ed, ev.target); ed.nodeChanged(); sync(ed); } });
+          ed.on('init', function () {
+            box._ed = ed;
+            var tl = { 'Blocks': '標題／內文', 'Font sizes': '字級' };
+            [].forEach.call(box.querySelectorAll('[aria-label]'), function (b) { var k = b.getAttribute('aria-label'); if (tl[k]) b.title = tl[k]; });
+          });
+          ed.on('input change undo redo ExecCommand SetContent', function () { sync(ed); });
         }
-      });
-      grip.addEventListener('mousedown', function (ev) {
-        ev.preventDefault(); ev.stopPropagation();
-        var full = q.root.clientWidth - 30, x0 = ev.clientX, w0 = sel.getBoundingClientRect().width;
-        function mv(e2) { var pc = (w0 + e2.clientX - x0) / full * 100; pc = Math.max(10, Math.min(100, pc)); sel.setAttribute('width', Math.round(pc) + '%'); place(); }
-        function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); setW(pctOf(sel)); }
-        document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
-      });
-    }
-    q.root.addEventListener('click', function (ev) { if (ev.target.tagName === 'IMG') open(ev.target); else close(); });
-    q.root.addEventListener('scroll', place);
-    q.on('text-change', function () { if (sel && !q.root.contains(sel)) close(); else place(); });
-    document.addEventListener('mousedown', function (ev) { if (sel && !box.contains(ev.target)) close(); }, true);
-    window.addEventListener('resize', place);
-  }
-  function rtInsert(q, file) {
-    var at = (q.getSelection(true) || { index: q.getLength() }).index;
-    window.toast('圖片上傳中…');
-    rtUpload(file).then(function (u) { q.insertEmbed(at, 'image', u, 'user'); q.setSelection(at + 1); window.toast('已插入圖片'); }, function (er) { window.toast(er.message); });
+      }).then(function (eds) { rtEd = eds && eds[0]; });
+    }).catch(function (er) { ta.style.display = ''; box.remove(); window.toast((er && er.message || '編輯器載入失敗') + '，先用純文字輸入'); });
   }
   var rtRenderForm0 = window.renderForm;
   if (rtRenderForm0) window.renderForm = function () { var r = rtRenderForm0.apply(this, arguments); rtMount(); return r; };

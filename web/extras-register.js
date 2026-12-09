@@ -106,6 +106,9 @@
   var css = document.createElement('style');
   css.textContent = '.ct-desc.rt{white-space:normal;line-height:1.8}.ct-desc.rt p{margin:0 0 .4em}.ct-desc.rt h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}' +
     '.ct-desc.rt img{max-width:100%;height:auto;border-radius:8px;margin:6px 0}.ct-desc.rt ol,.ct-desc.rt ul{margin:.2em 0 .6em;padding-left:1.6em}' +
+    '.ct-desc.rt .rt-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0}.ct-desc.rt table{border-collapse:collapse;width:100%;min-width:420px}' +
+    '.ct-desc.rt td,.ct-desc.rt th{border:1px solid #cdbba5;padding:6px 10px;vertical-align:top;text-align:left}.ct-desc.rt th{background:#f3e7d6;font-weight:700}' +
+    '.ct-desc.rt img[style*="margin-left: auto"]{display:block}' +
     '.ct-desc.rt .ql-size-small{font-size:13px}.ct-desc.rt .ql-size-large{font-size:18px}.ct-desc.rt .ql-size-huge{font-size:22px}.ct-desc.rt .ql-align-center{text-align:center}.ct-desc.rt .ql-align-right{text-align:right}.ct-desc.rt .ql-align-justify{text-align:justify}.ct-desc.rt a{word-break:break-all}';
   document.head.appendChild(css);
   var purify = null;
@@ -123,8 +126,12 @@
       if (!/^\s*</.test(raw)) return;
       el.textContent = '';
       loadPurify().then(function (P) {
-        el.innerHTML = P.sanitize(raw, { ALLOWED_TAGS: ['p', 'br', 'h2', 'strong', 'b', 'em', 'i', 'u', 'span', 'a', 'ol', 'ul', 'li', 'img'],
-          ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class', 'style', 'width'] });
+        el.innerHTML = P.sanitize(raw, { ALLOWED_TAGS: ['p', 'br', 'h2', 'strong', 'b', 'em', 'i', 'u', 'span', 'a', 'ol', 'ul', 'li', 'img',
+            'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col'],
+          ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class', 'style', 'width', 'colspan', 'rowspan', 'scope', 'span'] });
+        [].forEach.call(el.querySelectorAll('table'), function (t) {  // 表格太寬時可左右滑動
+          var w = document.createElement('div'); w.className = 'rt-tw'; t.parentNode.insertBefore(w, t); w.appendChild(t);
+        });
         [].forEach.call(el.querySelectorAll('a'), function (a) { a.target = '_blank'; a.rel = 'noopener'; });
         el.classList.add('rt');
       }, function () { el.textContent = raw.replace(/<[^>]+>/g, ' '); });
