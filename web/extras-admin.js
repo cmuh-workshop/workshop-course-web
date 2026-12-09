@@ -1413,18 +1413,138 @@
     };
   });
 
-  /* ---------- 查詢學員：出席與時數轉換前，列出報名紀錄 ---------- */
-  var recordCard0 = window.recordCard;
+  /* ---------- 查詢學員紀錄 v2（12/9）：名冊資料、登入狀態（可解除鎖定）、每門課出席／問卷／時數，點課程直接開啟 ---------- */
+  (function () {
+    var c = document.createElement('style');
+    c.textContent = '.rec2 .who{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}.rec2 .who b{font-size:18px}' +
+      '.rec2 .chips{display:flex;gap:6px;flex-wrap:wrap}.rec2 .chip3{font-size:12.5px;padding:3px 10px;border-radius:999px;background:#efe9e1;color:#5c4a3a}' +
+      '.rec2 .chip3.ok{background:#e3f1ea;color:#0f5c4a}.rec2 .chip3.bad{background:#fbe4e0;color:#9a2a1e}' +
+      '.rec2 table td{vertical-align:top}.rec2 .go{all:unset;cursor:pointer;color:#0c447c;font-weight:700}.rec2 .go:hover{text-decoration:underline}' +
+      '.rec2 .ss{font-size:12.5px;color:#5f5243;line-height:1.7}.rec2 .yr{display:flex;gap:10px;flex-wrap:wrap}.rec2 .yr span{background:var(--md-surface-container-low);border-radius:12px;padding:6px 12px;font-size:13px}';
+    document.head.appendChild(c);
+  })();
   window.recordCard = function () {
-    var html = recordCard0.apply(this, arguments), r = S.rec;
-    if (r && r.regs) {
-      html = html.replace('<div class="small muted">有報名紀錄，但還沒有出席紀錄</div>',
-        '<div class="table-wrap"><table><thead><tr><th>上課日期</th><th>課程</th><th>報名狀態</th></tr></thead><tbody>' +
-        (r.regs.length ? r.regs.map(function (x) { return '<tr><td class="small">' + e(x.date || '—') + '</td><td>' + e(x.title) + '<div class="small muted">' + e(x.course_id) + '</div></td><td>' + e(window.REG_STATUS[x.status] || x.status) + '</td></tr>'; }).join('')
-          : '<tr><td colspan="3" class="muted">沒有報名紀錄</td></tr>') + '</tbody></table></div><div class="small muted">出席與時數紀錄轉換後會顯示在這裡。</div>');
+    var r = S.rec2;
+    var head = '<div class="row" style="justify-content:space-between;align-items:center"><h2 style="font-size:17px;margin:0">查詢學員紀錄</h2><button class="btn sm ghost" data-act="wcpPanelClose" data-p="showRec">✕ 關閉</button></div>' +
+      '<form class="row" id="rec2-f" style="gap:8px"><input type="text" id="rec-emp" placeholder="員工代號" value="' + e(S.recEmp || '') + '" style="max-width:180px" autocomplete="off">' +
+      '<button class="btn sm primary" type="submit">查詢</button>' + (r || S.rec2Err ? '<button class="btn sm" type="button" data-act="wcpRecClear">清除</button>' : '') + '</form>';
+    var body = '';
+    if (S.rec2Busy) body = '<p class="muted">查詢中…</p>';
+    else if (S.rec2Err) body = '<div class="alert err">' + e(S.rec2Err) + '</div>';
+    else if (r) {
+      var P = r.pin || {}, chip = function (t, k) { return '<span class="chip3 ' + (k || '') + '">' + e(t) + '</span>'; };
+      var chips = (r.in_roster ? (r.active ? chip('全院名冊：在職', 'ok') : chip('全院名冊：已停用', 'bad')) : chip('不在全院名冊', 'bad')) +
+        (r.job ? chip(r.job.replace(/（.*$/, '')) : '') +
+        chip(P.roster ? '有身分證後四碼' : '沒有身分證後四碼', P.roster ? 'ok' : (P.on ? 'bad' : '')) +
+        (P.temp ? chip('臨時登入碼（' + (P.temp_at || '') + '）', 'ok') : '') +
+        (P.locked ? chip('登入鎖定中', 'bad') + '<button class="btn sm" data-act="wcpRecUnlock" data-id="' + e(r.emp_id) + '">解除鎖定</button>' : P.fails ? chip('錯誤 ' + P.fails + ' 次') : '');
+      var regs = r.regs || [], yrs = {};
+      var rows = regs.map(function (x) {
+        var ss = x.sessions || [], first = ss.map(function (s) { return s.date || ''; }).filter(String).sort()[0] || '';
+        var got = 0;
+        var det = ss.map(function (s) {
+          var att = s.qualified ? '✅ 出席合格' : s.check_in ? (s.att_final ? '⚠ 未達 80%' : '已簽到') : (first && s.date && s.date < new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) ? '❌ 未出席' : '—');
+          var hours = s.qualified && s.survey_done ? Number(s.hours) || 0 : 0; got += hours;
+          return (ss.length > 1 ? '第 ' + (s.seq || '') + ' 單元 ' : '') + e(s.date || '') + '：' + att + (s.check_in ? '（' + e(String(s.check_in).slice(11)) + (s.check_out ? '–' + e(String(s.check_out).slice(11)) : '') + '）' : '') +
+            (s.qualified ? (s.survey_done ? '．問卷已填' : '．<b style="color:#a65f00">問卷未填</b>') : '');
+        }).join('<br>');
+        if (got && first) { var y = first.slice(0, 4); yrs[y] = (yrs[y] || 0) + got; }
+        return '<tr><td class="small">' + e(first || '—') + '</td><td><button class="go" data-open="' + e(x.course_id) + '">' + e(x.title) + '</button><div class="small muted">' + e(x.course_id) + '</div></td>' +
+          '<td>' + e(window.REG_STATUS[x.status] || x.status) + (x.status === 'waitlisted' && x.waitlist_no ? ' ' + x.waitlist_no : '') + '</td>' +
+          '<td class="ss">' + (det || '—') + '</td><td>' + (got ? '<b>' + got + '</b> 小時' : '—') + '</td></tr>';
+      }).join('');
+      var ys = Object.keys(yrs).sort().reverse();
+      body = '<div class="who"><b>' + e(r.name) + '</b><span class="muted">' + e([r.emp_id, r.unit, r.title].filter(Boolean).join('．')) + '</span></div><div class="chips">' + chips + '</div>' +
+        (ys.length ? '<div class="yr">' + ys.map(function (y) { return '<span>' + y + ' 年核給 <b>' + yrs[y] + '</b> 小時</span>'; }).join('') + '</div>' : '') +
+        '<div class="table-wrap"><table><thead><tr><th>上課日期</th><th>課程</th><th>報名狀態</th><th>出席與問卷</th><th>時數</th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="5" class="muted">沒有報名紀錄</td></tr>') + '</tbody></table></div>' +
+        '<p class="small muted" style="margin:0">時數＝出席達表定 80% 且填完該單元問卷；點課程名稱可直接開啟該課程。</p>';
     }
-    return html;
+    return '<div class="card stack rec2" id="wcp-rec">' + head + body + '</div>';
   };
+  function recFind() {
+    var v = ($('rec-emp') || {}).value; v = String(v || '').trim();
+    if (!v) { window.toast('請輸入員工代號'); return; }
+    S.recEmp = v; S.rec2 = null; S.rec2Err = ''; S.rec2Busy = true; window.renderList();
+    A.rpc('admin_lg_learner2', { p_emp: v }).then(function (r) { S.rec2Busy = false; S.rec2 = r; window.renderList(); },
+      function (er) { S.rec2Busy = false; S.rec2Err = er.message || '查詢失敗'; window.renderList(); });
+  }
+  document.addEventListener('submit', function (ev) { if (ev.target && ev.target.id === 'rec2-f') { ev.preventDefault(); recFind(); } }, true);
+
+  /* ---------- 課程列表上方的面板（全院名單、舊系統匯入、查詢學員、寄信設定）：一次開一個、有關閉鍵、開啟時捲到面板、Esc 關閉 ---------- */
+  var PANELS = { staffImport: 'showRoster', wcpLegacy: 'showLegacy', toggleRec: 'showRec', toggleMail: 'showMail' };
+  var PANEL_ID = { showRoster: 'wcp-roster', showLegacy: 'wcp-legacy', showRec: 'wcp-rec', showMail: 'wcp-mail' };
+  function panelOnly(keep) { Object.keys(PANEL_ID).forEach(function (k) { if (k !== keep) S[k] = false; }); }
+  function panelFocus(k) {
+    setTimeout(function () { var el = document.getElementById(PANEL_ID[k]) || (k === 'showMail' && document.querySelector('.mail2')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.topbar2 [data-act]'); if (!b) return;
+    var k = PANELS[b.getAttribute('data-act')]; if (!k) return;
+    if (!S[k]) { panelOnly(k); panelFocus(k); }  // 即將開啟：先關掉其他面板（舊的處理會把它切換成開啟）
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act="wcpPanelClose"],[data-act="wcpRecClear"],[data-act="wcpRecUnlock"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var act = b.getAttribute('data-act');
+    if (act === 'wcpPanelClose') { S[b.getAttribute('data-p')] = false; window.renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (act === 'wcpRecClear') { S.rec2 = null; S.rec2Err = ''; S.recEmp = ''; window.renderList(); }
+    else A.rpc('admin_lg_pin_unlock', { p_emp: b.getAttribute('data-id') }).then(function () { window.toast('已解除鎖定'); recFind(); }, function (er) { window.showError(er); });
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || S.view !== 'list') return;
+    var open = Object.keys(PANEL_ID).filter(function (k) { return S[k]; });
+    if (open.length && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.value)) {
+      open.forEach(function (k) { S[k] = false; }); window.renderList();
+    }
+  });
+  // 寄信設定卡：加上 id 與關閉鍵
+  var mailCard1 = window.mailCard;
+  window.mailCard = function () {
+    var h = mailCard1.apply(this, arguments);
+    return h.replace('<div class="card stack mail2">', '<div class="card stack mail2" id="wcp-mail">')
+      .replace('<button class="btn sm" data-act="mailCfgReload">重新整理</button></div>', '<button class="btn sm" data-act="mailCfgReload">重新整理</button><button class="btn sm ghost" data-act="wcpPanelClose" data-p="showMail">✕ 關閉</button></div>');
+  };
+
+  /* ---------- 瀏覽器「上一頁／下一頁」：課程列表 ↔ 課程（含分頁）↔ 編輯表單 ---------- */
+  (function () {
+    var popping = false, lastKey = '';
+    function key() {
+      if (S.view === 'course' && S.detail) return 'course|' + S.detail.course.course_id + '|' + (S.tab || 'overview');
+      if (S.view === 'form') return 'form|' + ((S.form && S.form.course_id) || 'new');
+      if (S.view === 'list') return 'list';
+      return '';
+    }
+    function sync() {
+      var k = key(); if (!k || k === lastKey) return;
+      var st0 = { wcp: k };
+      if (popping || !lastKey) history.replaceState(st0, ''); else history.pushState(st0, '');
+      lastKey = k; popping = false;
+    }
+    var render0 = window.render;
+    window.render = function () { var r = render0.apply(this, arguments); try { sync(); } catch (er) { /* 不影響畫面 */ } return r; };
+    var rc0 = window.renderCourse;
+    window.renderCourse = function () { var r = rc0.apply(this, arguments); try { sync(); } catch (er) { /* 不影響畫面 */ } return r; };
+    var rl0 = window.renderList;
+    window.renderList = function () { var r = rl0.apply(this, arguments); try { sync(); } catch (er) { /* 不影響畫面 */ } return r; };
+    window.addEventListener('popstate', function (ev) {
+      var k = ev.state && ev.state.wcp; if (!k || S.view === 'login') return;
+      if (S.view === 'form') {  // 編輯中按上一頁：不離開，避免沒存的修改不見
+        history.pushState({ wcp: lastKey }, '');
+        window.toast('編輯尚未儲存：請按右上「儲存修改」或「取消」離開');
+        return;
+      }
+      var p = k.split('|');
+      popping = true;
+      if (p[0] === 'list') { S.view = 'list'; window.loadList(); }
+      else if (p[0] === 'course') {
+        if (S.view === 'course' && S.detail && S.detail.course.course_id === p[1]) {
+          var tb = document.querySelector('[data-tab="' + p[2] + '"]');
+          if (tb) tb.click(); else { S.tab = p[2]; window.renderCourse(); }
+        } else window.openCourse(p[1]);
+      } else popping = false;
+    });
+  })();
 
   /* ---------- 講師準備、互動紀錄匯出：搶在舊版的點擊處理之前（捕獲階段） ---------- */
   document.addEventListener('click', function (ev) {
