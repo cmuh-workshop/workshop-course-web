@@ -1132,7 +1132,12 @@
   function roLoad() {
     return A.rpc('admin_lg_roster_status', {}).then(function (x) { RO.st = x; if (S.view === 'list') window.renderList(); }, function () { /* 不擋列表 */ });
   }
-  function roLic(v) { return String(v || '').split(/[:：]/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '無'; }); }
+  // 執登職類欄的格式是「執照名稱:登記日期」，可能有多組；去掉日期與「無」
+  function roLic(v) {
+    return String(v || '').split(/[:：\n;；,，、|]/).map(function (x) { return x.trim(); })
+      .filter(function (x) { return x && x !== '無' && !/^\d{3,4}[-\/.]\d{1,2}[-\/.]\d{1,2}$/.test(x); })
+      .filter(function (x, i, a) { return a.indexOf(x) === i; });
+  }
   function roJob(lics, employ) {  // 任何一張醫師執照就算醫師
     if (lics.some(function (l) { return /醫師執照/.test(l); })) return '醫師';
     if (lics.some(function (l) { return /護理師|護士|助產/.test(l); })) return '護理';
