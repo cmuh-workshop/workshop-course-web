@@ -727,7 +727,7 @@
     document.head.appendChild(c);
   })();
   var RT_CONTENT_CSS = 'body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.75;color:#2b2116;margin:12px 14px}' +
-    'p{margin:0 0 .4em}h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}img{max-width:100%;height:auto}img[data-mce-selected]{outline:2px solid #c98a2b!important;outline-offset:2px}' +
+    'p{margin:0 0 .4em}h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}h3{font-size:16px;margin:.5em 0 .3em;color:#3d2f20}img{max-width:100%;height:auto}img[data-mce-selected]{outline:2px solid #c98a2b!important;outline-offset:2px}' +
     'table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border:1px solid #cdbba5!important;padding:6px 10px;vertical-align:top;min-width:2em}th{background:#f3e7d6;font-weight:700}' +
     'a{color:#1f5fa8}';
   function loadTiny() {
@@ -801,7 +801,7 @@
         plugins: 'lists link table autoresize', min_height: 280, max_height: 640, autoresize_bottom_margin: 20,
         toolbar: 'blocks fontsize | bold italic underline | forecolor backcolor | numlist bullist align | link rtimage table | removeformat',
         toolbar_mode: 'wrap',
-        block_formats: '內文=p; 標題=h2', font_size_formats: '小=13px 標準=15px 大=18px 特大=22px',
+        block_formats: '內文=p; 標題=h2; 小標題=h3', font_size_formats: '小=13px 標準=15px 大=18px 特大=22px',
         color_map_foreground: RT_COLORS, color_map_background: RT_MARKS, custom_colors: false, color_cols: 6,
         link_default_target: '_blank', link_target_list: false, link_title: false, link_assume_external_targets: 'https',
         table_toolbar: 'tablerowheader tablecellbackgroundcolor | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol | tablemergecells tablesplitcells | tabledelete',
@@ -810,7 +810,7 @@
         table_cell_background_color_map: RT_MARKS.concat(['f3e7d6', '標題色', 'eeeeee', '灰']),
         object_resizing: 'img', image_advtab: false, paste_data_images: true, automatic_uploads: true, browser_spellcheck: true,
         images_upload_handler: function (bi) { return rtUpload(new File([bi.blob()], bi.filename(), { type: bi.blob().type })); },
-        valid_elements: 'p[style],br,h2[style],strong/b[style],em/i[style],u[style],span[style],a[href|target|rel|style],ol[style],ul[style],li[style],img[src|alt|width|style],' +
+        valid_elements: 'p[style],br,h2[style],h3[style],strong/b[style],em/i[style],u[style],span[style],a[href|target|rel|style],ol[style],ul[style],li[style],img[src|alt|width|style],' +
           'table[style],thead,tbody,tfoot,tr[style],th[style|colspan|rowspan|scope],td[style|colspan|rowspan],colgroup,col[style|span]',
         valid_styles: { '*': 'color,background-color,font-size,text-align,vertical-align,width,border-collapse,display,margin-left,margin-right,float' },
         content_style: RT_CONTENT_CSS,
