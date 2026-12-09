@@ -79,8 +79,8 @@
 
   var API = {};
   API.pub_captcha = function () { return learner('captcha').then(function (r) { return { id: r.id, svg: r.svg }; }); };
-  API.pub_login = function (empId, name, email, capId, capAnswer) {
-    return learner('login', { emp_id: empId, name: name, email: email, cap_id: capId, cap_answer: capAnswer }).then(function (r) {
+  API.pub_login = function (empId, name, email, capId, capAnswer, pin) {
+    return learner('login', { emp_id: empId, name: name, email: email, cap_id: capId, cap_answer: capAnswer, pin: pin || '' }).then(function (r) {
       return { emp_id: r.emp_id, name: r.name, email: r.email || '', unit: r.unit || '', title: r.title || '', job: r.job || '', verified: !!r.verified, token: r.token };
     });
   };
@@ -282,8 +282,8 @@
     if (!r || r.ok === false) throw err((r && r.code) || 'ERROR', (r && r.message) || '簽到失敗，請洽承辦人', r && r.details);
     return r;
   }
-  API.pub_checkin = function (s, m, t, empId, name) {
-    return rpc('checkin_scan', { p_session: s, p_mode: m, p_tok: t, p_emp: empId, p_name: name }).then(ckResult);
+  API.pub_checkin = function (s, m, t, empId, name, pin) {
+    return rpc('checkin_scan', { p_session: s, p_mode: m, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(ckResult);
   };
   API.pub_walkin = function (s, m, t, input) {
     return rpc('checkin_walkin', { p_session: s, p_mode: m, p_tok: t, p: input || {} }).then(ckResult);
@@ -407,6 +407,33 @@
   window.google = window.google || {};
   window.google.script = { run: runner(null, null), url: null };
   window.WCP_API = API; // 新功能（即時名額等）直接用
+  /* ---------- 身分證後四碼：承辦人開啟驗證時，登入與簽到表單多一欄（不記在手機上） ---------- */
+  try { window.WCP_PIN_ON = localStorage.getItem('wcp_pin_on') === '1'; } catch (e) { window.WCP_PIN_ON = false; }
+  function pinField() {
+    return '<label class="f wcp-pin"><span>身分證後四碼</span><input type="password" name="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例如：1234">' +
+      '<small class="muted" style="font-size:12px">保護您的報名資料；沒有身分證資料（院外、新進）請洽承辦人取得登入碼</small></label>';
+  }
+  function addPinFields() {
+    if (!window.WCP_PIN_ON) return;
+    ['login-form', 'who'].forEach(function (id) {
+      var f = document.getElementById(id); if (!f || f.querySelector('input[name=pin]')) return;
+      var at = f.querySelector('input[name=name]'); at = at && at.closest('label');
+      if (at) at.insertAdjacentHTML('afterend', pinField());
+    });
+  }
+  window.wcpAddPinFields = addPinFields;
+  rpc('pub_settings', {}).then(function (r) {
+    window.WCP_PIN_ON = !!(r && r.pin);
+    try { localStorage.setItem('wcp_pin_on', window.WCP_PIN_ON ? '1' : '0'); } catch (e) { /* 不影響 */ }
+    if (window.WCP_PIN_ON) addPinFields();
+    else [].forEach.call(document.querySelectorAll('.wcp-pin'), function (x) { x.remove(); });
+  }, function () { /* 讀不到設定就照上次的 */ });
+  document.addEventListener('DOMContentLoaded', function () {
+    var app = document.getElementById('app'); if (!app) return;
+    new MutationObserver(addPinFields).observe(app, { childList: true, subtree: true });
+    addPinFields();
+  });
+
   // 可加到手機主畫面：只快取畫面，不快取報名資料
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* 不影響使用 */ }); });

@@ -42,7 +42,7 @@ async function handle(body: Record<string, unknown>) {
     const capOk = /^[0-9a-f-]{36}$/i.test(str(body.cap_id)) &&
       (await sql`select public.wcp_captcha_use(${str(body.cap_id)}::uuid, ${str(body.cap_answer, 10)}) as ok`)[0].ok;
     if (!capOk) return fail('CAPTCHA', '驗證碼錯誤，已換一組新的');
-    const me = await call('wcp_login', [str(body.emp_id, 30), str(body.name, 40), str(body.email, 120)]);
+    const me = await call('wcp_login', [str(body.emp_id, 30), str(body.name, 40), str(body.email, 120), str(body.pin, 10)]);  // pin：身分證後四碼（開啟驗證時才需要）
     if (!me.ok) return me;
     return { ...me, token: await issueToken(SECRET, { emp_id: String(me.emp_id), name: String(me.name) }) };
   }

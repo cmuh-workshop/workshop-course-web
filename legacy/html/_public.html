@@ -204,12 +204,14 @@ function bindLogin(onDone, onError) {
     var b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = '登入中…';
     var em = f.elements.email ? v('email') : '';
     if (!v('cap')) { b.disabled = false; b.textContent = '登入'; f.elements.cap.focus(); toast('請輸入驗證碼'); return; }
-    call('pub_login', v('emp_id'), v('name'), em, LCAP && LCAP.id, v('cap')).then(function (me) {
+    if (f.elements.pin && !/^[0-9A-Za-z]{4}$/.test(v('pin'))) { b.disabled = false; b.textContent = '登入'; f.elements.pin.focus(); toast('請輸入身分證後四碼'); return; }
+    call('pub_login', v('emp_id'), v('name'), em, LCAP && LCAP.id, v('cap'), f.elements.pin ? v('pin') : '').then(function (me) {
       var cur = getMe(); // 名冊相符時帶入院內信箱、單位、職稱、職類
       setMe(Object.assign(cur, { emp_id: me.emp_id, name: me.name, email: me.email, login: true, ltoken: me.token, needEmail: false, verified: !!me.verified,
         unit: me.verified ? me.unit : (cur.unit || ''), title: me.verified ? me.title : '', job: me.verified ? me.job : '' }));
       onDone(me);
     }, function (e) {
+      if (/^(NEED_PIN|PIN_WRONG|NO_PIN|PIN_LOCKED)$/.test(e.code || '')) window.WCP_PIN_ON = true;
       setMe(Object.assign(getMe(), { emp_id: v('emp_id'), name: v('name'), email: em, login: false, ltoken: '', needEmail: e.code === 'NEED_EMAIL' || !!em }));
       onError(e);
     });

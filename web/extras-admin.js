@@ -1116,6 +1116,161 @@
     });
   };
 
+  /* ---------- 全院名冊與學員登入驗證（12/9）：直接上傳後台匯出檔、先預覽再更新；身分證只取後四碼；後四碼驗證開關；臨時登入碼 ---------- */
+  (function () {
+    var c = document.createElement('style');
+    c.textContent = '.ro{display:flex;flex-direction:column;gap:12px}.ro h2{margin:0;font-size:17px}.ro .hint{font-size:12.5px;color:#7a6a58;margin:0}' +
+      '.ro-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.ro-k>div{background:var(--md-surface-container-low);border-radius:14px;padding:10px 14px}' +
+      '.ro-k .l{font-size:12.5px;color:#5f5243}.ro-k b{font-size:20px;color:#0c447c}.ro-k .warn b{color:#b3261e}' +
+      '.ro table{border-collapse:collapse;font-size:13px}.ro td,.ro th{padding:4px 10px;border-bottom:1px solid #eee3d4;text-align:left}' +
+      '.ro-sw{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:#fbf6ee}' +
+      '.ro-sw .st{font-weight:700}.ro-sw .st.on{color:#0f5c4a}.ro-sw .st.off{color:#7a6a58}' +
+      '.ro-banner{display:flex;gap:10px;align-items:center;padding:10px 16px;border-radius:14px;background:#fff3df;color:#7a4a00;margin:0 0 12px;font-size:14px}';
+    document.head.appendChild(c);
+  })();
+  var RO = { st: null, prev: null, busy: false, msg: '', err: false, tempMsg: '', swAsk: false };
+  function roLoad() {
+    return A.rpc('admin_lg_roster_status', {}).then(function (x) { RO.st = x; if (S.view === 'list') window.renderList(); }, function () { /* 不擋列表 */ });
+  }
+  function roLic(v) { return String(v || '').split(/[:：]/).map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== '無'; }); }
+  function roJob(lics, employ) {  // 任何一張醫師執照就算醫師
+    if (lics.some(function (l) { return /醫師執照/.test(l); })) return '醫師';
+    if (lics.some(function (l) { return /護理師|護士|助產/.test(l); })) return '護理';
+    if (lics.some(function (l) { return /執照|證書/.test(l); })) return '醫事職類（含醫技、藥師、治療師等）';
+    return /^(正職|兼任|正式員工|研究計劃助理)$/.test(String(employ || '').trim()) ? '行政' : '其他';
+  }
+  function roLicCat(l) { return /醫師執照/.test(l) ? '醫師' : /執照|證書/.test(l) ? '醫事' : '—'; }
+  function roRead(file) {
+    var toObjs = function (rows) {
+      var h = (rows.shift() || []).map(function (x) { return String(x || '').trim(); });
+      return rows.filter(function (r) { return r.join('').trim(); }).map(function (r) { var o = {}; h.forEach(function (k, i) { if (k) o[k] = r[i] == null ? '' : String(r[i]); }); return o; });
+    };
+    if (/\.csv$/i.test(file.name)) return file.text().then(function (t) { return toObjs(window.csvRows(t.replace(/^﻿/, ''))); });
+    return loadXlsx().then(function (X) {
+      return file.arrayBuffer().then(function (buf) { var wb = X.read(buf, { type: 'array' }); return readSheet(X, wb.Sheets[wb.SheetNames[0]]); });
+    });
+  }
+  function roParse(objs) {
+    if (!objs.length) throw new Error('檔案裡沒有資料');
+    var keys = Object.keys(objs[0]);
+    var col = function (re) { return keys.filter(function (k) { return re.test(k.replace(/\s/g, '')); })[0] || null; };
+    var kE = col(/^(帳號|員工代號|員代|員工編號)$/), kN = col(/^(中文姓名|姓名)/), kM = col(/^(信箱|電子郵件|E-?mail)$/i), kU = col(/^單位$/), kT = col(/^職稱/),
+      kL = col(/^(執登職類|執業登記)/), kW = col(/^僱用類別/), kQ = col(/^離職日/), kI = col(/身分證|身份證|證號/);
+    if (!kE || !kN) throw new Error('找不到「帳號（員工代號）」或「中文姓名」欄位，請確認是後台匯出的全院人員名冊');
+    var first = function (v) { return String(v || '').split(/[:：]/)[0].trim(); };
+    var out = [], lic = {}, noId = 0, left = 0;
+    objs.forEach(function (o) {
+      var emp = first(o[kE]); if (!emp) return;
+      if (kQ && String(o[kQ] || '').trim()) { left++; return; }
+      var L = kL ? roLic(o[kL]) : [];
+      var idv = kI ? String(o[kI] || '').replace(/\s/g, '').toUpperCase() : '';
+      var pin = /^[0-9A-Z]{4,}$/.test(idv) ? idv.slice(-4) : '';
+      if (!pin) noId++;
+      L.forEach(function (l) { lic[l] = (lic[l] || 0) + 1; });
+      out.push({ emp_id: emp, name: first(o[kN]), email: kM ? first(o[kM]) : '', unit: kU ? String(o[kU] || '').trim() : '',
+        title: window.staffTitle(kT ? o[kT] : '', L[0] || ''), job: roJob(L, kW ? o[kW] : ''), license: L.join('、'), pin: pin });
+    });
+    return { rows: out, lic: lic, noId: noId, left: left, hasId: !!kI, hasLic: !!kL };
+  }
+  function roCard() {
+    var st = RO.st, P = RO.prev;
+    var head = '<div class="row" style="justify-content:space-between;align-items:center"><h2>全院名冊與學員登入驗證</h2><button class="btn sm ghost" data-act="wcpRoClose">關閉</button></div>';
+    var kp = function (l, v, warn) { return '<div class="' + (warn ? 'warn' : '') + '"><div class="l">' + l + '</div><b>' + v + '</b></div>'; };
+    var stat = st ? '<div class="ro-k">' + kp('名冊上次更新', (st.imported_at || '—').slice(0, 10) + '<small style="font-size:12px;font-weight:500;color:#7a6a58">（' + (st.days != null ? st.days + ' 天前' : '—') + '）</small>', st.days > 30) +
+      kp('在職人數', st.active) + kp('有身分證後四碼', st.with_pin, st.pin_on && st.with_pin < st.active * 0.5) + kp('臨時登入碼', (st.temp || []).length) + '</div>' : '<p class="muted">讀取中…</p>';
+    var up;
+    if (P) {
+      var x = P.sum, licRows = Object.keys(P.lic).sort(function (a, b) { return P.lic[b] - P.lic[a]; });
+      up = '<div class="card stack" style="background:#fffdf8"><strong>預覽：' + e(P.file) + '</strong>' +
+        '<div class="ro-k">' + kp('這次名單（在職）', x.total) + kp('新增', x['new']) + kp('資料有變更', x.changed) + kp('重新啟用', x.back) + kp('將標記停用', x.deactivate, x.deactivate > 300) + '</div>' +
+        '<div class="small">醫師 <b>' + x.doctor + '</b>、醫事 <b>' + x.medical + '</b>、行政 ' + x.admin + '（分流課程不能報名）、判斷不出 <b style="color:#a65f00">' + x.unknown + '</b>（報名進待審核）' +
+          '．略過已離職 ' + P.left + ' 人</div>' +
+        '<div class="small">身分證：' + (P.hasId ? '有 <b>' + (x.total - P.noId) + '</b> 人、沒有 <b>' + P.noId + '</b> 人（沒有的人開啟驗證後需設臨時登入碼）．<span class="muted">只會上傳後四碼並加密存放，完整號碼不會離開這台電腦</span>'
+          : '<b style="color:#b3261e">檔案裡沒有身分證欄位</b>，這次不會更新後四碼（原本的保留）') + '</div>' +
+        (P.hasLic ? '<details><summary class="small" style="cursor:pointer">各執業登記類別人數與歸類（' + licRows.length + ' 種）</summary><table><thead><tr><th>執業登記類別</th><th>人數</th><th>歸類</th></tr></thead><tbody>' +
+          licRows.map(function (l) { return '<tr><td>' + e(l) + '</td><td>' + P.lic[l] + '</td><td>' + roLicCat(l) + '</td></tr>'; }).join('') + '</tbody></table></details>'
+          : '<div class="small" style="color:#a65f00">檔案裡沒有「執登職類」欄位，職類改用職稱判斷</div>') +
+        '<div class="row"><button class="btn primary" data-act="wcpRoCommit"' + (RO.busy ? ' disabled' : '') + '>' + (RO.busy ? '更新中…' : '確認更新名冊') + '</button><button class="btn" data-act="wcpRoCancel">取消</button></div></div>';
+    } else {
+      up = '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><label class="btn primary" style="cursor:pointer">' + (RO.busy ? '讀取中…' : '⇪ 上傳後台匯出的名冊（Excel 或 CSV）') +
+        '<input type="file" id="ro-file" accept=".xlsx,.xls,.csv" style="display:none"></label>' +
+        '<span class="hint">在全院人員帳號管理按「匯出」，不用整理，直接上傳；會先顯示預覽，確認後才更新。名單裡沒有的人只標記停用，不刪除。</span></div>';
+    }
+    var on = st && st.pin_on;
+    var sw = '<div class="ro-sw"><strong>身分證後四碼驗證</strong><span class="st ' + (on ? 'on">● 已開啟' : 'off">○ 已關閉') + '</span>' +
+      '<span class="hint" style="flex:1;min-width:220px">開啟後，學員登入（報名、取消、我的學習專區）與現場簽到／簽退都要輸入身分證後四碼；課後問卷與通知信一鍵登入不受影響。同一員代錯 5 次暫停 15 分鐘。</span>' +
+      (RO.swAsk ? '<button class="btn sm primary" data-act="wcpRoSwGo">' + (on ? '確定關閉' : '確定開啟') + '</button><button class="btn sm" data-act="wcpRoSwCx">取消</button>'
+        : '<button class="btn sm' + (on ? '' : ' primary') + '" data-act="wcpRoSw">' + (on ? '暫停驗證' : '開啟驗證') + '</button>') + '</div>' +
+      (RO.swAsk && !on && st && st.with_pin < st.active * 0.5 ? '<div class="alert warn">目前只有 ' + st.with_pin + ' / ' + st.active + ' 位在職人員有後四碼資料，開啟後其他人會無法登入與簽到。請先上傳含身分證欄位的名冊。</div>' : '');
+    var temps = (st && st.temp) || [];
+    var tmp = '<div class="stack" style="gap:8px"><strong>臨時登入碼</strong><p class="hint">給沒有身分證資料的人（院外學員、新進人員、名冊這一欄空白）。設好後請以信件或口頭告知本人；設定時也會解除該員代的錯誤鎖定。</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="max-width:150px"><span>員工代號</span><input type="text" id="ro-t-emp"></label>' +
+      '<label class="f" style="max-width:150px"><span>姓名（備註）</span><input type="text" id="ro-t-name"></label>' +
+      '<label class="f" style="max-width:120px"><span>4 位數字</span><input type="text" id="ro-t-pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>' +
+      '<button class="btn sm primary" data-act="wcpRoTemp">設定</button><button class="btn sm" data-act="wcpRoTempRand">隨機產生</button></div>' +
+      (RO.tempMsg ? '<div class="small" style="color:#0f5c4a">' + e(RO.tempMsg) + '</div>' : '') +
+      (temps.length ? '<table><thead><tr><th>員工代號</th><th>姓名</th><th>設定時間</th><th></th></tr></thead><tbody>' + temps.map(function (t) {
+        return '<tr><td>' + e(t.emp_id) + '</td><td>' + e(t.name) + (t.in_roster ? '' : ' <span class="muted small">（不在名冊）</span>') + '</td><td>' + e(t.set_at) + '</td>' +
+          '<td><button class="btn sm danger" data-act="wcpRoTempDel" data-id="' + e(t.emp_id) + '">刪除</button></td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
+    return '<div class="card ro" id="wcp-roster">' + head + stat + (RO.msg ? '<div class="alert ' + (RO.err ? 'err' : 'ok') + '">' + e(RO.msg) + '</div>' : '') + up + sw + tmp + '</div>';
+  }
+  window.pickStaffCsv = function () { S.showRoster = !S.showRoster; RO.msg = ''; if (S.showRoster) roLoad(); window.renderList(); };
+  var roRenderList0 = window.renderList;
+  window.renderList = function () {
+    var r = roRenderList0.apply(this, arguments);
+    var pg = document.querySelector('#app .pg2'), hd = pg && pg.querySelector('.pg2-h');
+    var btn = document.querySelector('.topbar2 [data-act="staffImport"]');
+    if (btn) { btn.classList.toggle('on', !!S.showRoster); btn.textContent = '全院名單' + (RO.st && RO.st.days > 30 ? ' ⚠' : ''); btn.title = '全院名冊上傳、學員登入驗證（身分證後四碼）、臨時登入碼'; }
+    if (hd && RO.st && RO.st.days > 30 && !S.showRoster) hd.insertAdjacentHTML('afterend', '<div class="ro-banner">⚠ 全院名冊已 ' + RO.st.days + ' 天沒有更新，請到人員帳號管理按「匯出」後，按上方「全院名單」上傳。</div>');
+    if (hd && S.showRoster) hd.insertAdjacentHTML('afterend', roCard());
+    var f = document.getElementById('ro-file');
+    if (f) f.onchange = function () {
+      var file = f.files[0]; if (!file) return;
+      RO.busy = true; RO.msg = ''; window.renderList();
+      roRead(file).then(function (objs) {
+        var P = roParse(objs);
+        var rows = P.rows.map(function (x) { var y = Object.assign({}, x); delete y.pin; return y; });  // 預覽不帶後四碼
+        return A.rpc('admin_lg_staff_import2', { p_rows: rows, p_commit: false }).then(function (sum) { P.sum = sum; P.file = file.name; RO.prev = P; });
+      }).then(function () { RO.busy = false; window.renderList(); }, function (er) { RO.busy = false; RO.prev = null; RO.msg = er.message || '讀取失敗'; RO.err = true; window.renderList(); });
+    };
+    return r;
+  };
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest && ev.target.closest('[data-act^="wcpRo"]'); if (!el) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var act = el.getAttribute('data-act');
+    if (act === 'wcpRoClose') { S.showRoster = false; window.renderList(); }
+    else if (act === 'wcpRoCancel') { RO.prev = null; window.renderList(); }
+    else if (act === 'wcpRoCommit') {
+      var rows = RO.prev.rows.map(function (x) { var y = Object.assign({}, x); if (!RO.prev.hasId || !y.pin) delete y.pin; return y; });
+      RO.busy = true; window.renderList();
+      A.rpc('admin_lg_staff_import2', { p_rows: rows, p_commit: true }).then(function (x) {
+        RO.busy = false; RO.prev = null; RO.err = false;
+        RO.msg = '名冊已更新：在職 ' + x.total + ' 人（新增 ' + x['new'] + '、變更 ' + x.changed + '、重新啟用 ' + x.back + '、標記停用 ' + x.deactivated + '）' +
+          (x.pins ? '；後四碼 ' + x.pins + ' 人' : '') + (x.no_pin ? '；沒有後四碼 ' + x.no_pin + ' 人' : '');
+        return roLoad();
+      }, function (er) { RO.busy = false; RO.msg = er.message || '更新失敗'; RO.err = true; window.renderList(); });
+    }
+    else if (act === 'wcpRoSw') { RO.swAsk = true; window.renderList(); }
+    else if (act === 'wcpRoSwCx') { RO.swAsk = false; window.renderList(); }
+    else if (act === 'wcpRoSwGo') {
+      RO.swAsk = false;
+      A.rpc('admin_lg_pin_switch', { p_on: !(RO.st && RO.st.pin_on) }).then(function (x) { window.toast(x.pin_on ? '已開啟身分證後四碼驗證' : '已暫停身分證後四碼驗證'); return roLoad(); },
+        function (er) { window.showError(er); });
+    }
+    else if (act === 'wcpRoTempRand') { var p = $('ro-t-pin'); if (p) p.value = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
+    else if (act === 'wcpRoTemp' || act === 'wcpRoTempDel') {
+      var emp = act === 'wcpRoTemp' ? ($('ro-t-emp') || {}).value : el.getAttribute('data-id');
+      var pin = act === 'wcpRoTemp' ? ($('ro-t-pin') || {}).value : '';
+      if (act === 'wcpRoTemp' && !/^\d{4}$/.test(String(pin || '').trim())) { window.toast('臨時登入碼請填 4 位數字'); return; }
+      A.rpc('admin_lg_pin_temp', { p_emp: emp, p_name: act === 'wcpRoTemp' ? ($('ro-t-name') || {}).value : '', p_pin: pin }).then(function (x) {
+        RO.tempMsg = x.set ? '已設定 ' + x.emp_id + ' 的臨時登入碼：' + String(pin).trim() + '（請告知本人；畫面重新整理後不再顯示）' : '已刪除 ' + x.emp_id + ' 的臨時登入碼';
+        return roLoad();
+      }, function (er) { window.showError(er); });
+    }
+  }, true);
+  setTimeout(roLoad, 1500);  // 列表頁顯示「名冊多久沒更新」
+
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',
     survey_responses: 'SurveyResponses', pre_confirms: 'PreConfirms', lecturer_prep: 'LecturerPrep', materials: 'Materials', lecturer_replies: 'LecturerReplies' };

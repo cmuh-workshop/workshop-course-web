@@ -74,14 +74,16 @@ function callRetry(fn, args, n) {
   });
 }
 function submitWho(input) {
-  busy = true; me = Object.assign(getMe(), input); setMe(me); app.innerHTML = askHtml(); // 先存，重掃不必重打
-  callRetry('pub_checkin', [S, M, T, input.emp_id, input.name]).then(function (r) {
+  var pin = input.pin || ''; delete input.pin;  // 後四碼不存在手機上
+  busy = true; me = Object.assign(getMe(), input); setMe(me); app.innerHTML = askHtml();
+  callRetry('pub_checkin', [S, M, T, input.emp_id, input.name, pin]).then(function (r) {
     busy = false;
     if (r.result === 'need_walkin') { walk = r; app.innerHTML = walkHtml(); return; }
     app.innerHTML = resultHtml(r);
   }, function (e) {
     busy = false;
-    if (e.code === 'ID_MISMATCH' || e.code === 'VALIDATION') app.innerHTML = askHtml(e); else app.innerHTML = errorPage(e);
+    if (/^(NEED_PIN|PIN_WRONG|PIN_LOCKED)$/.test(e.code || '')) window.WCP_PIN_ON = true;
+    if (e.code === 'ID_MISMATCH' || e.code === 'VALIDATION' || e.code === 'NEED_PIN' || e.code === 'PIN_WRONG') app.innerHTML = askHtml(e); else app.innerHTML = errorPage(e);
   });
 }
 app.addEventListener('submit', function (ev) {
@@ -89,7 +91,8 @@ app.addEventListener('submit', function (ev) {
   var f = ev.target, v = function (k) { return f.elements[k] ? f.elements[k].value.trim() : ''; };
   if (f.id === 'who') {
     if (!v('emp_id') || !v('name')) { app.innerHTML = askHtml({ message: '請填員工代號與姓名' }); return; }
-    return submitWho({ emp_id: v('emp_id'), name: v('name') });
+    if (f.elements.pin && !/^[0-9A-Za-z]{4}$/.test(v('pin'))) { app.innerHTML = askHtml({ message: '請輸入身分證後四碼' }); return; }
+    return submitWho({ emp_id: v('emp_id'), name: v('name'), pin: v('pin') });
   }
   if (f.id === 'walk') {
     var input = { emp_id: v('emp_id'), name: v('name'), unit: v('unit'), job_category: v('job_category'), email: v('email') };
