@@ -896,7 +896,8 @@
   }, true);
 
   /* ---------- 報名資格篩選與分流名額（設定存在 audience_rule） ---------- */
-  var SCR_LISTS = ['核心教師', '臨床教練工作坊完訓名單'];
+  var SCR_LISTS = ['臨床教師', '核心教師', '臨床教練工作坊完訓名單'];
+  var SCR_SYS = '臨床教師';  // 每天 06:00 由認證系統自動同步，不能手動上傳／清空
   (function () {
     var c = document.createElement('style');
     c.textContent = '.cl2-q{display:flex;gap:10px;margin-top:6px;font-size:12.5px;color:#5f5243;white-space:nowrap}.cl2-q b{color:#0c447c;font-size:14px}' +
@@ -944,6 +945,11 @@
         '<span class="sum" id="scr-sum">總名額 ' + sum + '（上方「名額」會自動帶入）</span></div>' : '') +
       '<label class="toggle"><input type="checkbox" data-scr="completed"' + (r.exclude_completed ? ' checked' : '') + '><span><strong>排除已合格完訓的學員</strong><br><span class="small muted">課程名稱包含下列文字、而且每個報名單元都出席合格的人不能報名</span></span></label>' +
       (r.exclude_completed ? '<div class="scr-q"><label>課程名稱包含<input type="text" data-scr="kw" style="width:220px" value="' + e(r.exclude_completed) + '"></label></div>' : '') +
+      '<div><div class="small" style="font-weight:700;margin-bottom:6px">限定名單（只有名單上的人可以報名；勾多份＝在其中任一份即可）</div><div class="scr-l">' +
+        lists.map(function (n) {
+          var ck = (r.allow_lists || []).indexOf(n) >= 0;
+          return '<label class="' + (ck ? 'on' : '') + '"><input type="checkbox" data-scr="allow" data-n="' + e(n) + '"' + (ck ? ' checked' : '') + '>' + e(n) + ' <span class="n">' + cnt(n) + ' 人' + (n === SCR_SYS ? '．每天自動同步' : '') + '</span></label>';
+        }).join('') + '</div></div>' +
       '<div><div class="small" style="font-weight:700;margin-bottom:6px">排除名單（名單上的人不能報名）</div><div class="scr-l">' +
         lists.map(function (n) {
           var ck = (r.exclude_lists || []).indexOf(n) >= 0;
@@ -956,18 +962,31 @@
     var M = S.scrM || (S.scrM = { name: SCR_LISTS[0], replace: true });
     var J = S.scrJobs;
     return '<div class="scr-m"><strong>名單管理</strong>' +
-      '<p class="hint">上傳 Excel（.xlsx）或 CSV，只要有「員工代號」這一欄即可；其他欄位、重複的列會自動略過。資料直接存入系統，不會經過其他地方。</p>' +
+      (M.name === SCR_SYS ? scrSysBox(lists) : '<p class="hint">上傳 Excel（.xlsx）或 CSV，只要有「員工代號」這一欄即可；其他欄位、重複的列會自動略過。資料直接存入系統，不會經過其他地方。</p>') +
       '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">' +
         '<select data-scr="mname" style="max-width:220px">' + lists.map(function (n) { return '<option' + (n === M.name ? ' selected' : '') + '>' + e(n) + '</option>'; }).join('') + '<option value="__new">＋ 新名單…</option></select>' +
         (M.name === '__new' ? '<input type="text" data-scr="mnew" placeholder="名單名稱" style="max-width:180px" value="' + e(M.newName || '') + '">' : '') +
+        (M.name === SCR_SYS ? '' :
         '<label class="small" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-scr="mrep"' + (M.replace ? ' checked' : '') + '>以新檔取代整份名單</label>' +
         '<label class="btn sm primary" style="cursor:pointer">選擇檔案上傳<input type="file" accept=".xlsx,.xls,.csv" data-scr="mfile" style="display:none"></label>' +
-        (M.name !== '__new' ? '<button type="button" class="btn sm danger" data-scr="mclear">' + (M.clearAsk ? '確定清空「' + e(M.name) + '」？' : '清空這份名單') + '</button>' : '') +
+        (M.name !== '__new' ? '<button type="button" class="btn sm danger" data-scr="mclear">' + (M.clearAsk ? '確定清空「' + e(M.name) + '」？' : '清空這份名單') + '</button>' : '')) +
       '</div>' + (M.msg ? '<div class="small" style="color:' + (M.err ? '#b3261e' : '#0f5c4a') + '">' + e(M.msg) + '</div>' : '') +
       '<div><button type="button" class="btn sm" data-scr="jobs">檢查全院名冊的職類判斷</button></div>' +
       (J ? '<div class="small">名冊 ' + J.total + ' 人：醫師 <b>' + J.doctor + '</b>、醫事 <b>' + J.medical + '</b>、行政 ' + J.admin + '（不能報名）、判斷不出 <b style="color:#a65f00">' + J.unknown + '</b>（報名會進待審核）</div>' +
         (J.unknown_jobs.length ? '<table><thead><tr><th>判斷不出的職類／職稱</th><th>人數</th></tr></thead><tbody>' + J.unknown_jobs.map(function (u) { return '<tr><td>' + e(u.job) + '</td><td>' + u.n + '</td></tr>'; }).join('') + '</tbody></table>' : '') : '') +
       '</div>';
+  }
+  function scrSysBox() {
+    var X = S.cfdSt;
+    if (!X) { A.rpc('admin_lg_cfd_sync_status', {}).then(function (x) { S.cfdSt = x; scrMount(); }, function () { S.cfdSt = { error: '讀不到同步狀態' }; }); return '<p class="small muted">讀取同步狀態…</p>'; }
+    return '<div class="small" style="background:#f3f8f5;border-radius:10px;padding:10px 12px;line-height:1.8">' +
+      '<b>「臨床教師」每天 06:00 由師培中心臨床教師認證系統自動同步</b>（整份取代，只有員工代號；不能手動上傳或清空）<br>' +
+      '目前 <b>' + (X.count || 0) + '</b> 人．上次成功同步：' + e(X.last_ok || '尚未同步') + (X.data_as_of ? '．認證系統資料日期：' + e(X.data_as_of) : '') +
+      (X.at && !X.ok ? '<br><span style="color:#b3261e">最近一次（' + e(X.at) + '）失敗：' + e(X.error || '') + '</span>' : '') +
+      '<br><button type="button" class="btn sm" data-scr="cfdnow">立即同步</button> <button type="button" class="btn sm ghost" data-scr="cfdrefresh">重新整理狀態</button>' +
+      ((X.log || []).length ? '<details><summary style="cursor:pointer">最近 10 次紀錄</summary>' + X.log.map(function (l) {
+        return e(l.at) + '　' + (l.trigger === 'manual' ? '手動' : '排程') + '　' + (l.ok ? (l.rows != null ? '成功 ' + l.rows + ' 人' : e(l.error)) : '<span style="color:#b3261e">失敗：' + e(l.error) + '</span>');
+      }).join('<br>') + '</details>' : '') + '</div>';
   }
   function scrLoadLists(force) {
     if (S.scrLists && !force) return Promise.resolve(S.scrLists);
@@ -1017,9 +1036,10 @@
     } else if (k === 'doctor' || k === 'medical') { r.quota[k] = el.value === '' ? '' : Math.max(0, Math.floor(Number(el.value) || 0)); scrSyncCap(); }
     else if (k === 'completed') { if (el.checked) r.exclude_completed = '臨床教練工作坊'; else delete r.exclude_completed; scrRerender(); }
     else if (k === 'kw') { r.exclude_completed = el.value.trim(); }
-    else if (k === 'list') {
-      var n = el.getAttribute('data-n'), L = (r.exclude_lists || []).filter(function (x) { return x !== n; });
-      if (el.checked) L.push(n); if (L.length) r.exclude_lists = L; else delete r.exclude_lists; scrRerender();
+    else if (k === 'list' || k === 'allow') {
+      var fld = k === 'list' ? 'exclude_lists' : 'allow_lists';
+      var n = el.getAttribute('data-n'), L = (r[fld] || []).filter(function (x) { return x !== n; });
+      if (el.checked) L.push(n); if (L.length) r[fld] = L; else delete r[fld]; scrRerender();
     } else if (k === 'mname') { M.name = el.value; M.msg = ''; M.clearAsk = false; scrRerender(); }
     else if (k === 'mnew') { M.newName = el.value.trim(); }
     else if (k === 'mrep') { M.replace = el.checked; }
@@ -1037,6 +1057,14 @@
     ev.preventDefault(); ev.stopPropagation();
     var k = el.getAttribute('data-scr'), M = S.scrM || (S.scrM = { name: SCR_LISTS[0], replace: true });
     if (k === 'manage') { S.scrManage = !S.scrManage; scrRerender(); }
+    else if (k === 'cfdrefresh') { S.cfdSt = null; scrRerender(); }
+    else if (k === 'cfdnow') {
+      el.disabled = true; el.textContent = '同步中…';
+      A.rpc('admin_lg_cfd_sync_now', {}).then(function () {
+        window.toast('已送出同步，約 10 秒後更新狀態');
+        setTimeout(function () { S.cfdSt = null; scrLoadLists(true).then(scrRerender); }, 10000);
+      }, function (er) { el.disabled = false; el.textContent = '立即同步'; window.toast(er.message || '同步失敗'); });
+    }
     else if (k === 'jobs') {
       el.disabled = true; el.textContent = '檢查中…';
       A.rpc('admin_lg_roster_jobs', {}).then(function (j) { S.scrJobs = j; scrRerender(); }, function (er) { M.msg = er.message || '檢查失敗'; M.err = true; scrRerender(); });
@@ -1104,7 +1132,7 @@
   var scrAdd0 = API.api_addReg;
   API.api_addReg = function (t, id, input) {
     var c = S.detail && S.detail.course, r = c && c.audience_rule, emp = String((input && input.emp_id) || '').trim().toUpperCase(), args = arguments, self = this;
-    if (!r || !(r.quota || r.exclude_completed || (r.exclude_lists || []).length) || !emp) return scrAdd0.apply(self, args);
+    if (!r || !(r.quota || r.exclude_completed || (r.exclude_lists || []).length || (r.allow_lists || []).length) || !emp) return scrAdd0.apply(self, args);
     S.scrOk = S.scrOk || {};
     if (S.scrOk[id + '|' + emp]) return scrAdd0.apply(self, args);
     return A.rpc('admin_lg_screen_check', { p_course: id, p_emp: emp }).then(function (x) {

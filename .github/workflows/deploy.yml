@@ -78,6 +78,7 @@ jobs:
         run: |
           supabase functions deploy learner --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
           supabase functions deploy mail --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
+          supabase functions deploy sync-cfd-teachers --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
 
   site:
     name: 發布網站

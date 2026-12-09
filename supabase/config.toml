@@ -11,3 +11,7 @@ verify_jwt = false
 # 寄信函式：排程、微軟登入回呼、行事曆連結都不帶 Supabase 登入；總控台的操作由函式自己確認承辦人身分
 [functions.mail]
 verify_jwt = false
+
+# 臨床教師名單同步：不用 Supabase 登入，改由函式自己檢查「同步通行碼」（只有資料庫排程與承辦人立即同步會帶）
+[functions.sync-cfd-teachers]
+verify_jwt = false
