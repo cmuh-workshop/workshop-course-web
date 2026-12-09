@@ -107,7 +107,7 @@
   css.textContent = '.ct-desc.rt{white-space:normal;line-height:1.8}.ct-desc.rt p{margin:0 0 .4em}.ct-desc.rt h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}.ct-desc.rt h3{font-size:16px;margin:.5em 0 .3em;color:#3d2f20}' +
     '.ct-desc.rt img{max-width:100%;height:auto;border-radius:8px;margin:6px 0}.ct-desc.rt ol,.ct-desc.rt ul{margin:.2em 0 .6em;padding-left:1.6em}' +
     '.ct-desc.rt .rt-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0}.ct-desc.rt table{border-collapse:collapse;width:100%;min-width:420px}' +
-    '.ct-desc.rt td,.ct-desc.rt th{border:1px solid #cdbba5;padding:6px 10px;vertical-align:top;text-align:left}.ct-desc.rt th{background:#f3e7d6;font-weight:700}' +
+    '.ct-desc.rt td,.ct-desc.rt th{border:1px solid #cdbba5;padding:6px 10px;vertical-align:top;text-align:left}.ct-desc.rt th{background:#f3e7d6;font-weight:700;text-align:center}' +
     '.ct-desc.rt img[style*="margin-left: auto"]{display:block}' +
     '.ct-desc.rt .ql-size-small{font-size:13px}.ct-desc.rt .ql-size-large{font-size:18px}.ct-desc.rt .ql-size-huge{font-size:22px}.ct-desc.rt .ql-align-center{text-align:center}.ct-desc.rt .ql-align-right{text-align:right}.ct-desc.rt .ql-align-justify{text-align:justify}.ct-desc.rt a{word-break:break-all}';
   document.head.appendChild(css);
