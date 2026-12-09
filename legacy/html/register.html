@@ -60,7 +60,7 @@ function formHtml(err) {
       (full ? '<div class="alert warn">名額已滿，送出後會登記為候補，有人取消時依序遞補並寄信通知。</div>' : '') +
       (err ? errorHtml(err) : '') +
       '<div class="pf-box">' + r('員工代號', me.emp_id) + r('姓名', me.name) + r('院內信箱', me.email) + r('單位', me.unit) + r('職稱', me.title) + '</div>' +
-      '<p class="small muted" style="margin:0">資料由全院名冊帶入；送出後由承辦人審核，通過後會寄報名確認信到院內信箱。</p>' +
+      '<p class="small muted" style="margin:0">資料由全院名冊帶入；送出後會立即寄報名確認信到院內信箱。</p>' +
       '<button class="cl-go pf-go" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '送出中…' : (full ? '確認候補' : '確認報名')) + '</button></form>';
   }
   return '<form id="f" class="card stack" novalidate><h2 style="font-size:17px;margin:0">' + (full ? '登記候補' : '我要報名') + '</h2>' +
@@ -72,7 +72,7 @@ function formHtml(err) {
     '<label class="f"><span>職類</span><select name="job_category"><option value="">請選擇</option>' +
       info.job_categories.map(function (j) { return '<option' + (j === me.job_category ? ' selected' : '') + '>' + esc(j) + '</option>'; }).join('') + '</select></label>' +
     '</div>' +
-    '<p class="small muted" style="margin:0">送出後由承辦人審核，審核通過會寄報名確認信到您的院內信箱。</p>' +
+    '<p class="small muted" style="margin:0">送出後會立即寄報名確認信到您的院內信箱。</p>' +
     '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '送出中…' : (full ? '登記候補' : '送出報名')) + '</button></form>';
 }
 function field(name, label, val, type) {

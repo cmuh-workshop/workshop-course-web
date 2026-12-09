@@ -11,3 +11,4 @@ out/
 web/config.js
 supabase/.temp/
 supabase/.branches/
+.preview/
