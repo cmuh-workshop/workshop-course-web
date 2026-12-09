@@ -896,8 +896,10 @@
   }, true);
 
   /* ---------- 報名資格篩選與分流名額（設定存在 audience_rule） ---------- */
-  var SCR_LISTS = ['臨床教師', '核心教師', '臨床教練工作坊完訓名單'];
-  var SCR_SYS = '臨床教師';  // 每天 06:00 由認證系統自動同步，不能手動上傳／清空
+  // 三份由臨床教師認證系統每天 06:00 自動同步（list=all），不能手動上傳／清空；其他名稱是承辦人自己上傳的名單
+  var SCR_SYS_LISTS = ['臨床教師', '核心教師', '臨床教練工作坊 facilitator'];
+  var SCR_LISTS = SCR_SYS_LISTS.slice();
+  function isSys(n) { return SCR_SYS_LISTS.indexOf(n) >= 0; }
   (function () {
     var c = document.createElement('style');
     c.textContent = '.cl2-q{display:flex;gap:10px;margin-top:6px;font-size:12.5px;color:#5f5243;white-space:nowrap}.cl2-q b{color:#0c447c;font-size:14px}' +
@@ -948,7 +950,7 @@
       '<div><div class="small" style="font-weight:700;margin-bottom:6px">限定名單（只有名單上的人可以報名；勾多份＝在其中任一份即可）</div><div class="scr-l">' +
         lists.map(function (n) {
           var ck = (r.allow_lists || []).indexOf(n) >= 0;
-          return '<label class="' + (ck ? 'on' : '') + '"><input type="checkbox" data-scr="allow" data-n="' + e(n) + '"' + (ck ? ' checked' : '') + '>' + e(n) + ' <span class="n">' + cnt(n) + ' 人' + (n === SCR_SYS ? '．每天自動同步' : '') + '</span></label>';
+          return '<label class="' + (ck ? 'on' : '') + '"><input type="checkbox" data-scr="allow" data-n="' + e(n) + '"' + (ck ? ' checked' : '') + '>' + e(n) + ' <span class="n">' + cnt(n) + ' 人' + (isSys(n) ? '．自動同步' : '') + '</span></label>';
         }).join('') + '</div></div>' +
       '<div><div class="small" style="font-weight:700;margin-bottom:6px">排除名單（名單上的人不能報名）</div><div class="scr-l">' +
         lists.map(function (n) {
@@ -962,11 +964,11 @@
     var M = S.scrM || (S.scrM = { name: SCR_LISTS[0], replace: true });
     var J = S.scrJobs;
     return '<div class="scr-m"><strong>名單管理</strong>' +
-      (M.name === SCR_SYS ? scrSysBox(lists) : '<p class="hint">上傳 Excel（.xlsx）或 CSV，只要有「員工代號」這一欄即可；其他欄位、重複的列會自動略過。資料直接存入系統，不會經過其他地方。</p>') +
+      (isSys(M.name) ? scrSysBox(lists) : '<p class="hint">上傳 Excel（.xlsx）或 CSV，只要有「員工代號」這一欄即可；其他欄位、重複的列會自動略過。資料直接存入系統，不會經過其他地方。</p>') +
       '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">' +
         '<select data-scr="mname" style="max-width:220px">' + lists.map(function (n) { return '<option' + (n === M.name ? ' selected' : '') + '>' + e(n) + '</option>'; }).join('') + '<option value="__new">＋ 新名單…</option></select>' +
         (M.name === '__new' ? '<input type="text" data-scr="mnew" placeholder="名單名稱" style="max-width:180px" value="' + e(M.newName || '') + '">' : '') +
-        (M.name === SCR_SYS ? '' :
+        (isSys(M.name) ? '' :
         '<label class="small" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-scr="mrep"' + (M.replace ? ' checked' : '') + '>以新檔取代整份名單</label>' +
         '<label class="btn sm primary" style="cursor:pointer">選擇檔案上傳<input type="file" accept=".xlsx,.xls,.csv" data-scr="mfile" style="display:none"></label>' +
         (M.name !== '__new' ? '<button type="button" class="btn sm danger" data-scr="mclear">' + (M.clearAsk ? '確定清空「' + e(M.name) + '」？' : '清空這份名單') + '</button>' : '')) +
@@ -979,13 +981,21 @@
   function scrSysBox() {
     var X = S.cfdSt;
     if (!X) { A.rpc('admin_lg_cfd_sync_status', {}).then(function (x) { S.cfdSt = x; scrMount(); }, function () { S.cfdSt = { error: '讀不到同步狀態' }; }); return '<p class="small muted">讀取同步狀態…</p>'; }
+    var C = X.counts || {}, R = {};
+    (X.lists || []).forEach(function (l) { R[l.name] = l; });
+    var line = function (n) {
+      var r = R[n];
+      return '<tr><td>' + e(n) + '</td><td><b>' + (C[n] || 0) + '</b> 人</td><td>' + (r ? (r.ok ? '✅ 已更新 ' + r.rows + ' 筆' : '<span style="color:#b3261e">⚠ ' + e(r.reason || '') + '</span>') + (r.expected != null ? '<span class="muted">（認證系統 ' + r.expected + '）</span>' : '') : '—') + '</td></tr>';
+    };
     return '<div class="small" style="background:#f3f8f5;border-radius:10px;padding:10px 12px;line-height:1.8">' +
-      '<b>「臨床教師」每天 06:00 由師培中心臨床教師認證系統自動同步</b>（整份取代，只有員工代號；不能手動上傳或清空）<br>' +
-      '目前 <b>' + (X.count || 0) + '</b> 人．上次成功同步：' + e(X.last_ok || '尚未同步') + (X.data_as_of ? '．認證系統資料日期：' + e(X.data_as_of) : '') +
-      (X.at && !X.ok ? '<br><span style="color:#b3261e">最近一次（' + e(X.at) + '）失敗：' + e(X.error || '') + '</span>' : '') +
+      '<b>這三份名單每天 06:00 由師培中心臨床教師認證系統自動同步</b>（各自整份取代，只有員工代號；不能手動上傳或清空）' +
+      '<table style="margin:6px 0"><thead><tr><th>名單</th><th>目前</th><th>最近一次同步</th></tr></thead><tbody>' + SCR_SYS_LISTS.map(line).join('') + '</tbody></table>' +
+      '上次成功同步：' + e(X.last_ok || '尚未同步') + (X.data_as_of ? '．認證系統資料日期：' + e(X.data_as_of) : '') +
+      (X.at && !X.ok && X.error ? '<br><span style="color:#b3261e">最近一次（' + e(X.at) + '）：' + e(X.error) + '</span>' : '') +
       '<br><button type="button" class="btn sm" data-scr="cfdnow">立即同步</button> <button type="button" class="btn sm ghost" data-scr="cfdrefresh">重新整理狀態</button>' +
       ((X.log || []).length ? '<details><summary style="cursor:pointer">最近 10 次紀錄</summary>' + X.log.map(function (l) {
-        return e(l.at) + '　' + (l.trigger === 'manual' ? '手動' : '排程') + '　' + (l.ok ? (l.rows != null ? '成功 ' + l.rows + ' 人' : e(l.error)) : '<span style="color:#b3261e">失敗：' + e(l.error) + '</span>');
+        var det = (l.details || []).map(function (d) { return e(d.name) + (d.ok ? ' ' + d.rows : ' ✗'); }).join('、');
+        return e(l.at) + '　' + (l.trigger === 'manual' ? '手動' : '排程') + '　' + (l.ok ? (det || (l.rows != null ? '成功 ' + l.rows + ' 人' : e(l.error))) : '<span style="color:#b3261e">' + (det ? det + '：' : '') + e(l.error) + '</span>');
       }).join('<br>') + '</details>' : '') + '</div>';
   }
   function scrLoadLists(force) {
