@@ -115,7 +115,10 @@
         course: {
           course_id: c.course_id, title: c.title, description: c.description || '', mode: c.mode, venue: c.venue || '',
           capacity: num(c.capacity), seats_left: c.seats_left, waitlist_on: !!c.waitlist_on,
-          reg_open_at: tpStr(c.reg_open_at), reg_close_at: tpStr(c.reg_close_at), audience_rule: { job_categories: [], units: [] },
+          reg_open_at: tpStr(c.reg_open_at), reg_close_at: tpStr(c.reg_close_at),
+          audience_rule: c.quota ? { job_categories: ['醫師 ' + c.quota.doctor.cap + ' 名', '醫事人員 ' + c.quota.medical.cap + ' 名'].concat(c.quota.screened ? ['已完訓者及核心教師除外'] : []), units: [] }
+            : { job_categories: [], units: [] },
+          quota: c.quota || null,
           cert_text: certText(c.cert_category, c.cert_item, c.cert_hours != null && c.cert_hours !== '' ? c.cert_hours
             : ss.reduce(function (t, s) { return t + num(s.hours); }, 0)),
           lecturers: c.lecturers || [], // 新平台：講師簡介

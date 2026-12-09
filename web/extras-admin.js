@@ -838,7 +838,7 @@
   var rtRenderForm0 = window.renderForm;
   if (rtRenderForm0) window.renderForm = function () { var r = rtRenderForm0.apply(this, arguments); rtMount(); return r; };
 
-  /* ---------- 課程列表：草稿而且 0 人報名的課程可以刪除（按兩次確認） ---------- */
+  /* ---------- 課程列表：從來沒有任何報名紀錄的課程可以刪除（按兩次確認；草稿以外會多一句提醒） ---------- */
   (function () {
     var c = document.createElement('style');
     c.textContent = '.cl2-acts{display:flex;flex-direction:column;align-items:center;gap:6px}.cl2-del{border:0;background:none;font:inherit;font-size:13px;color:#9a3a2a;cursor:pointer;padding:4px 8px;border-radius:8px}' +
@@ -848,12 +848,16 @@
   var cardHtml0 = window.courseCardHtml;
   window.courseCardHtml = function (c) {
     var h = cardHtml0.apply(this, arguments);
-    if (c.status !== 'draft' || Number(c.registered) || Number(c.pending)) return h;
-    var ask = S.delAsk === c.course_id;
+    if (c.quota) h = h.replace(/(<div class="cl2-bar">[\s\S]*?<\/div>)/, '$1' + scrCardQuota(c.quota));
+    var total = c.reg_total != null ? Number(c.reg_total) : Number(c.registered) + Number(c.pending) + Number(c.waitlisted);
+    if (total) return h;
+    var ask = S.delAsk === c.course_id, draft = c.status === 'draft';
     return h.replace('<span class="btn primary cl2-go">管理 →</span>',
       '<div class="cl2-acts"><span class="btn primary cl2-go">管理 →</span>' +
-      (ask ? '<button type="button" class="cl2-del ask" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">確定刪除？無法復原</button><button type="button" class="cl2-cx" data-act="wcpDelCancel">取消</button>'
-           : '<button type="button" class="cl2-del" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">🗑 刪除草稿</button>') + '</div>');
+      (ask ? '<button type="button" class="cl2-del ask" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">' + (draft ? '確定刪除？無法復原' : '公開中，確定刪除？') + '</button>' +
+             (draft ? '' : '<span class="small" style="color:#9a3a2a;font-size:12px;max-width:150px;text-align:center">報名頁上會立即消失，無法復原</span>') +
+             '<button type="button" class="cl2-cx" data-act="wcpDelCancel">取消</button>'
+           : '<button type="button" class="cl2-del" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">🗑 ' + (draft ? '刪除草稿' : '刪除課程') + '</button>') + '</div>');
   };
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest && ev.target.closest('[data-act="wcpDelDraft"],[data-act="wcpDelCancel"]');
@@ -867,6 +871,227 @@
       S.delAsk = null; window.toast('已刪除 ' + id); window.loadList();
     }, function (er) { S.delAsk = null; window.renderList(); window.showError(er); });
   }, true);
+
+  /* ---------- 報名資格篩選與分流名額（設定存在 audience_rule） ---------- */
+  var SCR_LISTS = ['核心教師', '臨床教練工作坊完訓名單'];
+  (function () {
+    var c = document.createElement('style');
+    c.textContent = '.cl2-q{display:flex;gap:10px;margin-top:6px;font-size:12.5px;color:#5f5243;white-space:nowrap}.cl2-q b{color:#0c447c;font-size:14px}' +
+      '.scr{border-top:1px dashed var(--line);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:10px}' +
+      '.scr h3{margin:0;font-size:15px}.scr .hint{font-size:12.5px;color:#7a6a58;margin:0}' +
+      '.scr-q{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:10px 12px;background:#fbf6ee;border-radius:12px}' +
+      '.scr-q label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#5f5243}.scr-q input{width:110px}' +
+      '.scr-q .sum{font-size:13px;color:#0c447c;font-weight:700;padding-bottom:8px}' +
+      '.scr-l{display:flex;gap:8px;flex-wrap:wrap}.scr-l label{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px #e3d6c3;font-size:13.5px;cursor:pointer}' +
+      '.scr-l label.on{box-shadow:inset 0 0 0 2px #a65f00;background:#fff7ea}.scr-l .n{color:#7a6a58;font-size:12px}' +
+      '.scr-m{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fffdf8}' +
+      '.scr-m table{border-collapse:collapse;font-size:13px}.scr-m td,.scr-m th{padding:4px 10px;border-bottom:1px solid #eee3d4;text-align:left}' +
+      '.rg2-quota{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 12px}' +
+      '.rg2-quota>div{background:var(--md-surface-container-low);border-radius:16px;padding:12px 16px}.rg2-quota .l{font-size:13px;color:#5f5243}' +
+      '.rg2-quota b{font-size:22px;color:#0c447c}.rg2-quota .s{font-size:12px;color:#7a6a58}.rg2-quota .warn{background:#fff3df}' +
+      '.rg2-quota .bar{height:6px;border-radius:3px;background:#e7ddd0;margin-top:6px;overflow:hidden}.rg2-quota .bar i{display:block;height:100%;background:#0c447c}';
+    document.head.appendChild(c);
+  })();
+  function scrRule(f) {
+    var r = f.audience_rule && typeof f.audience_rule === 'object' ? f.audience_rule : {};
+    if (!Array.isArray(r.job_categories)) r.job_categories = [];
+    if (!Array.isArray(r.units)) r.units = [];
+    f.audience_rule = r; return r;
+  }
+  function scrCardQuota(q) {
+    var one = function (label, p) { return '<span>' + label + ' <b>' + (p.taken || 0) + '</b>/' + p.cap + (p.waitlisted ? '（候補 ' + p.waitlisted + '）' : '') + '</span>'; };
+    return '<div class="cl2-q">' + one('醫師', q.doctor) + one('醫事', q.medical) + (q.unsorted ? '<span style="color:#a65f00">未分類 ' + q.unsorted + '</span>' : '') + '</div>';
+  }
+  function scrPool(job) {
+    job = String(job || '');
+    if (job === '醫師') return 'doctor';
+    if (job === '護理' || /^醫事職類/.test(job)) return 'medical';
+    return '';
+  }
+  function scrSection() {
+    var f = S.form, r = scrRule(f), on = !!r.quota, q = r.quota || {};
+    var lists = SCR_LISTS.slice(); (S.scrLists || []).forEach(function (l) { if (lists.indexOf(l.name) < 0) lists.push(l.name); });
+    (r.exclude_lists || []).forEach(function (n) { if (lists.indexOf(n) < 0) lists.push(n); });
+    var cnt = function (n) { var l = (S.scrLists || []).filter(function (x) { return x.name === n; })[0]; return l ? l.count : 0; };
+    var sum = (Number(q.doctor) || 0) + (Number(q.medical) || 0);
+    return '<div class="scr" id="scr-box"><h3>報名資格篩選</h3>' +
+      '<label class="toggle"><input type="checkbox" data-scr="quota"' + (on ? ' checked' : '') + '><span><strong>醫師／醫事分開名額</strong><br><span class="small muted">依全院名冊判斷職類，兩邊各自額滿、各自候補，不互相遞補；其他職類（如行政）不能報名，名冊判斷不出職類的人進「待審核」</span></span></label>' +
+      (on ? '<div class="scr-q"><label>醫師名額<input type="number" min="0" step="1" data-scr="doctor" value="' + e(q.doctor) + '"></label>' +
+        '<label>醫事名額<input type="number" min="0" step="1" data-scr="medical" value="' + e(q.medical) + '"></label>' +
+        '<span class="sum" id="scr-sum">總名額 ' + sum + '（上方「名額」會自動帶入）</span></div>' : '') +
+      '<label class="toggle"><input type="checkbox" data-scr="completed"' + (r.exclude_completed ? ' checked' : '') + '><span><strong>排除已合格完訓的學員</strong><br><span class="small muted">課程名稱包含下列文字、而且每個報名單元都出席合格的人不能報名</span></span></label>' +
+      (r.exclude_completed ? '<div class="scr-q"><label>課程名稱包含<input type="text" data-scr="kw" style="width:220px" value="' + e(r.exclude_completed) + '"></label></div>' : '') +
+      '<div><div class="small" style="font-weight:700;margin-bottom:6px">排除名單（名單上的人不能報名）</div><div class="scr-l">' +
+        lists.map(function (n) {
+          var ck = (r.exclude_lists || []).indexOf(n) >= 0;
+          return '<label class="' + (ck ? 'on' : '') + '"><input type="checkbox" data-scr="list" data-n="' + e(n) + '"' + (ck ? ' checked' : '') + '>' + e(n) + ' <span class="n">' + cnt(n) + ' 人</span></label>';
+        }).join('') + '<button type="button" class="btn sm" data-scr="manage">' + (S.scrManage ? '收起名單管理' : '管理名單…') + '</button></div></div>' +
+      (S.scrManage ? scrManager(lists) : '') +
+      '<p class="hint">承辦人在「學員報名 → 手動新增」不受這些限制，但會先提醒此人在排除名單上。</p></div>';
+  }
+  function scrManager(lists) {
+    var M = S.scrM || (S.scrM = { name: SCR_LISTS[0], replace: true });
+    var J = S.scrJobs;
+    return '<div class="scr-m"><strong>名單管理</strong>' +
+      '<p class="hint">上傳 Excel（.xlsx）或 CSV，只要有「員工代號」這一欄即可；其他欄位、重複的列會自動略過。資料直接存入系統，不會經過其他地方。</p>' +
+      '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">' +
+        '<select data-scr="mname" style="max-width:220px">' + lists.map(function (n) { return '<option' + (n === M.name ? ' selected' : '') + '>' + e(n) + '</option>'; }).join('') + '<option value="__new">＋ 新名單…</option></select>' +
+        (M.name === '__new' ? '<input type="text" data-scr="mnew" placeholder="名單名稱" style="max-width:180px" value="' + e(M.newName || '') + '">' : '') +
+        '<label class="small" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-scr="mrep"' + (M.replace ? ' checked' : '') + '>以新檔取代整份名單</label>' +
+        '<label class="btn sm primary" style="cursor:pointer">選擇檔案上傳<input type="file" accept=".xlsx,.xls,.csv" data-scr="mfile" style="display:none"></label>' +
+        (M.name !== '__new' ? '<button type="button" class="btn sm danger" data-scr="mclear">' + (M.clearAsk ? '確定清空「' + e(M.name) + '」？' : '清空這份名單') + '</button>' : '') +
+      '</div>' + (M.msg ? '<div class="small" style="color:' + (M.err ? '#b3261e' : '#0f5c4a') + '">' + e(M.msg) + '</div>' : '') +
+      '<div><button type="button" class="btn sm" data-scr="jobs">檢查全院名冊的職類判斷</button></div>' +
+      (J ? '<div class="small">名冊 ' + J.total + ' 人：醫師 <b>' + J.doctor + '</b>、醫事 <b>' + J.medical + '</b>、行政 ' + J.admin + '（不能報名）、判斷不出 <b style="color:#a65f00">' + J.unknown + '</b>（報名會進待審核）</div>' +
+        (J.unknown_jobs.length ? '<table><thead><tr><th>判斷不出的職類／職稱</th><th>人數</th></tr></thead><tbody>' + J.unknown_jobs.map(function (u) { return '<tr><td>' + e(u.job) + '</td><td>' + u.n + '</td></tr>'; }).join('') + '</tbody></table>' : '') : '') +
+      '</div>';
+  }
+  function scrLoadLists(force) {
+    if (S.scrLists && !force) return Promise.resolve(S.scrLists);
+    return A.rpc('admin_lg_screen_lists', {}).then(function (l) { S.scrLists = l || []; return S.scrLists; });
+  }
+  function scrMount() {
+    var cap = document.querySelector('input[data-c="capacity"]'); if (!cap || !S.form) return;
+    var card = cap.closest('.card'); if (!card) return;
+    var box = $('scr-box');
+    var html = scrSection();
+    if (box) box.outerHTML = html; else card.insertAdjacentHTML('beforeend', html);
+    var r = scrRule(S.form);
+    if (r.quota) { cap.readOnly = true; cap.title = '分流名額開啟時，總名額＝醫師＋醫事'; cap.style.background = '#f3ede4'; }
+    if (!S.scrLists) scrLoadLists().then(function () { if ($('scr-box')) scrMount(); }, function () { S.scrLists = []; });
+  }
+  function scrSyncCap() {
+    var r = scrRule(S.form); if (!r.quota) return;
+    var sum = (Number(r.quota.doctor) || 0) + (Number(r.quota.medical) || 0);
+    S.form.capacity = sum || '';
+    var cap = document.querySelector('input[data-c="capacity"]'); if (cap) cap.value = sum || '';
+    var el = $('scr-sum'); if (el) el.textContent = '總名額 ' + sum + '（上方「名額」會自動帶入）';
+  }
+  var scrRenderForm0 = window.renderForm;
+  if (scrRenderForm0) window.renderForm = function () { var x = scrRenderForm0.apply(this, arguments); try { scrMount(); } catch (er) { console.error(er); } return x; };
+  // 儲存時：分流名額開啟的話，總名額一律等於兩邊相加；名額欄位要是正整數
+  var scrSave0 = API.api_saveDraft;
+  API.api_saveDraft = function (t, input) {
+    var r = input && input.audience_rule;
+    if (r && r.quota) {
+      var d = Number(r.quota.doctor), m = Number(r.quota.medical);
+      if (!(d >= 0 && m >= 0 && Math.floor(d) === d && Math.floor(m) === m) || d + m < 1) {
+        return Promise.reject({ code: 'VALIDATION', message: '資料有誤', details: ['醫師、醫事名額請填 0 以上的整數，合計至少 1'] });
+      }
+      r.quota = { doctor: d, medical: m }; input.capacity = d + m;
+    }
+    if (r && r.exclude_completed !== undefined && !String(r.exclude_completed || '').trim()) delete r.exclude_completed;
+    return scrSave0.apply(this, arguments);
+  };
+  function scrRerender() { scrMount(); }
+  document.addEventListener('change', function (ev) {
+    var el = ev.target; if (!el.getAttribute || !el.hasAttribute('data-scr') || !S.form) return;
+    var k = el.getAttribute('data-scr'), r = scrRule(S.form), M = S.scrM || (S.scrM = { name: SCR_LISTS[0], replace: true });
+    if (k === 'quota') {
+      if (el.checked) { var c0 = Number(S.form.capacity) || 0; r.quota = { doctor: c0 || 24, medical: c0 ? 0 : 16 }; }
+      else { delete r.quota; var cap = document.querySelector('input[data-c="capacity"]'); if (cap) { cap.readOnly = false; cap.style.background = ''; } }
+      scrSyncCap(); scrRerender(); scrSyncCap();
+    } else if (k === 'doctor' || k === 'medical') { r.quota[k] = el.value === '' ? '' : Math.max(0, Math.floor(Number(el.value) || 0)); scrSyncCap(); }
+    else if (k === 'completed') { if (el.checked) r.exclude_completed = '臨床教練工作坊'; else delete r.exclude_completed; scrRerender(); }
+    else if (k === 'kw') { r.exclude_completed = el.value.trim(); }
+    else if (k === 'list') {
+      var n = el.getAttribute('data-n'), L = (r.exclude_lists || []).filter(function (x) { return x !== n; });
+      if (el.checked) L.push(n); if (L.length) r.exclude_lists = L; else delete r.exclude_lists; scrRerender();
+    } else if (k === 'mname') { M.name = el.value; M.msg = ''; M.clearAsk = false; scrRerender(); }
+    else if (k === 'mnew') { M.newName = el.value.trim(); }
+    else if (k === 'mrep') { M.replace = el.checked; }
+    else if (k === 'mfile') { scrUpload(el.files && el.files[0]); el.value = ''; }
+  }, true);
+  document.addEventListener('input', function (ev) {
+    var el = ev.target; if (!el.getAttribute || !S.form) return;
+    var k = el.getAttribute('data-scr');
+    if (k === 'doctor' || k === 'medical') { var r = scrRule(S.form); r.quota[k] = el.value === '' ? '' : Math.max(0, Math.floor(Number(el.value) || 0)); scrSyncCap(); }
+    if (k === 'kw') scrRule(S.form).exclude_completed = el.value;
+    if (k === 'mnew') (S.scrM || {}).newName = el.value.trim();
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest && ev.target.closest('button[data-scr]'); if (!el) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var k = el.getAttribute('data-scr'), M = S.scrM || (S.scrM = { name: SCR_LISTS[0], replace: true });
+    if (k === 'manage') { S.scrManage = !S.scrManage; scrRerender(); }
+    else if (k === 'jobs') {
+      el.disabled = true; el.textContent = '檢查中…';
+      A.rpc('admin_lg_roster_jobs', {}).then(function (j) { S.scrJobs = j; scrRerender(); }, function (er) { M.msg = er.message || '檢查失敗'; M.err = true; scrRerender(); });
+    } else if (k === 'mclear') {
+      if (!M.clearAsk) { M.clearAsk = true; scrRerender(); return; }
+      M.clearAsk = false; el.disabled = true;
+      A.rpc('admin_lg_screen_list_clear', { p_name: M.name }).then(function (x) {
+        M.msg = '已清空「' + M.name + '」（' + x.deleted + ' 人）'; M.err = false; return scrLoadLists(true);
+      }).then(scrRerender, function (er) { M.msg = er.message || '清空失敗'; M.err = true; scrRerender(); });
+    }
+  }, true);
+  function scrUpload(file) {
+    var M = S.scrM, name = M.name === '__new' ? (M.newName || '') : M.name;
+    if (!file) return;
+    if (!name || name.length > 40) { M.msg = '請先填名單名稱（40 字內）'; M.err = true; return scrRerender(); }
+    M.msg = '讀取中…'; M.err = false; scrRerender();
+    var rows;
+    var read = /\.csv$/i.test(file.name) ? file.text().then(function (t) {
+      var lines = t.replace(/^﻿/, '').split(/\r?\n/).filter(function (x) { return x.trim(); });
+      var head = (lines.shift() || '').split(',').map(function (x) { return x.replace(/"/g, '').trim(); });
+      return lines.map(function (ln) { var v = ln.split(','), o = {}; head.forEach(function (h, i) { o[h] = (v[i] || '').replace(/"/g, '').trim(); }); return o; });
+    }) : loadXlsx().then(function (X) {
+      return file.arrayBuffer().then(function (buf) {
+        var wb = X.read(buf, { type: 'array' }), out = [];
+        wb.SheetNames.forEach(function (sn) { out = out.concat(readSheet(X, wb.Sheets[sn])); });
+        return out;
+      });
+    });
+    read.then(function (raw) {
+      var key = function (o, re) { return Object.keys(o).filter(function (k) { return re.test(k.replace(/\s/g, '')); })[0]; };
+      var k0 = raw.length ? key(raw[0], /員工代號|員代|員編|員工編號|工號|emp_?id/i) : null;
+      if (!k0) throw new Error('找不到「員工代號」欄位，請確認第一列是欄位名稱');
+      var kn = key(raw[0], /^姓名$|^name$/i);
+      rows = raw.map(function (o) { return { emp_id: String(o[k0] || '').trim(), name: kn ? String(o[kn] || '').trim() : '' }; }).filter(function (x) { return x.emp_id; });
+      if (!rows.length) throw new Error('檔案裡沒有員工代號');
+      return A.rpc('admin_lg_screen_list_import', { p_name: name, p_rows: rows, p_replace: !!M.replace });
+    }).then(function (x) {
+      M.msg = '「' + x.name + '」已匯入 ' + x.rows + ' 筆' + (x.skipped ? '，略過 ' + x.skipped + ' 筆格式不對的員工代號' : '') + '；目前共 ' + x.count + ' 人';
+      M.err = false; M.name = x.name; M.newName = '';
+      return scrLoadLists(true);
+    }).then(scrRerender, function (er) { M.msg = er.message || '匯入失敗'; M.err = true; scrRerender(); });
+  }
+  // 學員報名：分流名額卡
+  var scrRegTab0 = window.regTab;
+  window.regTab = function () {
+    var h = scrRegTab0.apply(this, arguments);
+    var c = S.detail && S.detail.course, r = c && c.audience_rule;
+    if (!S.regs || !r || !r.quota) return h;
+    var cnt = { doctor: { t: 0, w: 0 }, medical: { t: 0, w: 0 }, '': { t: 0, w: 0 } };
+    S.regs.forEach(function (x) {
+      var p = scrPool(x.job_category);
+      if (x.status === 'registered' || x.status === 'pending') cnt[p].t++;
+      else if (x.status === 'waitlisted') cnt[p].w++;
+    });
+    var box = function (label, p) {
+      var cap = Number(r.quota[p]) || 0, t = cnt[p].t, pct = cap ? Math.min(100, Math.round(t * 100 / cap)) : 0;
+      return '<div><div class="l">' + label + '名額</div><b>' + t + '</b> / ' + cap + '<div class="bar"><i style="width:' + pct + '%"></i></div><div class="s">尚餘 ' + Math.max(0, cap - t) + '．候補 ' + cnt[p].w + '</div></div>';
+    };
+    var un = cnt[''].t + cnt[''].w;
+    var strip = '<div class="rg2-quota">' + box('醫師', 'doctor') + box('醫事', 'medical') +
+      (un ? '<div class="warn"><div class="l">未分類</div><b>' + un + '</b> 人<div class="s">名冊判斷不出職類；請點該筆「修改」選好職類再核准</div></div>' : '') + '</div>';
+    return h.replace('<div class="rg2-top">', strip + '<div class="rg2-top">');
+  };
+  // 手動新增：此人在排除名單上（或不符職類）先提醒，再按一次才加入
+  var scrAdd0 = API.api_addReg;
+  API.api_addReg = function (t, id, input) {
+    var c = S.detail && S.detail.course, r = c && c.audience_rule, emp = String((input && input.emp_id) || '').trim().toUpperCase(), args = arguments, self = this;
+    if (!r || !(r.quota || r.exclude_completed || (r.exclude_lists || []).length) || !emp) return scrAdd0.apply(self, args);
+    S.scrOk = S.scrOk || {};
+    if (S.scrOk[id + '|' + emp]) return scrAdd0.apply(self, args);
+    return A.rpc('admin_lg_screen_check', { p_course: id, p_emp: emp }).then(function (x) {
+      if (!x || x.verdict === 'ok') return scrAdd0.apply(self, args);
+      S.scrOk[id + '|' + emp] = true;
+      var why = (x.reasons || []).join('、');
+      return Promise.reject({ code: 'VALIDATION', message: '請確認',
+        details: [(x.verdict === 'block' ? '此人在排除名單上或不符報名資格（' + why + '）' : '此人' + why) + '。若仍要加入，請再按一次新增。'] });
+    });
+  };
 
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',

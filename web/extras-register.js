@@ -24,6 +24,8 @@
   }
   function seatsHtml() {
     var c = info.course;
+    if (c.quota) return '醫師 ' + esc(c.quota.doctor.left) + ' <small>/ ' + esc(c.quota.doctor.cap) + '</small>　醫事 ' + esc(c.quota.medical.left) + ' <small>/ ' + esc(c.quota.medical.cap) + '</small><span class="rg-live">即時</span>' +
+      (hot ? '<span class="rg-hot">' + esc(hot) + '</span>' : '');
     return esc(Math.max(0, c.seats_left)) + ' <small>/ ' + esc(c.capacity) + '</small><span class="rg-live">即時</span>' +
       (hot ? '<span class="rg-hot">' + esc(hot) + '</span>' : '');
   }
@@ -92,7 +94,7 @@
       if (before === after) return;
       hot = after < before ? (after <= 0 ? '剛額滿' : '快額滿・剛有人報名') : '有名額釋出';
       if (after < before && after > Math.max(3, d.course.capacity * 0.1)) hot = '剛有人報名';
-      info.course.seats_left = after;
+      info.course.seats_left = after; info.course.quota = d.course.quota;
       var el = app.querySelector('.seats-cell'); if (el) el.innerHTML = seatsHtml();
     }, function () { /* 下次再試 */ });
   }, 15000);
