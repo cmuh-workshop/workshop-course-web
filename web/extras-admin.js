@@ -705,7 +705,15 @@
       '.rt-box .ql-container.ql-snow{border:0;font:inherit;font-size:15px}.rt-box .ql-editor{min-height:200px;max-height:520px;overflow:auto;line-height:1.75}' +
       '.rt-box .ql-editor img{max-width:100%;height:auto}.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item::before{content:"內文"}' +
       '.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before{content:"標題"}' +
-      '.rt-up{font-size:12px;color:#8a5400;padding:4px 10px}';
+      '.rt-up{font-size:12px;color:#8a5400;padding:4px 10px}' +
+      '.rt-box .ql-editor .ql-size-small{font-size:13px}.rt-box .ql-editor .ql-size-large{font-size:18px}.rt-box .ql-editor .ql-size-huge{font-size:22px}' +
+      '.rt-box .ql-snow .ql-picker.ql-size{width:92px}.rt-box .ql-snow .ql-picker.ql-size .ql-picker-label::before,.rt-box .ql-snow .ql-picker.ql-size .ql-picker-item::before{content:"標準"}' +
+      '.rt-box .ql-snow .ql-picker.ql-size [data-value="small"]::before{content:"小"}.rt-box .ql-snow .ql-picker.ql-size [data-value="large"]::before{content:"大"}.rt-box .ql-snow .ql-picker.ql-size [data-value="huge"]::before{content:"特大"}' +
+      '.rt-box{position:relative}.rt-box .ql-editor img{cursor:pointer}.rt-box .ql-editor img.rt-sel{outline:2px solid #c98a2b;outline-offset:2px}' +
+      '.rt-img{position:absolute;z-index:20;display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid #e3d2c1;border-radius:10px;box-shadow:0 4px 14px rgba(60,40,10,.15);padding:5px 6px;font-size:12px}' +
+      '.rt-img button{border:0;background:#f6efe5;border-radius:6px;padding:4px 8px;font:inherit;font-size:12px;cursor:pointer;color:#5c3d10}.rt-img button.on{background:#c98a2b;color:#fff}' +
+      '.rt-img .pc{min-width:42px;text-align:center;font-weight:700;color:#8a5400}.rt-img .sep{width:1px;height:18px;background:#eadfce;margin:0 2px}' +
+      '.rt-grip{position:absolute;z-index:21;width:14px;height:14px;background:#c98a2b;border:2px solid #fff;border-radius:3px;cursor:nwse-resize;box-shadow:0 1px 4px rgba(0,0,0,.25)}';
     document.head.appendChild(c);
   })();
   function rtEsc(t) { return String(t).replace(/[&<>]/g, function (x) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]; }); }
@@ -732,11 +740,11 @@
     if (!ta || ta.dataset.rt) return;
     ta.dataset.rt = '1'; ta.style.display = 'none';
     var box = document.createElement('div'); box.className = 'rt-box'; box.innerHTML = '<div class="rt-ed"></div>';
-    ta.parentNode.insertBefore(box, ta.nextSibling);
+    var lab = ta.closest('label'); if (lab) lab.after(box); else ta.parentNode.insertBefore(box, ta.nextSibling);  // 放在 label 外面，點擊才不會被轉給隱藏的 textarea
     loadQuill().then(function (Q) {
       if (!document.body.contains(ta)) return;
       var q = new Q(box.querySelector('.rt-ed'), { theme: 'snow', placeholder: '輸入課程說明；可貼上圖片或網址',
-        modules: { toolbar: { container: [[{ header: [false, 2] }], ['bold', 'italic', 'underline'], [{ color: RT_COLORS }, { background: RT_MARKS }],
+        modules: { toolbar: { container: [[{ header: [false, 2] }, { size: ['small', false, 'large', 'huge'] }], ['bold', 'italic', 'underline'], [{ color: RT_COLORS }, { background: RT_MARKS }],
           [{ list: 'ordered' }, { list: 'bullet' }, { align: [] }], ['link', 'image'], ['clean']],
           handlers: { image: function () {
             var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp';
@@ -758,12 +766,65 @@
         sync();
       });
       [].forEach.call(box.querySelectorAll('.ql-toolbar button, .ql-toolbar .ql-picker'), function (b) {
-        var T = { 'ql-bold': '粗體', 'ql-italic': '斜體', 'ql-underline': '底線', 'ql-link': '連結', 'ql-image': '插入圖片', 'ql-clean': '清除格式', 'ql-color': '文字顏色', 'ql-background': '螢光標記', 'ql-align': '對齊', 'ql-header': '標題／內文' };
+        var T = { 'ql-size': '字級', 'ql-bold': '粗體', 'ql-italic': '斜體', 'ql-underline': '底線', 'ql-link': '連結', 'ql-image': '插入圖片', 'ql-clean': '清除格式', 'ql-color': '文字顏色', 'ql-background': '螢光標記', 'ql-align': '對齊', 'ql-header': '標題／內文' };
         Object.keys(T).forEach(function (k) { if (b.classList.contains(k)) b.title = T[k]; });
         if (b.classList.contains('ql-list')) b.title = b.value === 'ordered' ? '編號清單' : '項目清單';
       });
       box._q = q;
+      rtImageTools(q, box, sync);
     }, function (er) { ta.style.display = ''; box.remove(); window.toast(er.message + '，先用純文字輸入'); });
+  }
+  // 圖片大小與位置：點一下圖片 → [25%][50%][75%][原寸]、目前百分比、[靠左][置中]，右下角可拖拉；寬度存成百分比（width="62%"）
+  function rtImageTools(q, box, sync) {
+    var sel = null, bar = null, grip = null, Q = window.Quill;
+    function pctOf(img) { var w = img.getAttribute('width'); return /%$/.test(w || '') ? parseInt(w, 10) : 100; }
+    function close() { if (sel) sel.classList.remove('rt-sel'); sel = null; if (bar) bar.remove(); if (grip) grip.remove(); bar = grip = null; }
+    function place() {
+      if (!sel || !bar) return;
+      var br = box.getBoundingClientRect(), r = sel.getBoundingClientRect();
+      bar.style.left = Math.max(6, r.left - br.left) + 'px'; bar.style.top = (r.bottom - br.top + 8) + 'px';
+      grip.style.left = (r.right - br.left - 9) + 'px'; grip.style.top = (r.bottom - br.top - 9) + 'px';
+      var pc = pctOf(sel); bar.querySelector('.pc').textContent = pc + '%';
+      [].forEach.call(bar.querySelectorAll('[data-w]'), function (b) { b.classList.toggle('on', +b.getAttribute('data-w') === pc); });
+      var al = (sel.closest('p,h2,li') || {}).className || '';
+      bar.querySelector('[data-al="left"]').classList.toggle('on', !/ql-align-center/.test(al));
+      bar.querySelector('[data-al="center"]').classList.toggle('on', /ql-align-center/.test(al));
+    }
+    function setW(pc) {
+      pc = Math.max(10, Math.min(100, Math.round(pc)));
+      if (pc >= 100) sel.removeAttribute('width'); else sel.setAttribute('width', pc + '%');
+      q.update('user'); sync(); place();
+    }
+    function open(img) {
+      close(); sel = img; img.classList.add('rt-sel');
+      bar = document.createElement('div'); bar.className = 'rt-img';
+      bar.innerHTML = '大小 <button type="button" data-w="25">小 25%</button><button type="button" data-w="50">中 50%</button><button type="button" data-w="75">大 75%</button><button type="button" data-w="100">原寸</button>' +
+        '<span class="pc"></span><span class="sep"></span>位置 <button type="button" data-al="left">靠左</button><button type="button" data-al="center">置中</button>';
+      grip = document.createElement('div'); grip.className = 'rt-grip'; grip.title = '拖拉調整大小';
+      box.appendChild(bar); box.appendChild(grip); place();
+      bar.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+      bar.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button'); if (!b || !sel) return;
+        if (b.hasAttribute('data-w')) setW(+b.getAttribute('data-w'));
+        else {
+          var blot = Q.find(sel), at = blot ? blot.offset(q.scroll) : null;
+          if (at != null) q.formatLine(at, 1, 'align', b.getAttribute('data-al') === 'center' ? 'center' : false, 'user');
+          sync(); setTimeout(place, 0);
+        }
+      });
+      grip.addEventListener('mousedown', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var full = q.root.clientWidth - 30, x0 = ev.clientX, w0 = sel.getBoundingClientRect().width;
+        function mv(e2) { var pc = (w0 + e2.clientX - x0) / full * 100; pc = Math.max(10, Math.min(100, pc)); sel.setAttribute('width', Math.round(pc) + '%'); place(); }
+        function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); setW(pctOf(sel)); }
+        document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+      });
+    }
+    q.root.addEventListener('click', function (ev) { if (ev.target.tagName === 'IMG') open(ev.target); else close(); });
+    q.root.addEventListener('scroll', place);
+    q.on('text-change', function () { if (sel && !q.root.contains(sel)) close(); else place(); });
+    document.addEventListener('mousedown', function (ev) { if (sel && !box.contains(ev.target)) close(); }, true);
+    window.addEventListener('resize', place);
   }
   function rtInsert(q, file) {
     var at = (q.getSelection(true) || { index: q.getLength() }).index;
@@ -772,6 +833,36 @@
   }
   var rtRenderForm0 = window.renderForm;
   if (rtRenderForm0) window.renderForm = function () { var r = rtRenderForm0.apply(this, arguments); rtMount(); return r; };
+
+  /* ---------- 課程列表：草稿而且 0 人報名的課程可以刪除（按兩次確認） ---------- */
+  (function () {
+    var c = document.createElement('style');
+    c.textContent = '.cl2-acts{display:flex;flex-direction:column;align-items:center;gap:6px}.cl2-del{border:0;background:none;font:inherit;font-size:13px;color:#9a3a2a;cursor:pointer;padding:4px 8px;border-radius:8px}' +
+      '.cl2-del:hover{background:#fbe9e5}.cl2-del.ask{background:#b3261e;color:#fff;font-weight:700}.cl2-cx{border:0;background:none;font:inherit;font-size:12px;color:#7a6a58;cursor:pointer}';
+    document.head.appendChild(c);
+  })();
+  var cardHtml0 = window.courseCardHtml;
+  window.courseCardHtml = function (c) {
+    var h = cardHtml0.apply(this, arguments);
+    if (c.status !== 'draft' || Number(c.registered) || Number(c.pending)) return h;
+    var ask = S.delAsk === c.course_id;
+    return h.replace('<span class="btn primary cl2-go">管理 →</span>',
+      '<div class="cl2-acts"><span class="btn primary cl2-go">管理 →</span>' +
+      (ask ? '<button type="button" class="cl2-del ask" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">確定刪除？無法復原</button><button type="button" class="cl2-cx" data-act="wcpDelCancel">取消</button>'
+           : '<button type="button" class="cl2-del" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">🗑 刪除草稿</button>') + '</div>');
+  };
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest && ev.target.closest('[data-act="wcpDelDraft"],[data-act="wcpDelCancel"]');
+    if (!el) return;
+    ev.stopPropagation(); ev.preventDefault();
+    if (el.getAttribute('data-act') === 'wcpDelCancel') { S.delAsk = null; window.renderList(); return; }
+    var id = el.getAttribute('data-id');
+    if (S.delAsk !== id) { S.delAsk = id; window.renderList(); return; }
+    el.disabled = true; el.textContent = '刪除中…';
+    A.rpc('admin_lg_course_delete', { p_course: id }).then(function () {
+      S.delAsk = null; window.toast('已刪除 ' + id); window.loadList();
+    }, function (er) { S.delAsk = null; window.renderList(); window.showError(er); });
+  }, true);
 
   /* ---------- 舊系統資料搬家：上傳舊試算表（Excel），瀏覽器讀取後匯入 ---------- */
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',

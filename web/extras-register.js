@@ -104,7 +104,7 @@
   var css = document.createElement('style');
   css.textContent = '.ct-desc.rt{white-space:normal;line-height:1.8}.ct-desc.rt p{margin:0 0 .4em}.ct-desc.rt h2{font-size:18px;margin:.6em 0 .3em;color:#3d2f20}' +
     '.ct-desc.rt img{max-width:100%;height:auto;border-radius:8px;margin:6px 0}.ct-desc.rt ol,.ct-desc.rt ul{margin:.2em 0 .6em;padding-left:1.6em}' +
-    '.ct-desc.rt .ql-align-center{text-align:center}.ct-desc.rt .ql-align-right{text-align:right}.ct-desc.rt .ql-align-justify{text-align:justify}.ct-desc.rt a{word-break:break-all}';
+    '.ct-desc.rt .ql-size-small{font-size:13px}.ct-desc.rt .ql-size-large{font-size:18px}.ct-desc.rt .ql-size-huge{font-size:22px}.ct-desc.rt .ql-align-center{text-align:center}.ct-desc.rt .ql-align-right{text-align:right}.ct-desc.rt .ql-align-justify{text-align:justify}.ct-desc.rt a{word-break:break-all}';
   document.head.appendChild(css);
   var purify = null;
   function loadPurify() {
@@ -122,7 +122,7 @@
       el.textContent = '';
       loadPurify().then(function (P) {
         el.innerHTML = P.sanitize(raw, { ALLOWED_TAGS: ['p', 'br', 'h2', 'strong', 'b', 'em', 'i', 'u', 'span', 'a', 'ol', 'ul', 'li', 'img'],
-          ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class', 'style'] });
+          ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'class', 'style', 'width'] });
         [].forEach.call(el.querySelectorAll('a'), function (a) { a.target = '_blank'; a.rel = 'noopener'; });
         el.classList.add('rt');
       }, function () { el.textContent = raw.replace(/<[^>]+>/g, ' '); });
