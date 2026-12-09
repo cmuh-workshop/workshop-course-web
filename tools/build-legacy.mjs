@@ -32,7 +32,7 @@ const PAGES = [
   { src: 'home', out: 'index.html', title: '工作坊課程平台｜課程報名' },
   { src: 'register', out: 'register.html', title: '工作坊課程平台｜課程報名' },
   { src: 'my', out: 'my.html', title: '工作坊課程平台｜我的學習專區' },
-  { src: 'admin', out: 'admin.html', title: '師資培育中心｜承辦總控台', admin: true },
+  { src: 'admin', out: 'admin.html', title: '承辦總控台', admin: true },
   { src: 'checkin', out: 'checkin.html', title: '課程簽到' },
   { src: 'qr', out: 'qr.html', title: '投影簽到 QR', admin: true },
   { src: 'live', out: 'live.html', title: '當日看板', admin: true },

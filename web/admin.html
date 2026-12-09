@@ -3,7 +3,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-<title>師資培育中心｜承辦總控台</title>
+<title>承辦總控台</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png">
@@ -1266,7 +1266,7 @@ function renderList() {
     return '<button class="fp2' + (on ? ' on' : '') + '" data-act="listSt" data-v="' + f[0] + '" style="--bg:' + t[0] + ';--fg:' + t[1] + '">' + f[1] + '<b>' + n + '</b></button>';
   }).join('') + (fs === 'week' || fs === 'pend' ? '<button class="fp2 on" data-act="listSt" data-v="" style="--bg:#e6f1fb;--fg:#0c447c">' + (fs === 'week' ? '本週上課' : '有待審核') + ' ✕</button>' : '');
   app.innerHTML =
-    '<div class="topbar2"><span class="tb2-name">師資培育中心．承辦總控台</span><span class="tb2-sp"></span>' +
+    '<div class="topbar2"><span class="tb2-name">承辦總控台</span><span class="tb2-sp"></span>' +
       '<button class="btn primary" data-act="newCourse">＋ 新增課程</button>' +
       '<button class="btn" data-act="staffImport" title="上傳全院人員 CSV（user.csv），報名者輸入員工代號＋姓名即可自動帶入信箱與單位">全院名單</button>' +
       '<button class="btn' + (st.showRec ? ' on' : '') + '" data-act="toggleRec">查詢學員</button>' +
