@@ -1176,7 +1176,7 @@
     var st = RO.st, P = RO.prev;
     var head = '<div class="row" style="justify-content:space-between;align-items:center"><h2>全院名冊與學員登入驗證</h2><button class="btn sm ghost" data-act="wcpRoClose">關閉</button></div>';
     var kp = function (l, v, warn) { return '<div class="' + (warn ? 'warn' : '') + '"><div class="l">' + l + '</div><b>' + v + '</b></div>'; };
-    var stat = st ? '<div class="ro-k">' + kp('名冊上次更新', (st.imported_at || '—').slice(0, 10) + '<small style="font-size:12px;font-weight:500;color:#7a6a58">（' + (st.days != null ? st.days + ' 天前' : '—') + '）</small>', st.days > 30) +
+    var stat = st ? '<div class="ro-k">' + kp('名冊上次更新', (st.imported_at || '—').slice(0, 10) + '<small style="font-size:12px;font-weight:500;color:#7a6a58">（' + (st.days == null ? '—' : st.days ? st.days + ' 天前' : '今天') + '）</small>', st.days > 30) +
       kp('在職人數', st.active) + kp('有身分證後四碼', st.with_pin, st.pin_on && st.with_pin < st.active * 0.5) + kp('臨時登入碼', (st.temp || []).length) + '</div>' : '<p class="muted">讀取中…</p>';
     var up;
     if (P) {
