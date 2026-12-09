@@ -105,7 +105,15 @@
         : '<p class="small muted" style="margin:10px 0 0">目前沒有需要特別注意的課程。</p>') + '</div></div>';
   }
   var listKpis0 = window.listKpis;
-  window.listKpis = function (all) { return listKpis0(all) + dashHtml(); };
+  window.listKpis = function (all) { return listKpis0(all); };
+  // 近 30 天報名／需要注意：移到課程列表最下方（12/9 使用者要求）
+  var dashRenderList0 = window.renderList;
+  window.renderList = function () {
+    var r = dashRenderList0.apply(this, arguments);
+    var pg = document.querySelector('#app .pg2');
+    if (pg && S.courses && !pg.querySelector('.wd2')) pg.insertAdjacentHTML('beforeend', '<div style="margin-top:18px">' + dashHtml() + '</div>');
+    return r;
+  };
   var loadList0 = window.loadList;
   window.loadList = function () { dashAt = 0; loadDash(); return loadList0.apply(this, arguments); };
 
@@ -841,8 +849,10 @@
   /* ---------- 課程列表：從來沒有任何報名紀錄的課程可以刪除（按兩次確認；草稿以外會多一句提醒） ---------- */
   (function () {
     var c = document.createElement('style');
-    c.textContent = '.cl2-acts{display:flex;flex-direction:column;align-items:center;gap:6px}.cl2-del{border:0;background:none;font:inherit;font-size:13px;color:#9a3a2a;cursor:pointer;padding:4px 8px;border-radius:8px}' +
-      '.cl2-del:hover{background:#fbe9e5}.cl2-del.ask{background:#b3261e;color:#fff;font-weight:700}.cl2-cx{border:0;background:none;font:inherit;font-size:12px;color:#7a6a58;cursor:pointer}';
+    c.textContent = '.cl2-acts{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:120px}.cl2-acts .cl2-go{justify-content:center}' +
+      '.cl2-del{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 20px;border:0;border-radius:999px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;background:#fbe4e0;color:#9a2a1e;white-space:nowrap}' +
+      '.cl2-del:hover{background:#f6d0c9}.cl2-del.ask{background:#b3261e;color:#fff}.cl2-del.ask:hover{background:#8f1d17}' +
+      '.cl2-cx{border:0;background:none;font:inherit;font-size:13px;color:#7a6a58;cursor:pointer;padding:2px}';
     document.head.appendChild(c);
   })();
   var cardHtml0 = window.courseCardHtml;
@@ -855,7 +865,7 @@
     return h.replace('<span class="btn primary cl2-go">管理 →</span>',
       '<div class="cl2-acts"><span class="btn primary cl2-go">管理 →</span>' +
       (ask ? '<button type="button" class="cl2-del ask" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">' + (draft ? '確定刪除？無法復原' : '公開中，確定刪除？') + '</button>' +
-             (draft ? '' : '<span class="small" style="color:#9a3a2a;font-size:12px;max-width:150px;text-align:center">報名頁上會立即消失，無法復原</span>') +
+             (draft ? '' : '<span class="small" style="color:#9a3a2a;font-size:12px;max-width:150px;text-align:center;align-self:center">報名頁上會立即消失，無法復原</span>') +
              '<button type="button" class="cl2-cx" data-act="wcpDelCancel">取消</button>'
            : '<button type="button" class="cl2-del" data-act="wcpDelDraft" data-id="' + e(c.course_id) + '">🗑 ' + (draft ? '刪除草稿' : '刪除課程') + '</button>') + '</div>');
   };
