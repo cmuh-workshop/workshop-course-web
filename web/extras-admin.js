@@ -700,7 +700,7 @@
   }
   (function () {
     var c = document.createElement('style');
-    c.textContent = '.rt-box{border:1px solid var(--md-outline);border-radius:8px;background:#fff;overflow:hidden}' +
+    c.textContent = '.rt-box{border:1px solid var(--md-outline);border-radius:8px;background:#fff}.rt-box .ql-toolbar.ql-snow{border-radius:8px 8px 0 0}' +
       '.rt-box .ql-toolbar.ql-snow{border:0;border-bottom:1px solid #eadfce;background:#fbf7f1;padding:6px 8px}' +
       '.rt-box .ql-container.ql-snow{border:0;font:inherit;font-size:15px}.rt-box .ql-editor{min-height:200px;max-height:520px;overflow:auto;line-height:1.75}' +
       '.rt-box .ql-editor img{max-width:100%;height:auto}.rt-box .ql-snow .ql-picker.ql-header .ql-picker-label::before,.rt-box .ql-snow .ql-picker.ql-header .ql-picker-item::before{content:"內文"}' +
@@ -781,9 +781,11 @@
     function close() { if (sel) sel.classList.remove('rt-sel'); sel = null; if (bar) bar.remove(); if (grip) grip.remove(); bar = grip = null; }
     function place() {
       if (!sel || !bar) return;
-      var br = box.getBoundingClientRect(), r = sel.getBoundingClientRect();
-      bar.style.left = Math.max(6, r.left - br.left) + 'px'; bar.style.top = (r.bottom - br.top + 8) + 'px';
-      grip.style.left = (r.right - br.left - 9) + 'px'; grip.style.top = (r.bottom - br.top - 9) + 'px';
+      var br = box.getBoundingClientRect(), r = sel.getBoundingClientRect(), vr = q.root.getBoundingClientRect();
+      var bottom = Math.min(r.bottom, vr.bottom - 4);  // 圖片比編輯區高時，拖拉點與工具列固定在看得到的底部
+      grip.style.left = (Math.min(r.right, vr.right - 12) - br.left - 9) + 'px'; grip.style.top = (bottom - br.top - 9) + 'px';
+      bar.style.left = Math.max(6, r.left - br.left) + 'px'; bar.style.top = (bottom - br.top + 8) + 'px';
+      grip.style.display = r.bottom < vr.top + 10 ? 'none' : '';
       var pc = pctOf(sel); bar.querySelector('.pc').textContent = pc + '%';
       [].forEach.call(bar.querySelectorAll('[data-w]'), function (b) { b.classList.toggle('on', +b.getAttribute('data-w') === pc); });
       var al = (sel.closest('p,h2,li') || {}).className || '';
@@ -801,6 +803,8 @@
       bar.innerHTML = '大小 <button type="button" data-w="25">小 25%</button><button type="button" data-w="50">中 50%</button><button type="button" data-w="75">大 75%</button><button type="button" data-w="100">原寸</button>' +
         '<span class="pc"></span><span class="sep"></span>位置 <button type="button" data-al="left">靠左</button><button type="button" data-al="center">置中</button>';
       grip = document.createElement('div'); grip.className = 'rt-grip'; grip.title = '拖拉調整大小';
+      var ir = img.getBoundingClientRect(), vr0 = q.root.getBoundingClientRect();  // 讓圖片底部捲進編輯區
+      if (ir.bottom > vr0.bottom && ir.height < vr0.height) q.root.scrollTop += ir.bottom - vr0.bottom + 12;
       box.appendChild(bar); box.appendChild(grip); place();
       bar.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
       bar.addEventListener('click', function (ev) {
