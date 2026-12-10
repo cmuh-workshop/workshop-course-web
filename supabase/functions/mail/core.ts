@@ -306,6 +306,7 @@ export function preview(d: Deps, kind: string, name: string, over?: { title?: st
   if (over?.title) data.course.title = String(over.title).slice(0, 120);
   const cid = String((over as any)?.course_id || '').slice(0, 40);
   if (cid) data.course.course_id = cid;
+  if ((over as any)?.mail_content && typeof (over as any).mail_content === 'object') (data.course as any).mail_content = (over as any).mail_content;
   if (Array.isArray((over as any)?.sessions)) {
     const o = over as any;
     data.sessions = o.sessions.slice(0, 20).map((x: any) => ({ session_id: String(x.session_id || ''), title: String(x.title || '').slice(0, 80), date: x.date || null,

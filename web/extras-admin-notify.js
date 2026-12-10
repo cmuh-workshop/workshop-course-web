@@ -268,7 +268,10 @@
     var w = S.ncw; w.course_id = cid; w.det = null; w.aud = {}; w.cnt = null; w.ask = false;
     ncwRender();
     if (!cid) return;
-    rpc('admin_lg_course', { p_course: cid }).then(function (d) { if (S.ncw && S.ncw.course_id === cid) { w.det = d; ncwRender(); ncwPreview(); } }, window.showError);
+    w.mc = null; w.mcOpen = false;
+    Promise.all([rpc('admin_lg_course', { p_course: cid }), rpc('admin_course_mail_content', { p_course: cid }).catch(function () { return {}; })]).then(function (r) {
+      if (S.ncw && S.ncw.course_id === cid) { w.det = r[0]; w.mc = r[1] || {}; ncwRender(); ncwPreview(); }
+    }, window.showError);
     ['todo', 'registered', 'waitlisted'].forEach(function (sg) {
       rpc('admin_nc_audience', { p_course: cid, p_seg: sg, p_lists: [] }).then(function (a) { if (S.ncw && S.ncw.course_id === cid) { w.aud[sg] = a; ncwRender(); } });
     });
@@ -313,7 +316,9 @@
       (!w.full ? '<textarea id="ncw-msg" maxlength="2000" placeholder="' + (inv ? '例：本工作坊需先完成線上課程（1/25 前）' : '例：請攜帶筆電，12:00 前完成報到') + '">' + e(w.msg) + '</textarea>' : '') +
       (w.full ? (inv ? '<input type="text" id="ncw-fsub" maxlength="120" placeholder="主旨（空白＝預設主旨）" value="' + e(w.subject) + '" style="margin-bottom:8px">' : '') +
         '<textarea id="ncw-body" maxlength="6000" style="min-height:150px" placeholder="' + (inv ? '開頭的邀請文字（空白＝預設文字）。上課資訊與「立即報名」按鈕會自動附上。' : '整封信的內文（含稱呼與署名），會照這裡的文字寄出') + '">' + e(w.body) + '</textarea>' : '') +
-      '<div style="margin-top:6px"><button class="ncw-full" data-act="ncwFull">' + (w.full ? '收合，用預設內文' : '編輯全文（改主旨與內文）') + '</button></div></div>';
+      '<div style="margin-top:6px;display:flex;gap:16px;flex-wrap:wrap"><button class="ncw-full" data-act="ncwFull">' + (w.full ? '收合，用預設內文' : '編輯全文（改主旨與內文）') + '</button>' +
+      (inv && w.mc ? '<button class="ncw-full" data-act="ncwMc">' + (w.mcOpen ? '收合這門課的固定內容' : '這門課的固定內容（稱呼、開頭段落、完成可獲得、報名須知…）') + '</button>' : '') + '</div>' +
+      (inv && w.mc && w.mcOpen ? mcHtml(w) : '') + '</div>';
     var s4 = '<div class="ncw-step"><b><span class="nc-no">4</span>什麼時候寄？</b><div class="ncw-ops">' +
       '<button class="ncw-op' + (w.when === 'now' ? ' on' : '') + '" data-act="ncwWhen" data-v="now">現在</button>' +
       '<button class="ncw-op' + (w.when === 'at' ? ' on' : '') + '" data-act="ncwWhen" data-v="at">指定時間</button></div>' +
@@ -338,6 +343,29 @@
       (w.testMsg ? '<div class="small" style="margin-top:8px;color:' + (w.testOk ? '#1f6b33' : '#b3261e') + '">' + e(w.testMsg) + '</div>' : '') +
       '<div class="ncw-hint">測試信寄到目前登入的承辦人信箱，內容與學員收到的相同（姓名以○○○代替），不會寄給任何學員。</div></div>' + pv + '</div></div></div>';
   }
+  // 這門課的固定內容：每次寄開課通知、報名提醒都會用；報名成功信的提醒也在這裡設定
+  var MC_FIELDS = [
+    ['greeting', '稱呼', '例：親愛的臨床教師您好：（空白＝收件人姓名 您好：）', 1],
+    ['tagline', '標題下的一句話', '例：透過案例與情境演練，掌握簡單可行的觀察與回饋技巧', 2],
+    ['intro', '開頭段落', '課程介紹，放在上課資訊上方', 4],
+    ['rows', '上課資訊額外列（一行一列，可用圖示開頭）', '例：🍱 備有餐盒', 3],
+    ['gains', '完成課程可獲得（一行一點）', '例：教學能力提升 10 小時', 3],
+    ['notes', '報名須知（一行一點）', '例：本課程需全程參與', 4],
+    ['closing', '結尾', '例：敬祝　順心平安', 2],
+    ['footnote', '最下方備註小字', '', 2],
+  ];
+  function mcHtml(w) {
+    var iv = (w.mc && w.mc.invite) || {};
+    return '<div class="ncw-lists" style="flex-direction:column;gap:8px;margin-top:10px">' +
+      MC_FIELDS.map(function (f) {
+        return '<label style="flex-direction:column;align-items:stretch;gap:4px;font-size:13px;color:#5f5243">' + e(f[1]) +
+          '<textarea class="ncw-mc" data-k="' + f[0] + '" rows="' + f[3] + '" style="min-height:0" placeholder="' + e(f[2]) + '">' + e(iv[f[0]] || '') + '</textarea></label>';
+      }).join('') +
+      '<label style="flex-direction:column;align-items:stretch;gap:4px;font-size:13px;color:#5f5243">報名成功信加上的提醒（例：課前線上課程連結）' +
+      '<textarea class="ncw-mc" data-k="reg_ok_note" rows="3" style="min-height:0">' + e((w.mc && w.mc.reg_ok_note) || '') + '</textarea></label>' +
+      '<div style="display:flex;gap:10px;align-items:center"><button class="nc-pill" data-act="ncwMcSave">' + (w.mcBusy ? '儲存中…' : '儲存這門課的固定內容') + '</button>' +
+      '<span class="small muted">' + e(w.mcMsg || '改了先看右邊預覽，按儲存後之後寄的開課通知、報名提醒、報名成功信都會用這版') + '</span></div></div>';
+  }
   function ncwRender() {
     var old = $('ncw-ov'), w = S.ncw;
     if (!w) { if (old) old.remove(); return; }
@@ -361,6 +389,16 @@
         clearTimeout(t); t = setTimeout(function () { ncwPreview(); if (p[0] === 'ncw-sub' || p[0] === 'ncw-at') ncwRender(); }, 450);
       };
     });
+    [].forEach.call(document.querySelectorAll('.ncw-mc'), function (el) {
+      el.oninput = function () {
+        var k = el.getAttribute('data-k');
+        w.mc = w.mc || {};
+        if (k === 'reg_ok_note') w.mc.reg_ok_note = el.value;
+        else { w.mc.invite = Object.assign({}, w.mc.invite || {}); w.mc.invite[k] = el.value; }
+        w.mcMsg = '尚未儲存';
+        clearTimeout(t); t = setTimeout(ncwPreview, 450);
+      };
+    });
     [].forEach.call(document.querySelectorAll('.ncw-l'), function (b) {
       b.onchange = function () { w.lists = [].filter.call(document.querySelectorAll('.ncw-l'), function (x) { return x.checked; }).map(function (x) { return x.value; }); ncwGroupCount(); };
     });
@@ -376,6 +414,7 @@
       quota: q && q.doctor !== undefined && q.doctor !== '' ? q : null });
     else Object.assign(over, { subject: w.subject || '（主旨）', body: w.full ? w.body : w.msg, raw: !!w.full });
     over.course_id = c.course_id;
+    over.mail_content = w.mc || {};
     return over;
   }
   function ncwPreview() {
@@ -494,6 +533,14 @@
       case 'ncwAsk': w.ask = v === '1'; ncwRender(); break;
       case 'ncwSend': ncwSend(); break;
       case 'ncwTest': ncwTest(); break;
+      case 'ncwMc': w.mcOpen = !w.mcOpen; ncwRender(); break;
+      case 'ncwMcSave':
+        if (w.mcBusy) break;
+        w.mcBusy = true; ncwRender();
+        rpc('admin_course_mail_content_set', { p_course: w.course_id, p_content: w.mc || {} }).then(function (r) {
+          w.mcBusy = false; w.mc = r; w.mcMsg = '✓ 已儲存'; ncwRender(); ncwPreview();
+        }, function (er) { w.mcBusy = false; w.mcMsg = ''; ncwRender(); window.showError(er); });
+        break;
       case 'ncBatch':
         rpc('admin_nc_batch', { p_batch: Number(b.getAttribute('data-id')), p_action: v }).then(function (r) {
           S.ncAsk = null; window.toast(v === 'pause' ? '已暫停，按「繼續寄送」接著寄' : v === 'resume' ? '已繼續寄送' : '已取消剩下的 ' + r.skipped + ' 封'); loadNc();
