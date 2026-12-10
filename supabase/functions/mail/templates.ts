@@ -118,6 +118,25 @@ function para(text: string): string {
 
 // 開課通知／報名提醒：海報風格（深藍標題區、橘色按鈕、限額標籤）。只用表格與底色，Outlook 也能正確顯示；
 // 宣告只用淺色，避免 Outlook 深色模式把整封信反轉成暗色。
+// 分數圖示：ct.points 每行「項目|分數」，用 ＋ 連起來，最後一格＝合計（例：主治醫師年度考核項目認證）
+function pointsHtml(ct: any, NAVY: string, GOLD: string): string {
+  const items = String(ct.points || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [label, score] = x.split('|'); return { label: (label || '').trim(), score: Number(score) || 0 };
+  }).filter((x) => x.label);
+  if (!items.length) return '';
+  const total = items.reduce((n, x) => n + x.score, 0);
+  const tile = (label: string, score: string, dark: boolean) =>
+    `<td width="${Math.floor(100 / (items.length + 1))}%" valign="top" bgcolor="${dark ? NAVY : '#ffffff'}" style="background:${dark ? NAVY : '#ffffff'};border:1px solid ${dark ? NAVY : '#f1d38c'};border-radius:12px;padding:10px 6px;text-align:center;font-family:${FONT}">` +
+    `<div style="font-size:13px;line-height:1.4;color:${dark ? '#dbe6ff' : '#3a2a10'}">${label}</div>` +
+    `<div style="font-size:22px;font-weight:bold;line-height:1.4;color:${dark ? GOLD : NAVY}">${score}</div></td>`;
+  const op = (c: string) => `<td width="22" align="center" valign="middle" style="font-family:${FONT};font-size:22px;font-weight:bold;color:#a66a10">${c}</td>`;
+  const cells = items.map((x, i) => (i ? op('＋') : '') + tile(esc(x.label).replace(/／/g, '<br>'), x.score + ' 分', false)).join('') +
+    op('＝') + tile('完整完成<br>共可獲得', total + ' 分', true);
+  return `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:14px"><tr><td style="padding:14px 14px">` +
+    `<div style="font-family:${FONT};font-size:15px;font-weight:bold;color:#3a2a10;margin:0 0 10px">🎓 完成課程可獲得${ct.points_title ? '・' + esc(ct.points_title) : ''}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${cells}</tr></table></td></tr></table></td></tr>`;
+}
+
 function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { subject: string; html: string } {
   const iv = d.invite || {};
   const subject = (opts.test ? '【測試】' : '') + subjectOf(d);
@@ -125,7 +144,7 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
   // 標題：課名最後的「工作坊／課程／研習」用金色強調
   const title = d.course.title || '';
   const m = title.match(/^(.*?)(工作坊|研習會|研習|課程|講座)([（(].*)?$/);
-  const titleHtml = m && m[1] ? `${esc(m[1])}<span style="color:${GOLD}">${esc(m[2])}</span>${m[3] ? '<span style="font-size:20px">' + esc(m[3]) + '</span>' : ''}` : esc(title);
+  const titleHtml = m && m[1] ? `${esc(m[1])}<span style="color:${GOLD};font-size:20px">&nbsp;${esc(m[2])}</span>${m[3] ? '<span style="font-size:20px">' + esc(m[3]) + '</span>' : ''}` : esc(title);
   const badge = iv.remind ? '報名提醒' : '開課通知';
   // 這門課專用的內容（courses.mail_content.invite）；沒有就用預設文字
   const ct: any = ((d.course as any).mail_content || {}).invite || {};
@@ -153,13 +172,11 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
   if (h !== null && h !== undefined && String(h) !== '' && Number(h) > 0) rows.push(row('🏅', `認證時數：${esc(Number(h))} 小時${d.course.cert_item ? '（' + esc(d.course.cert_item) + '）' : ''}`));
   if (iv.reg_close) rows.push(row('⏰', `報名期間：即日起至 <b style="color:${NAVY};font-size:17px">${esc(dateText(iv.reg_close.slice(0, 10)))} ${esc(iv.reg_close.slice(11, 16))}</b>`));
   const cap = Number(iv.capacity) || 0, q = iv.quota;
-  if (cap) rows.push(row('👥', `名額：${cap} 名${q && q.doctor !== undefined ? '（醫師 ' + esc(q.doctor) + '／醫事 ' + esc(q.medical) + '）' : ''}`));
+  if (cap) rows.push(row('👥', `名額：${cap} 名${q && q.doctor !== undefined ? '（醫師 ' + esc(q.doctor) + '／醫事 ' + esc(q.medical) + '）' : ''}，名額有限，額滿後依序候補`));
   const msg = iv.msg ? `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:12px">` +
     `<tr><td style="border-left:5px solid ${ORANGE};border-radius:12px;padding:12px 16px;font-family:${FONT};font-size:16px;line-height:1.7;color:#3a2a10"><b>📌 </b>${linkify(iv.msg)}</td></tr></table></td></tr>` : '';
-  const btn = `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:999px">` +
-    `<a href="${esc(links.course)}" target="_blank" style="display:inline-block;padding:14px 34px;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;white-space:nowrap">📝 立即報名 ›</a></td></tr></table>`;
-  const tag = cap ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right"><tr><td bgcolor="#fff3d6" style="background:#fff3d6;border:1px solid #f1d38c;border-radius:12px;padding:8px 16px;text-align:center;font-family:${FONT}">` +
-    `<span style="font-size:16px;font-weight:bold;color:${NAVY}">限額 <span style="font-size:26px;color:#d6281f">${cap}</span> 名</span><br><span style="font-size:12px;color:#5a4a2a">名額有限，額滿後依序候補</span></td></tr></table>` : '';
+  const btn = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:999px">` +
+    `<a href="${esc(links.course)}" target="_blank" style="display:block;text-align:center;padding:15px 34px;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;white-space:nowrap">📝 立即報名 ›</a></td></tr></table>`;
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(subject)}</title>` +
     `<style>:root{color-scheme:light only;supported-color-schemes:light only}</style></head>` +
@@ -171,7 +188,7 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
     `<tr><td bgcolor="${NAVY}" style="background:${NAVY};background-image:linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600">📣 ${badge}</td></tr></table>` +
     `<p style="margin:14px 0 4px;font-family:${FONT};font-size:16px;color:#ffffff">${greeting}</p>` +
-    `<p style="margin:0;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff">師資培育中心開設</p>` +
+    (ct.org_line === '' ? '' : `<p style="margin:0;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff">${esc(ct.org_line || '師資培育中心開設')}</p>`) +
     `<p style="margin:2px 0 8px;font-family:${FONT};font-size:34px;line-height:1.25;font-weight:bold;color:#ffffff">${titleHtml}</p>` +
     `<p style="margin:0;font-family:${FONT};font-size:16px;line-height:1.6;color:#dbe6ff">${tagline}</p></td></tr>` +
     // 內容
@@ -179,9 +196,10 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
     (ct.intro ? `<tr><td style="padding:0 0 16px;font-family:${FONT};font-size:15px;line-height:1.8;color:#1f2a44">${linkify(ct.intro)}</td></tr>` : '') + msg +
     `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbfcff" style="background:#fbfcff;border:1px solid #dfe5f0;border-radius:14px">${rows.join('')}</table></td></tr>` +
+    pointsHtml(ct, NAVY, GOLD) +
     (lines(ct.gains).length ? `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:12px"><tr><td style="padding:12px 16px;font-family:${FONT};font-size:15px;line-height:1.75;color:#3a2a10">` +
       `<b>🎓 完成課程可獲得</b>` + lines(ct.gains).map((g) => '<br>• ' + linkify(g.replace(/^[•・\-]\s*/, ''))).join('') + `</td></tr></table></td></tr>` : '') +
-    `<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0 0 8px">${btn}</td><td valign="middle" style="padding:0 0 8px">${tag}</td></tr></table></td></tr>` +
+    `<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding:0 0 8px">${btn}</td></tr></table></td></tr>` +
     (lines(ct.notes).length ? `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:15px;font-weight:bold;color:${NAVY}">報名須知</td></tr>` +
       `<tr><td style="padding:6px 0 0;font-family:${FONT};font-size:14px;line-height:1.8;color:#3d4660">` + lines(ct.notes).map((x) => '• ' + linkify(x.replace(/^[•・\-※]\s*/, ''))).join('<br>') + `</td></tr>` : '') +
     (ct.closing ? `<tr><td style="padding:18px 0 0;font-family:${FONT};font-size:15px;line-height:1.8;color:#1f2a44">${linkify(ct.closing)}</td></tr>` : '') +
