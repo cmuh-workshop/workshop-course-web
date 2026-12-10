@@ -18,8 +18,10 @@ const DB_URL = process.env.DB_URL || '';
 
 const db = new pg.Client({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } });
 async function q(sql, args = []) { return (await db.query(sql, args)).rows; }
+// 專案是公開的，GitHub Actions 日誌任何人都看得到：日誌裡把員代形式的字串遮掉，完整說明只存進資料庫（承辦總控台看得到）
+function safe(t) { return String(t).replace(/「[^」]*」/g, '「…」').replace(/\b[A-Za-z]?\d{4,}\b/g, '＊＊＊'); }
 async function log(ok, imported, message) {
-  console.log(`${ok ? '成功' : '失敗'}：${message}`);
+  console.log(`${ok ? '成功' : '失敗'}：${safe(message)}`);
   await q('select public.cbme_log($1, $2, $3, $4)', [MODE, ok, imported, message]);
 }
 
