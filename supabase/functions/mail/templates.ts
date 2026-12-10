@@ -141,10 +141,8 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
   const iv = d.invite || {};
   const subject = (opts.test ? '【測試】' : '') + subjectOf(d);
   const NAVY = '#12306b', NAVY2 = '#1d4f96', GOLD = '#ffc94a', ORANGE = '#f0861a';
-  // 標題：課名最後的「工作坊／課程／研習」用金色強調
   const title = d.course.title || '';
-  const m = title.match(/^(.*?)(工作坊|研習會|研習|課程|講座)([（(].*)?$/);
-  const titleHtml = m && m[1] ? `${esc(m[1])}<span style="color:${GOLD}">${esc(m[2])}</span>${m[3] ? esc(m[3]) : ''}` : esc(title);
+  const titleHtml = `<span style="color:${GOLD}">${esc(title)}</span>`;  // 課名整段用金色
   const badge = iv.remind ? '報名提醒' : '開課通知';
   // 這門課專用的內容（courses.mail_content.invite）；沒有就用預設文字
   const ct: any = ((d.course as any).mail_content || {}).invite || {};

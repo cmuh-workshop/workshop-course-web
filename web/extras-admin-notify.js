@@ -473,14 +473,115 @@
         (x.cfd_last ? '<span class="small muted" style="width:100%">上次匯出 ' + e(when(x.cfd_last)) + '，共匯出過 ' + num(x.cfd_total) + ' 人</span>' : '') + '</div>' : '';
     var cb = '';
     if (x.cbme_course) {
-      var s0 = x.cbme_status && typeof x.cbme_status === 'object' ? x.cbme_status : null;
-      cb = '<span class="t" style="width:100%;flex-basis:100%;font-size:13px">' + ic('down') + ' <b>CBME 課程 ' + e(x.cbme_course) + ' 每天 07:13 自動匯入</b>：已匯入 ' + num(x.cbme_imported) + ' 人' +
-        (s0 ? '・上次 ' + e(String(s0.at || '').slice(5, 16).replace('-', '/')) + ' ' + (s0.ok ? '<span style="color:#1f6b33">' + e(s0.message) + '</span>' : '<span style="color:#b3261e">失敗：' + e(s0.message) + '</span>') : '・還沒執行過') + '</span>';
+      cb = '<span class="t" style="width:100%;flex-basis:100%;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + ic('down') +
+        ' <span><b>CBME 課程 ' + e(x.cbme_course) + '</b>：已匯入 ' + num(x.cbme_imported) + ' 人・' +
+        (x.cbme_pending ? '<b style="color:#b45309">待匯入 ' + num(x.cbme_pending) + ' 人</b>（到 CBME 按「匯入新報名到 CBME」書籤）' : '沒有待匯入的人') + '</span>' +
+        '<button class="btn sm" data-act="ncBm" data-v="' + (S.ncBm ? '0' : '1') + '">' + (S.ncBm ? '收合' : (x.cbme_bm_set ? '書籤說明' : '設定一鍵匯入書籤')) + '</button></span>' +
+        (S.ncBm ? bmPanel(x) : '');
     }
     return '<div class="ncs" id="ncs">' + '<span class="lab">' + ic('bell') + '通知</span><span class="t">' + t + '</span>' +
       '<span class="menu">' + (inv && x.status === 'open' ? '<button class="nc-pill lt" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="todo">' + (x.invited ? '提醒未報名' : '寄開課通知') + '</button>' : '') +
       '<button class="nc-pill lt" data-act="ncCfdAsk" data-v="1"' + (x.registered ? '' : ' disabled style="opacity:.5;cursor:not-allowed" title="還沒有已報名的人"') + '>' + ic('down') + ' 匯出給 CFD' + (x.cfd_new ? ' <span class="nc-chip">' + num(x.cfd_new) + ' 新</span>' : '') + '</button>' +
       '<button class="nc-pill" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="' + (x.status === 'open' && inv && !x.invited ? 'todo' : 'registered') + '">寫通知</button></span>' + cb + cfd + '</div>';
+  }
+  // ---------- CBME 一鍵匯入書籤（不存任何院內帳密） ----------
+  // 在承辦人自己已登入的 CBME 頁面執行：向本系統取「新報名的員代」→ 用 CBME 原本的匯入功能匯入 → 學員數增加後標記已匯入
+  function wcpCbmeBm(C) {
+    var box = document.getElementById('wcp-bm');
+    if (!box) { box = document.createElement('div'); box.id = 'wcp-bm'; document.body.appendChild(box); }
+    box.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;max-width:380px;background:#12306b;color:#fff;font:15px/1.6 "Microsoft JhengHei",sans-serif;padding:14px 18px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)';
+    function say(t, end) {
+      if (!box.isConnected) document.body.appendChild(box);  // CBME 換掉頁面內容時，把提示框放回去
+      box.innerHTML = '<b style="color:#ffc94a">匯入新報名到 CBME</b><br>' + t + (end ? '<br><a href="#" id="wcp-bm-x" style="color:#ffc94a">關閉</a>' : '');
+      var x = document.getElementById('wcp-bm-x'); if (x) x.onclick = function () { box.remove(); return false; };
+    }
+    function rpc(fn, a) {
+      return fetch(C.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: C.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
+        .then(function (r) { return r.json(); });
+    }
+    function count(cb) {
+      return fetch('/course/member?courseId=' + cb, { credentials: 'include' }).then(function (r) { return r.text(); }).then(function (h) {
+        var d = new DOMParser().parseFromString(h, 'text/html');
+        var a = d.querySelector('a[href="/course/member?courseId=' + cb + '"]');
+        var m = a && a.textContent.match(/\((\d+)\)/);
+        if (!m) throw new Error('看不到 CBME 課程 ' + cb + ' 的學員管理，請確認已用承辦帳號登入 CBME');
+        return Number(m[1]);
+      });
+    }
+    function wait(test, ms) {
+      return new Promise(function (ok, no) {
+        var t0 = Date.now();
+        (function loop() { Promise.resolve(test()).then(function (v) { if (v) ok(v); else if (Date.now() - t0 > ms) no(new Error('timeout')); else setTimeout(loop, 1500); }, no); })();
+      });
+    }
+    function done(c, before, after) {
+      return rpc('cbme_bm_done', { p_token: C.token, p_course: c.course_id, p_cbme: c.cbme_course, p_emps: c.emp_ids, p_before: before, p_after: after }).then(function (r) {
+        if (!r.ok) throw new Error(r.message || '標記失敗，請再按一次書籤');
+        localStorage.removeItem('wcp_bm_pending');
+        say('✓ 已匯入 ' + c.emp_ids.length + ' 人到 CBME 課程 ' + c.cbme_course + '（學員數 ' + before + ' → ' + after + '）', true);
+        return true;
+      });
+    }
+    function verify() {
+      var p = null; try { p = JSON.parse(localStorage.getItem('wcp_bm_pending') || 'null'); } catch (er) { p = null; }
+      if (!p || Date.now() - p.at > 3600000) { localStorage.removeItem('wcp_bm_pending'); return Promise.resolve(false); }
+      return count(p.c.cbme_course).then(function (n) { if (n > p.before) return done(p.c, p.before, n); localStorage.removeItem('wcp_bm_pending'); return false; });
+    }
+    function doImport(c) {
+      return count(c.cbme_course).then(function (before) {
+        var input = document.querySelector('#memberImport-form input.js-file-file');
+        if (!input) { say('正在重新打開匯入頁，打開後請<b>再按一次書籤</b>。'); location.href = '/course/memberImport?courseId=' + c.cbme_course; return; }
+        var dt = new DataTransfer();
+        dt.items.add(new File(['帳號\r\n' + c.emp_ids.join('\r\n') + '\r\n'], 'wcp-import.csv', { type: 'text/csv' }));
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        say('上傳名單（' + c.emp_ids.length + ' 人）…');
+        return wait(function () { try { return !!JSON.parse(document.getElementById('importFile_file').value).path; } catch (er) { return false; } }, 30000).then(function () {
+          var f = document.querySelector('#memberImport-form input[data-id="ignoreFirstLine_0"]'); if (f && !f.checked) f.click();
+          var u = document.querySelector('#memberImport-form input[name="encode"][value="utf-8"]'); if (u) u.click();
+          localStorage.setItem('wcp_bm_pending', JSON.stringify({ c: c, before: before, at: Date.now() }));
+          document.querySelector('#memberImport-form [data-role="form-submit"]').click();
+          say('匯入中…（如果頁面跳轉，請再按一次書籤確認結果）');
+          return wait(function () { return count(c.cbme_course).then(function (n) { return n > before ? n : 0; }); }, 30000)
+            .then(function (after) { return done(c, before, after); }, function () {
+              localStorage.removeItem('wcp_bm_pending');
+              say('CBME 的學員數沒有增加（可能這些人原本就在課程裡，或 CBME 回報錯誤）。請到「學員」頁確認，並把畫面截圖給承辦系統負責人。', true);
+            });
+        }, function () { throw new Error('CBME 沒有收到匯入檔'); });
+      });
+    }
+    if (location.hostname !== 'cbme.lib.cmuh.org.tw') { say('請先打開 CBME（cbme.lib.cmuh.org.tw）並登入，再按這個書籤。', true); return; }
+    say('讀取新報名名單…');
+    verify().then(function (v) {
+      if (v) return;
+      return rpc('cbme_bm_pending', { p_token: C.token }).then(function (r) {
+        if (!r.ok) { say(r.message, true); return; }
+        var todo = (r.courses || []).filter(function (c) { return c.emp_ids.length; });
+        if (!todo.length) { say('目前沒有新報名的人，不需匯入 ✓', true); return; }
+        var c = todo[0];
+        var here = location.pathname.indexOf('/course/memberImport') === 0 && new URLSearchParams(location.search).get('courseId') === String(c.cbme_course);
+        if (!here) { say(c.course_id + ' 有 ' + c.emp_ids.length + ' 位新報名。正在打開 CBME 課程 ' + c.cbme_course + ' 的匯入頁，打開後請<b>再按一次書籤</b>。'); location.href = '/course/memberImport?courseId=' + c.cbme_course; return; }
+        return doImport(c);
+      });
+    }).catch(function (er) { say('沒有完成：' + e(er && er.message || er), true); });
+    function e(t) { return String(t).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  }
+  function bmHref(token) {
+    var cfg = window.APP_CONFIG || {};
+    return 'javascript:' + encodeURIComponent('(' + wcpCbmeBm.toString() + ')(' + JSON.stringify({ url: cfg.url, key: cfg.key, token: token }) + ')');
+  }
+  function bmPanel(x) {
+    var link = S.ncBmToken
+      ? '<p style="margin:8px 0">① 把下面這顆按鈕<b>拖曳到瀏覽器的書籤列</b>（看不到書籤列：按 Ctrl+Shift+B）：</p>' +
+        '<p style="margin:8px 0"><a class="nc-pill" style="text-decoration:none;display:inline-block" href="' + e(bmHref(S.ncBmToken)) + '" onclick="return false" draggable="true">匯入新報名到 CBME</a></p>'
+      : (x.cbme_bm_set
+        ? '<p style="margin:8px 0">已經設定過書籤。只有換電腦、書籤不見時才需要重新產生；<b>重新產生後，舊的書籤就不能用了</b>。</p>'
+        : '<p style="margin:8px 0">還沒有書籤，按下面的按鈕產生。</p>') +
+        '<button class="btn sm" data-act="ncBmNew">' + (x.cbme_bm_set ? '重新產生書籤' : '產生書籤') + '</button>';
+    return '<div class="nc-ask" style="width:100%;flex-direction:column;align-items:flex-start;gap:0;background:#f3f7fd;color:#2b4a72">' +
+      '<b>CBME 一鍵匯入書籤（不存任何帳號密碼）</b>' + link +
+      '<p style="margin:8px 0 0">② 有新報名時：用平常的瀏覽器登入 CBME，按書籤列上的「匯入新報名到 CBME」。第一次會先打開課程 ' + e(x.cbme_course) + ' 的匯入頁，<b>再按一次</b>就會匯入，右上角會顯示「已匯入 N 人」。</p>' +
+      '<p style="margin:6px 0 0" class="small">書籤裡只有一組小權限金鑰：只能讀新報名者的員代、標記已匯入，不能看姓名、不能改任何資料。書籤請勿分享給別人。</p></div>';
   }
   var renderCourseN0 = window.renderCourse;
   window.renderCourse = function () {
@@ -559,6 +660,10 @@
       }
       case 'ncCfdAsk': S.ncCfdAsk = v === '1'; window.renderCourse(); break;
       case 'ncCfd': cfdExport(v === 'new'); break;
+      case 'ncBm': S.ncBm = v === '1'; window.renderCourse(); break;
+      case 'ncBmNew':
+        rpc('admin_cbme_bm_token').then(function (t) { S.ncBmToken = t && t.token; loadSummary(true); window.toast('書籤已產生：請把按鈕拖曳到書籤列'); }, window.showError);
+        break;
     }
   }, true);
   document.addEventListener('change', function (ev) {
