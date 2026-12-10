@@ -126,12 +126,14 @@ function pointsHtml(ct: any, NAVY: string, GOLD: string): string {
   if (!items.length) return '';
   const total = items.reduce((n, x) => n + x.score, 0);
   const tile = (label: string, score: string, dark: boolean) =>
-    `<td width="${Math.floor(100 / (items.length + 1))}%" valign="top" bgcolor="${dark ? NAVY : '#ffffff'}" style="background:${dark ? NAVY : '#ffffff'};border:1px solid ${dark ? NAVY : '#f1d38c'};border-radius:12px;padding:10px 6px;text-align:center;font-family:${FONT}">` +
-    `<div style="font-size:13px;line-height:1.4;color:${dark ? '#dbe6ff' : '#3a2a10'}">${label}</div>` +
-    `<div style="font-size:22px;font-weight:bold;line-height:1.4;color:${dark ? GOLD : NAVY}">${score}</div></td>`;
+    `<td width="${Math.floor(100 / (items.length + 1))}%" valign="top" bgcolor="${dark ? NAVY : '#ffffff'}" style="background:${dark ? NAVY : '#ffffff'};border:1px solid ${dark ? NAVY : '#f1d38c'};border-radius:12px;padding:10px 4px;text-align:center;font-family:${FONT}">` +
+    `<div style="font-size:13px;line-height:1.45;font-weight:bold;color:${dark ? '#dbe6ff' : '#3a2a10'}">${label}</div>` +
+    `<div style="font-size:22px;font-weight:bold;line-height:1.4;white-space:nowrap;color:${dark ? GOLD : NAVY}">${score}</div></td>`;
   const op = (c: string) => `<td width="22" align="center" valign="middle" style="font-family:${FONT};font-size:22px;font-weight:bold;color:#a66a10">${c}</td>`;
-  const cells = items.map((x, i) => (i ? op('＋') : '') + tile(esc(x.label).replace(/／/g, '<br>'), x.score + ' 分', false)).join('') +
-    op('＝') + tile('完整完成<br>共可獲得', total + ' 分', true);
+  // 每一行不斷行（「／」分行），固定兩行好對齊
+  const lines2 = (t: string) => t.split('／').map((ln) => `<span style="white-space:nowrap">${esc(ln.trim())}</span>`).join('<br>');
+  const cells = items.map((x, i) => (i ? op('＋') : '') + tile(lines2(x.label), x.score + ' 分', false)).join('') +
+    op('＝') + tile(lines2('完整完成／共可獲得'), total + ' 分', true);
   return `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:14px"><tr><td style="padding:14px 14px">` +
     `<div style="font-family:${FONT};font-size:15px;font-weight:bold;color:#3a2a10;margin:0 0 10px">🎓 完成課程可獲得${ct.points_title ? '・' + esc(ct.points_title) : ''}</div>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${cells}</tr></table></td></tr></table></td></tr>`;
