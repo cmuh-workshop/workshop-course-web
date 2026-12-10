@@ -61,7 +61,10 @@ for (const p of PAGES) {
   // 舊頁面的網址（?page=xxx）換成新平台的檔案
   h = h.replace('</head>', '<script src="wcp-pages.js"></script>\n</head>')
     .replace(/<body>/, '<body>\n<script>window.pageUrl = window.wcpPageUrl;</script>');
-  if (fs.existsSync(path.join(OUT, `extras-${p.src}.js`))) h = h.replace(/<\/body>\s*<\/html>\s*$/, `<script src="extras-${p.src}.js"></script>\n</body>\n</html>\n`);
+  // 頁面的新功能：extras-頁面.js，以及 extras-頁面-*.js（例：extras-admin-notify.js 通知中心），依檔名順序載入
+  const extras = [`extras-${p.src}.js`].concat(fs.readdirSync(OUT).filter((f) => f.startsWith(`extras-${p.src}-`) && f.endsWith('.js')).sort())
+    .filter((f) => fs.existsSync(path.join(OUT, f)));
+  if (extras.length) h = h.replace(/<\/body>\s*<\/html>\s*$/, extras.map((f) => `<script src="${f}"></script>\n`).join('') + `</body>\n</html>\n`);
   // 程式檔加上版本號（內容雜湊）：更新後瀏覽器立即讀到新版，不會沿用快取的舊檔
   h = h.replace(/src="((?:legacy-api|legacy-admin-api|catalog|wcp-pages|extras-[\w-]+)\.js)"/g, (m, f) => {
     const fp = path.join(OUT, f);

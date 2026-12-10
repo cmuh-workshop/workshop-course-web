@@ -1270,7 +1270,7 @@ function renderList() {
       '<button class="btn primary" data-act="newCourse">＋ 新增課程</button>' +
       '<button class="btn" data-act="staffImport" title="上傳全院人員 CSV（user.csv），報名者輸入員工代號＋姓名即可自動帶入信箱與單位">全院名單</button>' +
       '<button class="btn' + (st.showRec ? ' on' : '') + '" data-act="toggleRec">查詢學員</button>' +
-      '<button class="btn' + (st.showMail ? ' on' : '') + '" data-act="toggleMail">寄信設定</button>' +
+      '<button class="btn' + (st.showMail ? ' on' : '') + '" data-act="toggleMail">通知中心</button>' +
       '<button class="btn ghost" data-act="logout">登出</button></div>' +
     '<div class="pg2">' +
     '<div class="pg2-h"><h1>課程管理</h1><span class="tb2-sp"></span><label class="cc-q"><span class="sr-only">搜尋課程</span><input type="search" id="cc-q" placeholder="搜尋課程名稱或代碼" value="' + esc(st.q || '') + '"></label>' +
@@ -3366,5 +3366,6 @@ render();
 if (st.view === 'list') loadList();
 </script>
 <script src="extras-admin.js?v=33945a92"></script>
+<script src="extras-admin-notify.js?v=d96123b6"></script>
 </body>
 </html>

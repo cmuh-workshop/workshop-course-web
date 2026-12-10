@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite';
   name: string;
   course: Course;
   sessions: Session[];
@@ -13,11 +13,12 @@ export type MailData = {
   days?: number;                 // 上課提醒：幾天後上課
   due?: string;                  // 課後問卷：填寫截止時間（YYYY-MM-DD HH:mm）
   notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
+  invite?: { remind?: boolean; subject?: string; msg?: string; lead?: string; reg_close?: string | null; capacity?: number | null; quota?: { doctor?: number | string; medical?: number | string } | null };  // 開課通知／報名提醒
 };
 export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知',
 };
 const WEEK = '日一二三四五六';
 
@@ -32,6 +33,10 @@ export function dateText(ymd?: string | null): string {
   if (!ymd) return '日期待定';
   const [y, m, d] = ymd.split('-').map(Number);
   return `${m}/${d}（${WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`;
+}
+function mdOf(ymd: string): string {
+  const [, m, d] = String(ymd).slice(0, 10).split('-').map(Number);
+  return m && d ? `${m}/${d}` : String(ymd);
 }
 function timeText(s: Session): string {
   return s.start_time ? `${s.start_time}–${s.end_time || ''}` : '';
@@ -59,13 +64,19 @@ export function subjectOf(d: MailData): string {
     case 'thanks': return `【感謝您】${t}`;
     case 'preconfirm': return `【請填課前確認單】${t}`;
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
+    case 'invite': {
+      if (d.invite?.subject) return d.invite.subject;
+      const first = d.sessions.map((s) => s.date || '').filter(Boolean).sort()[0];
+      if (d.invite?.remind) return `【報名提醒】${t}${d.invite.reg_close ? ' 報名至 ' + mdOf(d.invite.reg_close) : ' 仍開放報名'}`;
+      return `【開課通知】${t}${first ? '（' + mdOf(first) + '）' : ''}開放報名`;
+    }
   }
 }
 
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
   reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
-  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'], invite: ['#fdf0d8', '#8a4d00'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -91,6 +102,11 @@ function scheduleBlock(d: MailData): string {
   const h = d.course.cert_hours;
   if (h !== null && h !== undefined && String(h) !== '' && Number(h) > 0) {
     rows.push(`<tr><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#2b2116">認證時數：${esc(Number(h))} 小時${d.course.cert_item ? '（' + esc(d.course.cert_item) + '）' : ''}</td></tr>`);
+  }
+  if (d.kind === 'invite' && d.invite) {
+    if (d.invite.reg_close) rows.push(`<tr><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#2b2116">報名期間：即日起至 <b>${esc(dateText(d.invite.reg_close.slice(0, 10)))} ${esc(d.invite.reg_close.slice(11, 16))}</b></td></tr>`);
+    const cap = Number(d.invite.capacity) || 0, q = d.invite.quota;
+    if (cap) rows.push(`<tr><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#2b2116">名額：${cap} 名${q && q.doctor !== undefined ? '（醫師 ' + esc(q.doctor) + '／醫事 ' + esc(q.medical) + '）' : ''}</td></tr>`);
   }
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbf4ea" style="background:#fbf4ea;border-radius:12px;margin:4px 0 18px">` +
     `<tr><td style="padding:12px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.join('')}</table></td></tr></table>`;
@@ -163,6 +179,16 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       showSchedule = false;
       note = '講師專區連結為您專屬，請勿轉寄。';
       break;
+    case 'invite': {
+      const iv = d.invite || {};
+      lead = iv.lead ? linkify(iv.lead)
+        : iv.remind ? `${t}仍開放報名，目前還沒有收到您的報名。若有興趣，歡迎把握名額。上課資訊如下：`
+        : `師資培育中心開設${t}，誠摯邀請您報名。上課資訊如下：`;
+      if (iv.msg) lead += `</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td style="border-left:4px solid #a66a10;padding:4px 0 4px 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116">${linkify(iv.msg)}</td></tr></table><p style="margin:0">`;
+      btns.push(button(links.course, '立即報名', true));
+      note = '按「立即報名」不用再輸入員工代號（限本人使用，請勿轉寄）。名額有限，額滿後依序候補。';
+      break;
+    }
     case 'notice':
       if (d.notice?.raw) { // 承辦人自訂的完整信件：內文照填寫的寄出（已含稱呼與署名），不另加上課資訊
         lead = linkify(d.notice.body || ''); showSchedule = false;
@@ -185,7 +211,7 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
     `<tr><td style="padding:0 6px 10px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a5400;letter-spacing:1px">教學部 師資培育中心・課程報名通知</td></tr>` +
     (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，內容為示範資料。學員實際收到的信會是同樣的樣式。</td></tr></table></td></tr>` : '') +
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:26px 28px 22px">` +
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(KIND_TEXT[d.kind])}</td></tr></table>` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(d.kind === 'invite' && d.invite?.remind ? '報名提醒' : KIND_TEXT[d.kind])}</td></tr></table>` +
     (d.notice?.raw ? '' : para(`${esc(d.name)} ${d.kind === 'thanks' ? '老師' : ''}您好：`)) + para(lead) +
     (showSchedule ? scheduleBlock(d) : '') +
     (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
@@ -209,6 +235,7 @@ export function sample(kind: MailData['kind'], name: string): MailData {
     course: { course_id: 'SAMPLE', title: '全人醫療照護下的醫病共享決策', venue: '立夫教學大樓 6 樓 第一講堂', mode: 'onsite', cert_item: '06.醫病溝通', cert_hours: 1.5 },
     sessions: [{ session_id: 'SAMPLE-1', title: '', date: ymd, start_time: '17:30', end_time: '19:00' }],
     waitlist_no: 3, reason: '課程與您的值班時間衝突', by_admin: kind === 'cancelled',
+    invite: { reg_close: ymd + ' 17:00', capacity: 40, quota: null },
   };
 }
 

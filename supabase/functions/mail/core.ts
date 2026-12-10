@@ -13,7 +13,7 @@ export type Db = (fn: string, args: unknown[]) => Promise<any>;
 export type Deps = { env: Env; db: Db; fetch: typeof fetch };
 
 const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read';
-const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled', 'reminder', 'notice', 'survey', 'survey_nag'] as const;
+const KINDS = ['reg_ok', 'waitlist', 'promoted', 'cancelled', 'reminder', 'notice', 'survey', 'survey_nag', 'invite'] as const;
 
 export const fnBase = (e: Env) => e.supabaseUrl.replace(/\/$/, '') + '/functions/v1/mail';
 export const redirectUri = (e: Env) => fnBase(e) + '/callback';
@@ -163,6 +163,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
       ? { name: 'course.ics', type: 'text/calendar', text: buildIcs('SAMPLE', data.course, data.sessions, d.env.site + 'my.html') } : undefined;
     return { to: m.to_email, cc: '', subject, html, att };
   }
+  if (m.kind === 'invite') return await composeInvite(d, m);
   if (!m.course) return { to: m.to_email, cc: '', subject: '', html: '', skip: '這筆報名已被刪除，未寄出' };
   if ((m.kind === 'reg_ok' || m.kind === 'promoted') && m.status === 'cancelled') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
@@ -206,6 +207,26 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   const att = withIcs && data.sessions.some((s) => s.date)
     ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + 'my.html') } : undefined;
   return { to: m.to_email, cc: String(m.alt_email || '').toLowerCase(), subject, html, att };
+}
+
+// 開課通知／報名提醒：寄給還沒報名的人；「立即報名」按鈕帶一次性通行碼（報名截止前有效）
+async function composeInvite(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; skip?: string }> {
+  const no = (skip: string) => ({ to: m.to_email, cc: '', subject: '', html: '', skip });
+  if (!m.course) return no('課程已刪除，未寄出');
+  if (m.registered) return no('已經報名，不需寄出');
+  if (m.course.status !== 'open') return no('課程已停止報名，未寄出');
+  if (m.course.closed) return no('已過報名截止時間，未寄出');
+  const x = m.extra || {};
+  const tok = randomToken();
+  await d.db('wcp_login_link_emp', [await sha256hex(tok), m.emp_id, m.course.course_id]);
+  const links = { my: d.env.site + 'my.html', course: d.env.site + 'register.html?cid=' + encodeURIComponent(m.course.course_id) + '&tok=' + tok };
+  const data: MailData = {
+    kind: 'invite', name: m.to_name, course: m.course, sessions: m.sessions || [],
+    invite: { remind: !!x.remind, subject: String(x.subject || ''), msg: String(x.msg || ''), lead: String(x.lead || ''),
+      reg_close: m.course.reg_close_at || null, capacity: m.course.capacity, quota: m.course.quota || null },
+  };
+  const { subject, html } = render(data, links);
+  return { to: m.to_email, cc: '', subject, html };
 }
 
 // 寄出佇列裡該寄的信（每次最多 20 封）；回傳只有數字，不含任何個資
@@ -270,7 +291,13 @@ export function preview(d: Deps, kind: string, name: string, over?: { title?: st
     data.course.venue = String(o.venue || '').slice(0, 120); data.course.mode = String(o.mode || 'onsite');
     data.course.cert_item = String(o.cert_item || '').slice(0, 60); data.course.cert_hours = o.cert_hours ?? null;
   }
-  if (k === 'notice' && (over?.subject || over?.body)) data.notice = { subject: String(over.subject || '').slice(0, 80), body: String(over.body || '').slice(0, 3000) };
+  const o2 = (over || {}) as any;
+  if (k === 'notice' && (over?.subject || over?.body)) data.notice = { subject: String(over.subject || '').slice(0, 120), body: String(over.body || '').slice(0, 6000), raw: !!o2.raw };
+  if (k === 'invite') {
+    data.invite = { remind: !!o2.remind, subject: String(o2.subject || '').slice(0, 120), msg: String(o2.msg || '').slice(0, 2000), lead: String(o2.lead || '').slice(0, 6000),
+      reg_close: o2.reg_close ? String(o2.reg_close).slice(0, 16) : null, capacity: Number(o2.capacity) || null,
+      quota: o2.quota && typeof o2.quota === 'object' ? { doctor: Number(o2.quota.doctor) || 0, medical: Number(o2.quota.medical) || 0 } : null };
+  }
   return render(data, { ...linksFor(d, ''), ics: k === 'reg_ok' || k === 'promoted' || k === 'reminder' ? '#' : undefined });
 }
 export async function queueTest(d: Deps, adminEmail: string, kind: string, name: string): Promise<number> {

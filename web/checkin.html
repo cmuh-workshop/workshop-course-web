@@ -834,7 +834,8 @@ function adoptTok(t) {
   if (!t) return Promise.resolve(false);
   return call('pub_tokenMe', t).then(function (r) {
     var cur = getMe();
-    setMe(Object.assign(cur, { emp_id: r.emp_id, name: r.name, email: r.email || cur.email || '', login: !!(r.email || cur.email), ltoken: r.token }));
+    setMe(Object.assign(cur, { emp_id: r.emp_id, name: r.name, email: r.email || cur.email || '', login: !!(r.email || cur.email), ltoken: r.token },
+      r.verified ? { verified: true, unit: r.unit || cur.unit || '', title: r.title || '', job: r.job || '' } : {}));
     return true;
   }, function () { return false; });
 }
