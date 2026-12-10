@@ -155,6 +155,8 @@ function linksFor(d: Deps, courseId: string) {
 
 // 依佇列資料組成一封信（測試信用示範資料）
 export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string }> {
+  // 測試信的 extra 在資料庫裡可能存成 JSON 文字（排入時以文字參數傳入），先轉回物件
+  if (typeof m.extra === 'string') { try { m.extra = JSON.parse(m.extra); } catch { m.extra = {}; } }
   if (m.kind === 'test') {
     const k = (KINDS as readonly string[]).includes(m.extra?.test_kind) ? m.extra.test_kind : 'reg_ok';
     if (m.extra?.over && typeof m.extra.over === 'object') {
