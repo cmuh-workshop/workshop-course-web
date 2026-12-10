@@ -1,3 +1,5 @@
+# 12/10 已停用：承辦人決定不把院內 AAD 帳密存放在院外（GitHub 上的排程已手動停用，Secrets 由承辦人刪除）。
+# 日後若資訊室提供只有 CBME 權限的專用帳號，再重新啟用並把課程加回 app_settings.cbme_sync。
 # CBME 學員自動匯入：每天 07:13（台灣時間）把「已報名、還沒匯入過」的人匯入 CBME 課程學員名單
 # 也可以到 Actions → 「CBME 學員自動匯入」→ Run workflow 手動執行；選「login-test」只測試登入，不匯入任何人。
 # 需要的 Secrets（承辦人自己在 GitHub 專案 Settings → Secrets and variables → Actions 新增，不要貼在對話或程式裡）：
