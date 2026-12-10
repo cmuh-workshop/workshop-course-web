@@ -1,0 +1,75 @@
+# CBME 學員自動匯入：每天 07:13（台灣時間）把「已報名、還沒匯入過」的人匯入 CBME 課程學員名單
+# 也可以到 Actions → 「CBME 學員自動匯入」→ Run workflow 手動執行；選「login-test」只測試登入，不匯入任何人。
+# 需要的 Secrets（承辦人自己在 GitHub 專案 Settings → Secrets and variables → Actions 新增，不要貼在對話或程式裡）：
+#   CBME_ACCOUNT：院內 AAD 帳號（例：員代@tool.caaumed.org.tw）
+#   CBME_PASSWORD：院內 AAD 密碼
+# 另外沿用部署用的 SUPABASE_ACCESS_TOKEN、SUPABASE_DB_PASSWORD、SUPABASE_PROJECT_REF。
+# 日誌只寫人數與錯誤說明，不印員代、姓名與帳密。
+name: CBME 學員自動匯入
+
+on:
+  schedule:
+    - cron: '13 23 * * *'   # UTC 23:13 = 台灣 07:13
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'import＝匯入新報名的人；login-test＝只測試登入'
+        required: true
+        default: login-test
+        type: choice
+        options: [login-test, import]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cbme-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: 匯入 CBME 學員
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      CBME_ACCOUNT: ${{ secrets.CBME_ACCOUNT }}
+      CBME_PASSWORD: ${{ secrets.CBME_PASSWORD }}
+      MODE: ${{ github.event.inputs.mode || 'import' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 檢查設定（只顯示有無與長度，不顯示內容）
+        run: |
+          for N in CBME_ACCOUNT CBME_PASSWORD SUPABASE_DB_PASSWORD; do
+            V="${!N}"; if [ -z "$V" ]; then echo "$N：沒有設定"; else echo "$N：已設定，長度 ${#V}"; fi
+          done
+          echo "執行模式：$MODE"
+      - name: 取得資料庫連線
+        run: |
+          supabase link --project-ref "$PROJECT_REF" >/dev/null
+          python3 - <<'PY'
+          import os, urllib.parse
+          base = open('supabase/.temp/pooler-url').read().strip()
+          pw = urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'], safe='')
+          user, rest = base.split('://', 1)[1].split('@', 1)
+          url = 'postgresql://%s:%s@%s' % (user.split(':', 1)[0], pw, rest)
+          print('::add-mask::' + url)
+          print('::add-mask::' + pw)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write('DB_URL=' + url + '\n')
+          print('已取得資料庫連線（不顯示內容）')
+          PY
+      - name: 安裝工具
+        run: |
+          mkdir -p /tmp/cbme && cd /tmp/cbme && npm init -y >/dev/null && npm install --silent playwright@1.49.1 pg@8.13.1
+          npx playwright install --with-deps chromium >/dev/null
+      - name: 匯入
+        run: cp tools/cbme-import.mjs /tmp/cbme/ && cd /tmp/cbme && node cbme-import.mjs

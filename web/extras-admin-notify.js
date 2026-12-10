@@ -425,14 +425,20 @@
       (inv ? '　・　已通知 <b>' + num(x.invited) + '</b>' + (x.invite_waiting ? '（寄送中 ' + num(x.invite_waiting) + '）' : '') : '') +
       '　→　已報名 <b>' + num(x.registered) + ' / ' + num(x.capacity) + '</b>';
     var cfd = S.ncCfdAsk
-      ? '<div class="nc-ask" style="width:100%">匯出給 CFD（員代、姓名的 Excel）：<span class="nc-sp"></span>' +
+      ? '<div class="nc-ask" style="width:100%">匯出給 CFD（CBME 匯入格式：CSV、只有「帳號」一欄）：<span class="nc-sp"></span>' +
         (x.cfd_new ? '<button class="nc-pill" data-act="ncCfd" data-v="new">只匯出新報名（' + num(x.cfd_new) + ' 人）</button>' : '') +
         '<button class="btn sm" data-act="ncCfd" data-v="all">匯出全部已報名（' + num(x.registered) + ' 人）</button><button class="btn sm ghost" data-act="ncCfdAsk" data-v="0">取消</button>' +
         (x.cfd_last ? '<span class="small muted" style="width:100%">上次匯出 ' + e(when(x.cfd_last)) + '，共匯出過 ' + num(x.cfd_total) + ' 人</span>' : '') + '</div>' : '';
+    var cb = '';
+    if (x.cbme_course) {
+      var s0 = x.cbme_status && typeof x.cbme_status === 'object' ? x.cbme_status : null;
+      cb = '<span class="t" style="width:100%;flex-basis:100%;font-size:13px">' + ic('down') + ' <b>CBME 課程 ' + e(x.cbme_course) + ' 每天 07:13 自動匯入</b>：已匯入 ' + num(x.cbme_imported) + ' 人' +
+        (s0 ? '・上次 ' + e(String(s0.at || '').slice(5, 16).replace('-', '/')) + ' ' + (s0.ok ? '<span style="color:#1f6b33">' + e(s0.message) + '</span>' : '<span style="color:#b3261e">失敗：' + e(s0.message) + '</span>') : '・還沒執行過') + '</span>';
+    }
     return '<div class="ncs" id="ncs">' + '<span class="lab">' + ic('bell') + '通知</span><span class="t">' + t + '</span>' +
       '<span class="menu">' + (inv && x.status === 'open' ? '<button class="nc-pill lt" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="todo">' + (x.invited ? '提醒未報名' : '寄開課通知') + '</button>' : '') +
       '<button class="nc-pill lt" data-act="ncCfdAsk" data-v="1"' + (x.registered ? '' : ' disabled style="opacity:.5;cursor:not-allowed" title="還沒有已報名的人"') + '>' + ic('down') + ' 匯出給 CFD' + (x.cfd_new ? ' <span class="nc-chip">' + num(x.cfd_new) + ' 新</span>' : '') + '</button>' +
-      '<button class="nc-pill" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="' + (x.status === 'open' && inv && !x.invited ? 'todo' : 'registered') + '">寫通知</button></span>' + cfd + '</div>';
+      '<button class="nc-pill" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="' + (x.status === 'open' && inv && !x.invited ? 'todo' : 'registered') + '">寫通知</button></span>' + cb + cfd + '</div>';
   }
   var renderCourseN0 = window.renderCourse;
   window.renderCourse = function () {
@@ -450,11 +456,12 @@
     var cid = S.detail.course.course_id;
     rpc('admin_cfd_export', { p_course: cid, p_only_new: !!onlyNew }).then(function (rows) {
       if (!rows.length) { window.toast('沒有需要匯出的人'); return; }
-      var blob = window.wcpXlsx([{ name: '學員', rows: [['員代', '姓名']].concat(rows.map(function (r) { return [r.emp_id, r.name]; })) }]);
+      // CBME「學員 → 匯入」的格式：CSV、只有一欄「帳號」（＝員代），utf-8；匯入時第一行選「忽略」
+      var blob = new Blob([['帳號'].concat(rows.map(function (r) { return r.emp_id; })).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
       var a = document.createElement('a'), d = window.WCP_tp(new Date().toISOString()).slice(0, 10).replace(/-/g, '');
-      a.href = URL.createObjectURL(blob); a.download = 'CFD匯入_' + cid + '_' + d + (onlyNew ? '_新報名' : '') + '.xlsx';
+      a.href = URL.createObjectURL(blob); a.download = 'CFD匯入_' + cid + '_' + d + (onlyNew ? '_新報名' : '') + '.csv';
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      S.ncCfdAsk = false; window.toast('已下載 ' + rows.length + ' 人，請到 CFD 課程「學員 → 匯入」上傳');
+      S.ncCfdAsk = false; window.toast('已下載 ' + rows.length + ' 人：到 CBME 課程「學員 → 匯入」上傳，編碼選 utf-8、第一行選「忽略」');
       loadSummary(true);
     }, window.showError);
   }

@@ -374,3 +374,18 @@ export function renderInquiry(x: any, adminUrl: string): { subject: string; html
     `</table></td></tr></table></body></html>`;
   return { subject, html };
 }
+
+/* ---------- 系統提醒（例：CBME 學員自動匯入失敗）：寄給承辦人 ---------- */
+export function renderAlert(x: any, adminUrl: string): { subject: string; html: string } {
+  const subject = `【系統提醒】${x.title || '系統通知'}`;
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:0;background:#f7efe3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px"><tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:24px 26px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td bgcolor="#fde2e0" style="background:#fde2e0;border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a1c14">系統提醒</td></tr></table>` +
+    para(`<b>${esc(x.title || '')}</b>（${esc(String(x.at || '').slice(5).replace('-', '/'))}）`) +
+    para(esc(x.message || '')) +
+    para('常見原因：CBME 或院內微軟帳號被登出、密碼已更換（請到 GitHub 專案的 Secrets 更新 CBME_PASSWORD）。排程明天會再試一次；在那之前，可以先在課程頁按「匯出給 CFD」手動匯入。') +
+    button(adminUrl, '開啟承辦總控台', true) +
+    `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統</p></td></tr></table></td></tr></table></body></html>`;
+  return { subject, html };
+}

@@ -1,6 +1,6 @@
 // 後台函式 mail 的主要邏輯（不依賴 Deno，方便本機測試）：連結院內信箱、寄信、行事曆、預覽與測試信。
 import { decrypt, encrypt, makeState, randomToken, readState, sha256hex, sign, verifySig } from './crypto.ts';
-import { buildIcs, KIND_TEXT, render, renderInquiry, sample } from './templates.ts';
+import { buildIcs, KIND_TEXT, render, renderAlert, renderInquiry, sample } from './templates.ts';
 import type { MailData } from './templates.ts';
 
 export type Env = {
@@ -175,6 +175,10 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     return { to: m.to_email, cc: '', subject, html, att };
   }
   if (m.kind === 'invite') return await composeInvite(d, m);
+  if (m.kind === 'alert') {
+    const { subject, html } = renderAlert(m.extra || {}, d.env.site + 'admin.html');
+    return { to: m.to_email, cc: '', subject, html };
+  }
   if (m.kind === 'inquiry') {
     const x = m.extra || {};
     const { subject, html } = renderInquiry(x, d.env.site + 'admin.html');
