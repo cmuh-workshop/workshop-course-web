@@ -144,7 +144,7 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
   // 標題：課名最後的「工作坊／課程／研習」用金色強調
   const title = d.course.title || '';
   const m = title.match(/^(.*?)(工作坊|研習會|研習|課程|講座)([（(].*)?$/);
-  const titleHtml = m && m[1] ? `${esc(m[1])}<span style="color:${GOLD};font-size:20px">&nbsp;${esc(m[2])}</span>${m[3] ? '<span style="font-size:20px">' + esc(m[3]) + '</span>' : ''}` : esc(title);
+  const titleHtml = m && m[1] ? `${esc(m[1])}<span style="color:${GOLD}">${esc(m[2])}</span>${m[3] ? esc(m[3]) : ''}` : esc(title);
   const badge = iv.remind ? '報名提醒' : '開課通知';
   // 這門課專用的內容（courses.mail_content.invite）；沒有就用預設文字
   const ct: any = ((d.course as any).mail_content || {}).invite || {};
@@ -186,11 +186,12 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
     (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，只寄給承辦人；學員收到的信會是同樣的內容（姓名換成本人）。</td></tr></table></td></tr>` : '') +
     // 標題區
     `<tr><td bgcolor="${NAVY}" style="background:${NAVY};background-image:linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600">📣 ${badge}</td></tr></table>` +
-    `<p style="margin:14px 0 4px;font-family:${FONT};font-size:16px;color:#ffffff">${greeting}</p>` +
-    (ct.org_line === '' ? '' : `<p style="margin:0;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff">${esc(ct.org_line || '師資培育中心開設')}</p>`) +
-    `<p style="margin:2px 0 8px;font-family:${FONT};font-size:34px;line-height:1.25;font-weight:bold;color:#ffffff">${titleHtml}</p>` +
-    `<p style="margin:0;font-family:${FONT};font-size:16px;line-height:1.6;color:#dbe6ff">${tagline}</p></td></tr>` +
+    // 標章與課名同一列（課名比內文大一階），接著稱呼、內文
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600;white-space:nowrap">📣 ${badge}</td>` +
+    `<td style="padding:0 0 0 12px;font-family:${FONT};font-size:20px;line-height:1.3;font-weight:bold;color:#ffffff">${titleHtml}</td></tr></table>` +
+    (ct.org_line === '' ? '' : `<p style="margin:10px 0 0;font-family:${FONT};font-size:14px;color:#dbe6ff">${esc(ct.org_line || '師資培育中心開設')}</p>`) +
+    `<p style="margin:14px 0 2px;font-family:${FONT};font-size:16px;line-height:1.7;color:#ffffff">${greeting}</p>` +
+    `<p style="margin:0;font-family:${FONT};font-size:16px;line-height:1.7;color:#dbe6ff">${tagline}</p></td></tr>` +
     // 內容
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:22px 24px 22px;border:1px solid #dfe5f0;border-top:0">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
