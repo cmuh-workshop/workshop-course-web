@@ -61,6 +61,9 @@ async function handle(body: Record<string, unknown>) {
   if (!who) return fail('LOGIN_REQUIRED', '請重新登入');
   if (action === 'me') return { ok: true, ...who };
   if (action === 'mine') return { ok: true, list: await call('wcp_mine', [who.emp_id]) };
+  // 報名受阻時通知承辦人：對話框資料、送出（同一門課 24 小時內一次）
+  if (action === 'inquiry_ctx') return await call('wcp_inquiry_ctx', [who.emp_id, str(body.course_id, 40)]);
+  if (action === 'inquiry') return await call('wcp_inquiry_send', [who.emp_id, who.name, str(body.course_id, 40), str(body.kind, 60), str(body.message, 1000), str(body.email, 120)]);
   if (action === 'register') {
     const ids = Array.isArray(body.session_ids) ? body.session_ids.slice(0, 50).map((x) => str(x, 60)) : null;
     return await call('wcp_register', [who.emp_id, who.name, str(body.course_id, 40), str(body.email, 120), str(body.alt_email, 120),

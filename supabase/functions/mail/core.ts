@@ -1,6 +1,6 @@
 // 後台函式 mail 的主要邏輯（不依賴 Deno，方便本機測試）：連結院內信箱、寄信、行事曆、預覽與測試信。
 import { decrypt, encrypt, makeState, randomToken, readState, sha256hex, sign, verifySig } from './crypto.ts';
-import { buildIcs, KIND_TEXT, render, sample } from './templates.ts';
+import { buildIcs, KIND_TEXT, render, renderInquiry, sample } from './templates.ts';
 import type { MailData } from './templates.ts';
 
 export type Env = {
@@ -120,12 +120,16 @@ async function accessToken(d: Deps): Promise<string> {
 
 /* ---------- 寄信 ---------- */
 type Attachment = { name: string; type: string; text: string };
-async function sendGraph(d: Deps, access: string, to: string, cc: string, subject: string, html: string, att?: Attachment) {
+async function sendGraph(d: Deps, access: string, to: string, cc: string, subject: string, html: string, att?: Attachment, replyTo?: string) {
+  // to、cc 可以是逗號分隔的多個信箱（報名資格詢問寄給所有承辦人）
+  const list = (v: string) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const tos = list(to), ccs = list(cc).filter((x) => !tos.includes(x));
   const message: Record<string, unknown> = {
     subject, body: { contentType: 'HTML', content: html },
-    toRecipients: [{ emailAddress: { address: to } }],
+    toRecipients: tos.map((address) => ({ emailAddress: { address } })),
   };
-  if (cc && cc !== to) message.ccRecipients = [{ emailAddress: { address: cc } }];
+  if (ccs.length) message.ccRecipients = ccs.map((address) => ({ emailAddress: { address } }));
+  if (replyTo) message.replyTo = [{ emailAddress: { address: replyTo } }];
   if (att) {
     const bytes = new TextEncoder().encode(att.text);
     let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
@@ -154,7 +158,7 @@ function linksFor(d: Deps, courseId: string) {
 }
 
 // 依佇列資料組成一封信（測試信用示範資料）
-export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string }> {
+export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string; replyTo?: string }> {
   // 測試信的 extra 在資料庫裡可能存成 JSON 文字（排入時以文字參數傳入），先轉回物件
   if (typeof m.extra === 'string') { try { m.extra = JSON.parse(m.extra); } catch { m.extra = {}; } }
   if (m.kind === 'test') {
@@ -171,6 +175,11 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     return { to: m.to_email, cc: '', subject, html, att };
   }
   if (m.kind === 'invite') return await composeInvite(d, m);
+  if (m.kind === 'inquiry') {
+    const x = m.extra || {};
+    const { subject, html } = renderInquiry(x, d.env.site + 'admin.html');
+    return { to: m.to_email, cc: String(x.reply || ''), subject, html, replyTo: String(x.reply || '') || undefined };
+  }
   if (!m.course) return { to: m.to_email, cc: '', subject: '', html: '', skip: '這筆報名已被刪除，未寄出' };
   if ((m.kind === 'reg_ok' || m.kind === 'promoted') && m.status === 'cancelled') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
@@ -255,7 +264,7 @@ export async function tick(d: Deps): Promise<{ sent: number; failed: number; wai
     try {
       const c = await compose(d, m);
       if (c.skip) { await d.db('wcp_mail_skip', [id, c.skip]); continue; }
-      await sendGraph(d, access, c.to, c.cc, c.subject, c.html, c.att);
+      await sendGraph(d, access, c.to, c.cc, c.subject, c.html, c.att, c.replyTo);
       await d.db('wcp_mail_done', [id, true, '', false, false]);
       out.sent++;
       if (m.kind === 'test') testOk = true;

@@ -141,6 +141,11 @@
       return { reg_id: r.reg_id, status: r.status, waitlist_no: r.waitlist_no || '' };
     });
   };
+  // 報名受阻時通知承辦人
+  API.pub_inquiryCtx = function (courseId) { return learner('inquiry_ctx', { token: myToken(), course_id: courseId }); };
+  API.pub_inquirySend = function (courseId, kind, message, email) {
+    return learner('inquiry', { token: myToken(), course_id: courseId, kind: kind, message: message, email: email });
+  };
   API.pub_cancelMine = function (token, regId) { return learner('cancel', { token: token, reg_id: regId }); };
   API.pub_setAltEmail = function (token, email) {
     return learner('alt_email', { token: token, email: email }).then(function (r) { return { alt_email: r.alt_email, updated: r.updated }; });

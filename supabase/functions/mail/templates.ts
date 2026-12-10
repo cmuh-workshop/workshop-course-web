@@ -342,3 +342,35 @@ export function buildIcs(regId: string, course: Course, sessions: Session[], url
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
 }
+
+/* ---------- 報名資格詢問：寄給承辦人（報名者在報名頁被擋下時送出） ---------- */
+export function renderInquiry(x: any, adminUrl: string): { subject: string; html: string } {
+  const subject = `【報名資格詢問】${x.course_title || ''}｜${x.name || ''}（${x.emp_id || ''}）`;
+  const reasons = Array.isArray(x.reasons) ? x.reasons.join('、') : '';
+  const q = x.quota;
+  const row = (k: string, v: string, red = false) => v ? `<tr><td width="96" valign="top" style="padding:5px 0;font-family:${FONT};font-size:15px;color:#7a6a58">${esc(k)}</td>` +
+    `<td style="padding:5px 0;font-family:${FONT};font-size:15px;line-height:1.6;color:${red ? '#b3261e' : '#2b2116'}">${esc(v)}</td></tr>` : '';
+  const rows = row('員工代號', x.emp_id) + row('姓名', x.name) + row('單位', x.unit) +
+    row('名冊職類', (x.job || (x.in_roster === false ? '全院名冊查無此人' : '—')) + (x.license ? '（執登：' + x.license + '）' : '')) +
+    row('系統判斷', reasons, true) + row('課程', (x.course_title || '') + (x.first_date ? '・' + dateText(x.first_date) : '')) +
+    (q ? row('目前名額', `醫師 ${q.doctor_taken}/${q.doctor}・醫事 ${q.medical_taken}/${q.medical}`) : row('名額', x.capacity ? x.capacity + ' 名' : '')) +
+    row('回覆信箱', x.reply) + row('送出時間', String(x.at || '').slice(5).replace('-', '/'));
+  const btn = (href: string, label: string, primary: boolean) => button(href, label, primary);
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:0;background:#f7efe3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
+    `<tr><td style="padding:0 6px 10px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a5400;letter-spacing:1px">教學部 師資培育中心・課程報名通知</td></tr>` +
+    `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:24px 26px 20px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td bgcolor="#fde2e0" style="background:#fde2e0;border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a1c14">報名資格詢問</td></tr></table>` +
+    para(`承辦人您好：<br>有報名者在報名「${esc(x.course_title || '')}」時被系統擋下，並留言給您：`) +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbf4ea" style="background:#fbf4ea;border-radius:12px;margin:0 0 14px"><tr><td style="padding:14px 18px;font-family:${FONT};font-size:16px;line-height:1.7;color:#2b2116">` +
+    `<b>${esc(x.kind || '其他問題')}</b>${x.message ? '<br>' + linkify(x.message) : ''}</td></tr></table>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px">${rows}</table>` +
+    btn(adminUrl, '開啟承辦總控台', true) + (x.reply ? btn('mailto:' + x.reply + '?subject=' + encodeURIComponent('Re: ' + subject), '直接回信給報名者', false) : '') +
+    `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` +
+    `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">處理方式：確認符合資格後，到課程頁「學員報名」用「手動新增」幫他報名（會先出現提醒，再按一次即可），系統會寄報名成功信給他。直接按 Outlook 的「回覆」也會回給報名者。</p>` +
+    `<p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>教學部 師資培育中心</p></td></tr>` +
+    `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#8a7a66">此信由課程報名系統自動寄出，副本已寄給報名者。同一人同一門課 24 小時內只寄一次。</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+  return { subject, html };
+}

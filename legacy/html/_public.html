@@ -226,6 +226,8 @@ document.addEventListener('click', function (ev) {
   if (ev.target.closest && ev.target.closest('[data-logout]')) { logout(); location.href = pageUrl('home'); }
 });
 function errorHtml(e) {
+  // 細項只有一句、而且和訊息相同時不重複列出
+  if (e && e.details && e.details.length === 1 && e.details[0] === e.message) e = Object.assign({}, e, { details: [] });
   return '<div class="alert err">' + esc(e.message || '發生錯誤') +
     (e.details && e.details.length ? '<ul>' + e.details.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
 }
