@@ -325,7 +325,8 @@
       ? '<div class="nc-ask" style="width:100%">確定' + (w.when === 'at' ? '在 ' + e(w.at.replace('T', ' ')) + ' ' : '') + '寄出 ' + num(n) + ' 封' + (inv ? (remind ? '報名提醒' : '開課通知') : '課前通知') +
         '？一人一封，約 ' + mins + ' 分鐘寄完；寄送中可在通知中心暫停。<span class="nc-sp"></span><button class="btn" data-act="ncwAsk" data-v="0">再看看</button>' +
         '<button class="nc-pill" data-act="ncwSend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '排入中…' : '確定寄出') + '</button></div>'
-      : '<button class="nc-pill" data-act="ncwAsk" data-v="1"' + (ready ? '' : ' disabled style="opacity:.5;cursor:not-allowed"') + '>寄給 ' + (n === null ? '…' : num(n)) + ' 人</button>' +
+      : '<button class="nc-pill lt" data-act="ncwTest"' + (w.det && !w.testBusy ? '' : ' disabled style="opacity:.5;cursor:not-allowed"') + ' title="照目前的內容寄一封到承辦人自己的院內信箱">' + ic('send') + ' ' + (w.testBusy ? '寄送中…' : '先寄測試信給我') + '</button>' +
+        '<button class="nc-pill" data-act="ncwAsk" data-v="1"' + (ready ? '' : ' disabled style="opacity:.5;cursor:not-allowed"') + '>寄給 ' + (n === null ? '…' : num(n)) + ' 人</button>' +
         (w.course_id && n === 0 ? '<span class="small muted">這群人目前沒有可寄送的對象</span>' : '') +
         (c && inv && c.status !== 'open' ? '<span class="small" style="color:#b3261e">這門課還沒開放報名（狀態需為報名中）</span>' : '');
     var pv = '<div class="ncw-pv"><p class="s">預覽（主旨：<b>' + e(w.pvSub || '—') + '</b>）</p>' +
@@ -333,7 +334,9 @@
       '<div class="ncw-hint">預覽以「○○○」代替收件人姓名；按鈕在預覽中不會動作。</div></div>';
     return '<div class="ncw-ov" id="ncw-ov"><div class="ncw" role="dialog" aria-modal="true" aria-label="寫一封通知"><div class="ncw-h"><h2>' + ic('pen') + '寫一封通知</h2><span class="nc-sp"></span>' +
       '<button class="nc-x" data-act="ncwClose" aria-label="關閉">' + ic('x') + '</button></div>' +
-      '<div class="ncw-g"><div>' + s1 + s2 + s3 + s4 + '<div class="ncw-go">' + go + '</div></div>' + pv + '</div></div></div>';
+      '<div class="ncw-g"><div>' + s1 + s2 + s3 + s4 + '<div class="ncw-go">' + go + '</div>' +
+      (w.testMsg ? '<div class="small" style="margin-top:8px;color:' + (w.testOk ? '#1f6b33' : '#b3261e') + '">' + e(w.testMsg) + '</div>' : '') +
+      '<div class="ncw-hint">測試信寄到目前登入的承辦人信箱，內容與學員收到的相同（姓名以○○○代替），不會寄給任何學員。</div></div>' + pv + '</div></div></div>';
   }
   function ncwRender() {
     var old = $('ncw-ov'), w = S.ncw;
@@ -363,21 +366,36 @@
     });
   }
   var pvSeq = 0;
-  function ncwPreview() {
-    var w = S.ncw; if (!w || !w.det) return;
-    var det = w.det, c = det.course, inv = isInvite(w), seq = ++pvSeq;
+  // 預覽與測試信用的內容（承辦人正在寫的）
+  function ncwOver(w) {
+    var det = w.det, c = det.course, inv = isInvite(w);
     var remind = inv && w.aud.todo && w.aud.todo.invited > 0, q = c.audience_rule && c.audience_rule.quota;
     var over = { title: c.title, venue: c.venue, mode: c.mode, cert_item: c.cert_item, cert_hours: c.cert_hours === '' ? null : Number(c.cert_hours),
       sessions: det.sessions.map(function (s) { return { session_id: s.session_id, title: s.title, date: s.date, start_time: s.start_time, end_time: s.end_time, venue: s.venue }; }) };
     if (inv) Object.assign(over, { remind: remind, msg: w.full ? '' : w.msg, subject: w.full ? w.subject : '', lead: w.full ? w.body : '', reg_close: c.reg_close_at || '', capacity: c.capacity,
       quota: q && q.doctor !== undefined && q.doctor !== '' ? q : null });
     else Object.assign(over, { subject: w.subject || '（主旨）', body: w.full ? w.body : w.msg, raw: !!w.full });
-    A.mailFn({ action: 'preview', kind: inv ? 'invite' : 'notice', name: '○○○', over: over }).then(function (d) {
+    over.course_id = c.course_id;
+    return over;
+  }
+  function ncwPreview() {
+    var w = S.ncw; if (!w || !w.det) return;
+    var inv = isInvite(w), seq = ++pvSeq;
+    A.mailFn({ action: 'preview', kind: inv ? 'invite' : 'notice', name: '○○○', over: ncwOver(w) }).then(function (d) {
       if (seq !== pvSeq || !S.ncw) return;
       w.pvHtml = d.html; w.pvSub = d.subject;
       var f = $('ncw-frame'); if (f) f.srcdoc = d.html;
       var s = document.querySelector('.ncw-pv .s b'); if (s) s.textContent = d.subject;
     }, function () { /* 預覽失敗不擋寄送 */ });
+  }
+  function ncwTest() {
+    var w = S.ncw; if (!w || !w.det || w.testBusy) return;
+    w.testBusy = true; w.testMsg = ''; ncwRender();
+    A.mailFn({ action: 'test', kind: isInvite(w) ? 'invite' : 'notice', name: '○○○', over: ncwOver(w) }).then(function (d) {
+      w.testBusy = false;
+      w.testMsg = d.ok ? '✓ 測試信已寄到 ' + d.to + '，請到 Outlook 收件匣確認（主旨開頭為【測試】）' : '測試信沒有寄出：' + (d.message || d.status || '請稍後再試');
+      w.testOk = !!d.ok; ncwRender();
+    }, function (er) { w.testBusy = false; w.testOk = false; w.testMsg = '測試信沒有寄出：' + (er.message || '請稍後再試'); ncwRender(); });
   }
   function ncwSend() {
     var w = S.ncw; if (!w || w.busy) return;
@@ -468,6 +486,7 @@
         ncwRender(); break;
       case 'ncwAsk': w.ask = v === '1'; ncwRender(); break;
       case 'ncwSend': ncwSend(); break;
+      case 'ncwTest': ncwTest(); break;
       case 'ncBatch':
         rpc('admin_nc_batch', { p_batch: Number(b.getAttribute('data-id')), p_action: v }).then(function (r) {
           S.ncAsk = null; window.toast(v === 'pause' ? '已暫停，按「繼續寄送」接著寄' : v === 'resume' ? '已繼續寄送' : '已取消剩下的 ' + r.skipped + ' 封'); loadNc();

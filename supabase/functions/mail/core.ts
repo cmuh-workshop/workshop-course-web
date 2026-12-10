@@ -157,6 +157,11 @@ function linksFor(d: Deps, courseId: string) {
 export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string }> {
   if (m.kind === 'test') {
     const k = (KINDS as readonly string[]).includes(m.extra?.test_kind) ? m.extra.test_kind : 'reg_ok';
+    if (m.extra?.over && typeof m.extra.over === 'object') {
+      // 寫一封通知的測試信：照承辦人正在寫的內容寄一封給自己
+      const p = preview(d, k, m.to_name, m.extra.over);
+      return { to: m.to_email, cc: '', subject: '【測試】' + p.subject, html: p.html };
+    }
     const data = sample(k, m.to_name);
     const { subject, html } = render(data, { ...linksFor(d, ''), ics: fnBase(d.env) + '/ics?sample=1' }, { test: true });
     const att = k === 'reg_ok' || k === 'promoted' || k === 'reminder'
@@ -284,6 +289,8 @@ export function preview(d: Deps, kind: string, name: string, over?: { title?: st
   const data = sample(k, name);
   // 公告信預覽：用承辦人正在寫的主旨與內容
   if (over?.title) data.course.title = String(over.title).slice(0, 120);
+  const cid = String((over as any)?.course_id || '').slice(0, 40);
+  if (cid) data.course.course_id = cid;
   if (Array.isArray((over as any)?.sessions)) {
     const o = over as any;
     data.sessions = o.sessions.slice(0, 20).map((x: any) => ({ session_id: String(x.session_id || ''), title: String(x.title || '').slice(0, 80), date: x.date || null,
@@ -298,11 +305,13 @@ export function preview(d: Deps, kind: string, name: string, over?: { title?: st
       reg_close: o2.reg_close ? String(o2.reg_close).slice(0, 16) : null, capacity: Number(o2.capacity) || null,
       quota: o2.quota && typeof o2.quota === 'object' ? { doctor: Number(o2.quota.doctor) || 0, medical: Number(o2.quota.medical) || 0 } : null };
   }
-  return render(data, { ...linksFor(d, ''), ics: k === 'reg_ok' || k === 'promoted' || k === 'reminder' ? '#' : undefined });
+  return render(data, { ...linksFor(d, cid), ics: k === 'reg_ok' || k === 'promoted' || k === 'reminder' ? '#' : undefined });
 }
-export async function queueTest(d: Deps, adminEmail: string, kind: string, name: string): Promise<number> {
+export async function queueTest(d: Deps, adminEmail: string, kind: string, name: string, over?: unknown): Promise<number> {
   const k = (KINDS as readonly string[]).includes(kind) ? kind : 'reg_ok';
-  return await d.db('mail_enqueue', ['test', null, '', adminEmail, name, JSON.stringify({ test_kind: k, label: KIND_TEXT[k] }), adminEmail]);
+  const extra: Record<string, unknown> = { test_kind: k, label: KIND_TEXT[k] };
+  if (over && typeof over === 'object') extra.over = over;
+  return await d.db('mail_enqueue', ['test', null, '', adminEmail, name, JSON.stringify(extra), adminEmail]);
 }
 
 // 加入行事曆連結（簽章防止被猜到別人的報名）

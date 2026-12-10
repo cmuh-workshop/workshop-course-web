@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     if (action === 'auth_start') return json(origin, { ok: true, url: await authUrl(deps, admin) });
     if (action === 'preview') return json(origin, { ok: true, ...preview(deps, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined) });
     if (action === 'test') {
-      const id = await queueTest(deps, admin, String(body.kind || ''), String(body.name || '').slice(0, 40));
+      const id = await queueTest(deps, admin, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined);
       await tick(deps);
       const m = (await deps.db('wcp_mail_status', [id])) ?? {};
       return json(origin, { ok: m.status === 'sent', status: m.status, message: m.last_error || '', to: admin });
