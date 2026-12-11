@@ -165,8 +165,70 @@
     return '<div class="card pcw">' + head + asks + tl + grid + pv + '</div><div class="card pcw">' + reply + '</div>';
   };
 
+
+  /* ---------- 課前確認信「範例三」＝出席確認信：寄給報名名單上勾選的人 ---------- */
+  function atState() {
+    var cid = S.detail.course.course_id;
+    if (!S.atw || S.atw.cid !== cid) { S.atw = { cid: cid, pv: null, kind: 'first', busy: false, ask: false, msg: '' }; atLoad('first'); }
+    return S.atw;
+  }
+  function atLoad(kind) {
+    var w = S.atw; w.kind = kind; w.pv = null; window.renderCourse();
+    A.mailFn({ action: 'pre_preview', course_id: w.cid, remind: kind === 'remind' }).then(function (r) {
+      if (S.atw === w) { w.pv = r; window.renderCourse(); }
+    }, function (er) { if (S.atw === w) { w.pv = { err: (er && er.message) || '預覽載入失敗' }; window.renderCourse(); } });
+  }
+  function atSend(test, ids) {
+    var w = S.atw; if (w.busy) return;
+    w.busy = true; w.msg = ''; window.renderCourse();
+    var p = test ? rpc('admin_pre_send', { p_course: w.cid, p_test: true }) : rpc('admin_pre_send_regs', { p_course: w.cid, p_regs: ids });
+    p.then(function (r) {
+      w.busy = false; w.ask = false;
+      if (test) w.msg = '✓ 測試信已寄到 ' + e(r.to) + (r.cc ? '、' + e(r.cc.split(',').join('、')) : '') + '，約 1 分鐘內收到（主旨開頭為【測試】）。';
+      else window.toast('已排入 ' + r.queued + ' 封出席確認信，約 1 分鐘內寄出' + (r.skipped ? '；略過 ' + r.skipped + ' 人（已回覆、非正取或今天已寄過）' : ''));
+      if (S.pcw) load();
+      window.renderCourse();
+    }, function (er) { w.busy = false; window.renderCourse(); window.showError(er); });
+  }
+  function atCard(selRows) {
+    var w = atState(), n = window.noticeState(), g = S.pcw && S.pcw.info && S.pcw.info.cfg;
+    var ex = function (k, label) { return '<button class="btn sm' + (n.ex === k ? ' on' : '') + '" data-act="ntEx" data-ex="' + k + '">' + label + '</button>'; };
+    var picked = selRows.filter(function (r) { return r.status === 'registered' && r.email; });
+    var to = picked.filter(function (r) { return !r.pre; }), done = picked.length - to.length;
+    var on = !!(g && g.on), P = w.pv;
+    var left = '<div class="stack rcf-l">' +
+      '<div class="rcf-tip">出席確認信：請學員按「我會出席／無法出席」回覆，回覆會記到上方「學員課前確認單」的回覆狀況。' +
+        (g ? '回覆期限 <b>' + e(g.due_txt) + '</b>' + (g.remind ? '，逾期會再提醒一次（最後期限 ' + e(g.due2_txt) + '）' : '') + '。' : '') +
+        '<br>報到時間、上課前提醒、LINE 群組和配色與範例二共用。</div>' +
+      (P && P.subject ? '<div class="small"><span class="muted">主旨</span>　<b>' + e(P.subject) + '</b></div>' : '') +
+      '<div class="small muted">測試信寄給：你' + (S.rcfCc ? '、' + e(S.rcfCc.split(',').join('、')) : '') + '</div>' +
+      (w.msg ? '<div class="rcf-msg">' + w.msg + '</div>' : '') +
+      (!on ? '<div class="rcf-ask">這門課還沒開啟課前確認單，學員的回覆無法記錄。請先開啟（會設為手動寄出，不會自動寄信）。<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="pcwOn">開啟課前確認單</button></div></div>'
+        : w.ask ? '<div class="rcf-ask">確定寄出出席確認信給勾選的 <b>' + to.length + '</b> 人？一人一封。' + (done ? '（已回覆的 ' + done + ' 人不寄）' : '') +
+            '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAtAsk" data-v="0">再看看</button><button class="btn sm primary" data-act="pcwAtSend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '排入中…' : '確定寄出') + '</button></div></div>'
+        : '<div class="row"><button class="btn" data-act="pcwAtTest"' + (w.busy ? ' disabled' : '') + '>先寄測試信給我</button>' +
+            '<button class="btn primary" data-act="pcwAtAsk" data-v="1"' + (to.length && !w.busy ? '' : ' disabled') + '>' +
+              (to.length ? '一鍵寄出出席確認信（' + to.length + ' 人）' : picked.length ? '勾選的人都已回覆' : '請先在上方勾選報名者') + '</button></div>' +
+            (done && to.length ? '<div class="small muted">勾選中已回覆的 ' + done + ' 人不會再寄。</div>' : '')) +
+      '<button class="btn sm ghost" data-act="ntEx" data-ex="2" style="align-self:flex-start">到範例二修改報到時間等共用內容 ›</button></div>';
+    var right = '<div class="rcf-pv"><div class="rcf-pv-h"><b>信件預覽</b>' +
+      '<button class="btn sm' + (w.kind === 'first' ? ' on' : '') + '" data-act="pcwAtKind" data-v="first">出席確認信</button>' +
+      '<button class="btn sm' + (w.kind === 'remind' ? ' on' : '') + '" data-act="pcwAtKind" data-v="remind">逾期提醒信</button>' +
+      '<span>姓名以 ○○○ 代替</span></div>' +
+      (!P ? '<div class="rcf-empty">預覽載入中…</div>' : P.err ? '<div class="rcf-empty" style="color:#a32d2d">' + e(P.err) + '</div>'
+        : '<iframe class="rcf-frame" sandbox="" title="出席確認信預覽" srcdoc="' + e(P.html) + '"></iframe>') +
+      '<div class="rcf-pv-f">預覽中的按鈕不會動作；實際信件的「我會出席／無法出席」會帶每位學員自己的免登入連結。</div></div>';
+    return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">課前確認信<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
+      '<div class="row">' + ex('1', '範例一') + ex('2', '範例二・報名確認信') + ex('3', '範例三・出席確認信') + '</div></div><div class="rcf-cols">' + left + right + '</div></div>';
+  }
+  var noticeCard0 = window.noticeCard;
+  window.noticeCard = function (selRows) {
+    if (!S.detail || window.noticeState().ex !== '3') return noticeCard0.apply(this, arguments);
+    return atCard(selRows || []);
+  };
+
   var openCourse0 = window.openCourse;
-  window.openCourse = function () { S.pcw = null; return openCourse0.apply(this, arguments); };
+  window.openCourse = function () { S.pcw = null; S.atw = null; return openCourse0.apply(this, arguments); };
   // 報名名單重新載入（取消、轉正取、匯入）後，順便更新回覆統計
   if (typeof window.loadRegs === 'function') {
     var loadRegs0 = window.loadRegs;
@@ -181,8 +243,8 @@
     var b = ev.target.closest && ev.target.closest('[data-act^="pcw"]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act'); if (act === 'pcwDays') return;
     ev.preventDefault(); ev.stopPropagation();
-    var w = S.pcw; if (!w) return;
-    var g = w.info && w.info.cfg;
+    var w = S.pcw; if (!w && act.indexOf('pcwAt') !== 0) return;
+    var g = w && w.info && w.info.cfg;
     switch (act) {
       case 'pcwOn': save({ on: true, auto: false }, '已開啟課前確認單（手動寄出）'); break;
       case 'pcwOff': w.ask = 'off'; rerender(); break;
@@ -204,6 +266,13 @@
       case 'pcwAsk': w.ask = b.getAttribute('data-v') || ''; rerender(); break;
       case 'pcwSend': send(false); break;
       case 'pcwCx': cancelReg(b.getAttribute('data-v')); break;
+      case 'pcwAtKind': atLoad(b.getAttribute('data-v')); break;
+      case 'pcwAtTest': atSend(true); break;
+      case 'pcwAtAsk': S.atw.ask = b.getAttribute('data-v') === '1'; window.renderCourse(); break;
+      case 'pcwAtSend': {
+        var ids = (S.regs || []).filter(function (r) { return S.regSel && S.regSel[r.reg_id] && r.status === 'registered' && r.email && !r.pre; }).map(function (r) { return r.reg_id; });
+        atSend(false, ids); break;
+      }
       case 'pcwKeep': keep(b.getAttribute('data-v'), b.getAttribute('data-on') === '1'); break;
     }
   }, true);
