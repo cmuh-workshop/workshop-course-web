@@ -176,7 +176,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     if (m.extra?.over && typeof m.extra.over === 'object') {
       // 寫一封通知的測試信：照承辦人正在寫的內容寄一封給自己
       const p = preview(d, k, m.to_name, m.extra.over);
-      return { to: m.to_email, cc: '', subject: '【測試】' + p.subject, html: p.html };
+      return { to: m.to_email, cc: String(m.extra?.cc || ''), subject: '【測試】' + p.subject, html: p.html };
     }
     const data = sample(k, m.to_name);
     const { subject, html } = render(data, { ...linksFor(d, ''), ics: fnBase(d.env) + '/ics?sample=1' }, { test: true });
@@ -238,7 +238,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   const { subject, html } = render(data, links, { test: m.kind === 'lec_prep' && m.extra?.test === true });
   const att = withIcs && data.sessions.some((s) => s.date)
     ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + 'my.html') } : undefined;
-  return { to: m.to_email, cc: String(m.alt_email || '').toLowerCase(), subject, html, att };
+  return { to: m.to_email, cc: String(m.alt_email || (m.kind === 'lec_prep' && m.extra?.test ? m.extra?.cc : '') || '').toLowerCase(), subject, html, att };
 }
 
 // 開課通知／報名提醒：寄給還沒報名的人；「立即報名」按鈕帶一次性通行碼（報名截止前有效）
@@ -335,10 +335,15 @@ export function preview(d: Deps, kind: string, name: string, over?: { title?: st
   }
   return render(data, { ...linksFor(d, cid), ics: k === 'reg_ok' || k === 'promoted' || k === 'reminder' ? '#' : undefined });
 }
+export async function testCc(d: Deps, over?: unknown): Promise<string> {
+  const cid = over && typeof over === 'object' ? String((over as any).course_id || '').slice(0, 40) : '';
+  return cid ? String((await d.db('wcp_course_test_cc', [cid])) || '') : '';
+}
 export async function queueTest(d: Deps, adminEmail: string, kind: string, name: string, over?: unknown): Promise<number> {
   const k = (KINDS as readonly string[]).includes(kind) ? kind : 'reg_ok';
   const extra: Record<string, unknown> = { test_kind: k, label: KIND_TEXT[k] };
   if (over && typeof over === 'object') extra.over = over;
+  extra.cc = await testCc(d, over);  // 這門課設定的「測試信另寄給」
   return await d.db('mail_enqueue', ['test', null, '', adminEmail, name, JSON.stringify(extra), adminEmail]);
 }
 

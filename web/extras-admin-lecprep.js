@@ -24,7 +24,8 @@
     var pick = {};
     rows.forEach(function (r) { pick[r.lecturer_id] = only ? r.lecturer_id === only : (!r.prep_done && canSend(r)); });
     var first = only || (rows.filter(function (r) { return pick[r.lecturer_id]; })[0] || rows[0] || {}).lecturer_id;
-    S.lpw = { only: only || '', scope: only ? 'one' : 'todo', pick: pick, busy: false, msg: '', cur: first, pv: {} };
+    S.lpw = { only: only || '', scope: only ? 'one' : 'todo', pick: pick, busy: false, msg: '', cur: first, pv: {}, testCc: '' };
+    var w0 = S.lpw; rpc('admin_course_test_cc', { p_course: S.detail.course.course_id }).then(function (r) { if (S.lpw === w0) { w0.testCc = r.test_cc || ''; window.renderCourse(); } }, function () { /* 略過 */ });
     loadPv(first);
     window.renderCourse();
     var p = document.getElementById('lpw'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -50,7 +51,7 @@
       '<div class="lpw-h"><b>' + (w.only ? '寄課前確認給這位講師' : '寄課前確認給講師') + '</b><button class="btn sm ghost" data-act="lpwClose" aria-label="關閉">✕</button></div>' +
       '<div class="lpw-cols"><div class="lpw-l">' +
       scopes + '<div class="lpw-ps">' + people + '</div>' +
-      '<div class="lpw-mail">每位講師一封，只寄給本人，不會副本給其他講師；同一位講師一天只寄一次。右側可逐一查看每位講師收到的信。</div>' +
+      '<div class="lpw-mail">每位講師一封，只寄給本人，不會副本給其他講師；同一位講師一天只寄一次。右側可逐一查看每位講師收到的信。<br>測試信寄給：你' + (w.testCc ? '、' + e(w.testCc.split(',').join('、')) : '') + '（可在通知中心「寫一封通知」修改）</div>' +
       (w.msg ? '<div class="lpw-msg">' + w.msg + '</div>' : '') +
       '<div class="lpw-b"><button class="btn" data-act="lpwTest"' + (w.busy || !n ? ' disabled' : '') + '>先寄測試信給我</button>' +
         '<button class="btn primary" data-act="lpwSend"' + (w.busy || !n ? ' disabled' : '') + '>' + (w.busy ? '處理中…' : n ? '寄給 ' + n + ' 位講師' : '請勾選講師') + '</button></div></div>' +
@@ -173,7 +174,7 @@
     w.busy = true; w.msg = ''; window.renderCourse();
     rpc('admin_lec_prep_send', { p_course: S.detail.course.course_id, p_ids: ids, p_test: !!test }).then(function (r) {
       w.busy = false;
-      if (test) { w.msg = '✓ 測試信已寄到 ' + e(r.to) + '（以 ' + e(r.sample) + ' 的內容為例），約 1 分鐘內收到。確認沒問題再按「寄給講師」。'; window.renderCourse(); return; }
+      if (test) { w.msg = '✓ 測試信已寄到 ' + e(r.to) + (r.cc ? '、' + e(r.cc.split(',').join('、')) : '') + '（以 ' + e(r.sample) + ' 的內容為例），約 1 分鐘內收到。確認沒問題再按「寄給講師」。'; window.renderCourse(); return; }
       var extra = [];
       if ((r.today || []).length) extra.push('今天已寄過、未重複寄：' + r.today.join('、'));
       if ((r.no_email || []).length) extra.push('沒有信箱：' + r.no_email.join('、'));

@@ -5,7 +5,7 @@
 //   GET  /mail/ics?r=…&s=…                      信中的「加入行事曆」
 // 需要的函式密鑰：MAIL_TOKEN_KEY（部署時自動產生）、MS_CLIENT_SECRET（承辦人在 Supabase 網站自己貼上）。
 import postgres from 'npm:postgres@3.4.5';
-import { adminFromRequest, authUrl, callback, configured, type Deps, health, ics, lecPrepPreview, MailError, preview, queueTest, redirectUri, tick } from './core.ts';
+import { adminFromRequest, authUrl, callback, configured, type Deps, health, ics, lecPrepPreview, MailError, preview, queueTest, redirectUri, testCc, tick } from './core.ts';
 
 const ALLOWED = ['https://cmuh-workshop.github.io'];
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL') ?? '', { max: 3, idle_timeout: 20, prepare: false });
@@ -75,7 +75,8 @@ Deno.serve(async (req) => {
       const id = await queueTest(deps, admin, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined);
       await tick(deps);
       const m = (await deps.db('wcp_mail_status', [id])) ?? {};
-      return json(origin, { ok: m.status === 'sent', status: m.status, message: m.last_error || '', to: admin });
+      const cc = await testCc(deps, body.over);
+      return json(origin, { ok: m.status === 'sent', status: m.status, message: m.last_error || '', to: admin + (cc ? '、' + cc.split(',').join('、') : '') });
     }
     return json(origin, { ok: false, message: '不支援的操作' }, 400);
   } catch (e) {

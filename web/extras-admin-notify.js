@@ -268,7 +268,8 @@
     var w = S.ncw; w.course_id = cid; w.det = null; w.aud = {}; w.cnt = null; w.ask = false;
     ncwRender();
     if (!cid) return;
-    w.mc = null; w.mcOpen = false;
+    w.mc = null; w.mcOpen = false; w.testCc = null; w.ccEdit = false;
+    rpc('admin_course_test_cc', { p_course: cid }).then(function (r) { if (S.ncw && S.ncw.course_id === cid) { w.testCc = r.test_cc || ''; ncwRender(); } }, function () { /* 略過 */ });
     Promise.all([rpc('admin_lg_course', { p_course: cid }), rpc('admin_course_mail_content', { p_course: cid }).catch(function () { return {}; })]).then(function (r) {
       if (S.ncw && S.ncw.course_id === cid) { w.det = r[0]; w.mc = r[1] || {}; ncwRender(); ncwPreview(); }
     }, window.showError);
@@ -341,7 +342,7 @@
       '<button class="nc-x" data-act="ncwClose" aria-label="關閉">' + ic('x') + '</button></div>' +
       '<div class="ncw-g"><div>' + s1 + s2 + s3 + s4 + '<div class="ncw-go">' + go + '</div>' +
       (w.testMsg ? '<div class="small" style="margin-top:8px;color:' + (w.testOk ? '#1f6b33' : '#b3261e') + '">' + e(w.testMsg) + '</div>' : '') +
-      '<div class="ncw-hint">測試信寄到目前登入的承辦人信箱，內容與學員收到的相同（姓名以○○○代替），不會寄給任何學員。</div></div>' + pv + '</div></div></div>';
+      ccHtml(w) + '</div>' + pv + '</div></div></div>';
   }
   // 這門課的固定內容：每次寄開課通知、報名提醒都會用；報名成功信的提醒也在這裡設定
   var MC_FIELDS = [
@@ -429,6 +430,15 @@
       var f = $('ncw-frame'); if (f) f.srcdoc = d.html;
       var s = document.querySelector('.ncw-pv .s b'); if (s) s.textContent = d.subject;
     }, function () { /* 預覽失敗不擋寄送 */ });
+  }
+  // 測試信另寄給：每門課可設定（例：另一位承辦人），測試信以副本同時寄出
+  function ccHtml(w) {
+    var list = String(w.testCc || '').split(',').filter(Boolean);
+    if (w.ccEdit) return '<div class="ncw-hint" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">測試信另寄給 <input type="text" id="ncw-cc" value="' + e(list.join('、')) + '" placeholder="院內信箱，多個以頓號分隔" style="flex:1;min-width:220px">' +
+      '<button class="btn sm" data-act="ncwCcCancel">取消</button><button class="btn sm primary" data-act="ncwCcSave">儲存</button></div>';
+    return '<div class="ncw-hint">測試信寄給：<b>你（目前登入的承辦人）</b>' + (list.length ? '、<b>' + e(list.join('、')) + '</b>' : '') +
+      (w.course_id ? '　<button class="btn sm ghost" data-act="ncwCcEdit" style="min-height:28px;padding:0 8px">' + (list.length ? '修改' : '＋ 另寄給其他承辦人') + '</button>' : '') +
+      '<br>內容與學員收到的相同（姓名以○○○代替），不會寄給任何學員。</div>';
   }
   function ncwTest() {
     var w = S.ncw; if (!w || !w.det || w.testBusy) return;
@@ -637,6 +647,13 @@
       case 'ncwAsk': w.ask = v === '1'; ncwRender(); break;
       case 'ncwSend': ncwSend(); break;
       case 'ncwTest': ncwTest(); break;
+      case 'ncwCcEdit': w.ccEdit = true; ncwRender(); var ci = $('ncw-cc'); if (ci) ci.focus(); break;
+      case 'ncwCcCancel': w.ccEdit = false; ncwRender(); break;
+      case 'ncwCcSave':
+        rpc('admin_course_test_cc_set', { p_course: w.course_id, p_list: ($('ncw-cc') || {}).value || '' }).then(function (r) {
+          w.testCc = r.test_cc || ''; w.ccEdit = false; ncwRender(); window.toast('已儲存：這門課的測試信會另寄給 ' + (w.testCc ? w.testCc.split(',').join('、') : '（無）'));
+        }, window.showError);
+        break;
       case 'ncwMc': w.mcOpen = !w.mcOpen; ncwRender(); break;
       case 'ncwMcSave':
         if (w.mcBusy) break;
