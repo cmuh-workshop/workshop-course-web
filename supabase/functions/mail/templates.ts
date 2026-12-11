@@ -225,11 +225,11 @@ function renderLecPrep(d: MailData, links: Links, opts: { test?: boolean; editab
   const leadHtml = lm.lead ? txt(lm.lead) : `感謝您擔任「${esc(d.course.title)}」講師。為了讓課程順利進行，請在上課前填寫<b style="color:#ffffff">講師課前確認</b>（學員課前準備、教學設備與講義等），約 5 分鐘。您的授課資訊如下：`;
   const row = (icon: string, html: string, big = false) =>
     `<tr><td width="44" valign="top" style="padding:${big ? '14px' : '10px'} 0 ${big ? '12px' : '10px'} 18px;font-size:${big ? '24px' : '19px'};line-height:1.2">${icon}</td>` +
-    `<td style="padding:${big ? '14px' : '10px'} 18px ${big ? '12px' : '10px'} 8px;font-family:${FONT};font-size:${big ? '22px' : '15px'};line-height:1.55;color:#1f2a44;border-bottom:1px solid #e8ecf4">${html}</td></tr>`;
+    `<td style="padding:${big ? '14px' : '10px'} 18px ${big ? '12px' : '10px'} 8px;font-family:${FONT};font-size:${big ? '22px' : '15px'};font-weight:bold;line-height:1.55;color:#1f2a44;border-bottom:1px solid #e8ecf4">${html}</td></tr>`;
   const sessions = d.sessions.length ? d.sessions : [{}];
   const rows: string[] = [sessions.map((x, i) => row(i === 0 ? '📅' : '&nbsp;',
     `<b style="color:${NAVY}">${esc(dateText(x.date))}</b>${timeText(x) ? `　<b style="color:${NAVY}">${esc(timeText(x))}</b>` : ''}` +
-    (x.title && x.title !== d.course.title ? `<br><span style="font-size:14px;color:#55607a">${esc(x.title)}</span>` : ''), true)).join('')];
+    (x.title && x.title !== d.course.title ? `<br><span style="font-size:14px;font-weight:bold;color:#55607a">${esc(x.title)}</span>` : ''), true)).join('')];
   const venue = venueOf(d);
   if (venue) rows.push(row('📍', `地點：${esc(venue)}`));
   const h = d.course.cert_hours;
@@ -255,9 +255,9 @@ function renderLecPrep(d: MailData, links: Links, opts: { test?: boolean; editab
     `<tr><td bgcolor="${NAVY}" style="background:${NAVY};background-image:linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600;white-space:nowrap">${d.remind ? '🔔 填寫提醒' : '📋 講師課前確認'}</td>` +
     `<td style="padding:0 0 0 12px;font-family:${FONT};font-size:20px;line-height:1.3;font-weight:bold;color:${GOLD}">${esc(d.course.title)}</td></tr></table>` +
-    `<p style="margin:14px 0 2px;font-family:${FONT};font-size:16px;line-height:1.7;color:#ffffff">${esc(d.name)} 老師您好：</p>` +
-    (d.remind ? `<p style="margin:0 0 4px;font-family:${FONT};font-size:16px;line-height:1.7;color:${GOLD}">提醒您，課程即將開始，目前還沒有收到您的講師課前確認。</p>` : '') +
-    `<p style="margin:0;font-family:${FONT};font-size:16px;line-height:1.7;color:#dbe6ff">${wrap('lead', leadHtml)}</p></td></tr>` +
+    `<p style="margin:14px 0 2px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:#ffffff">${esc(d.name)} 老師您好：</p>` +
+    (d.remind ? `<p style="margin:0 0 4px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:${GOLD}">提醒您，課程即將開始，目前還沒有收到您的講師課前確認。</p>` : '') +
+    `<p style="margin:0;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:#e6eeff">${wrap('lead', leadHtml)}</p></td></tr>` +
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:22px 24px 22px;border:1px solid #dfe5f0;border-top:0">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` + extra +
     `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbfcff" style="background:#fbfcff;border:1px solid #dfe5f0;border-radius:14px">${rows.join('')}</table></td></tr>` +
