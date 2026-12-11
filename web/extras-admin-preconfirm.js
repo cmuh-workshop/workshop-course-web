@@ -65,6 +65,13 @@
     rpc('admin_pre_keep', { p_reg: reg, p_keep: on }).then(function () { load(); }, function (er) { window.showError(er); });
   }
 
+  // 收起／展開：每門課各自記住（存在這台電腦的瀏覽器）
+  function foldKey() { return 'wcp.pcwFold.' + S.detail.course.course_id; }
+  function isFolded() { try { return localStorage.getItem(foldKey()) === '1'; } catch (er) { return !!(S.pcwFold || {})[S.detail.course.course_id]; } }
+  function setFold(on) {
+    S.pcwFold = S.pcwFold || {}; S.pcwFold[S.detail.course.course_id] = on;
+    try { if (on) localStorage.setItem(foldKey(), '1'); else localStorage.removeItem(foldKey()); } catch (er) { /* 無法儲存時只在這次有效 */ }
+  }
   function sw(act, on, label, extra) {
     return '<button class="pcw-sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-act="' + act + '"' + (extra || '') + '>' + label + '<span class="trk"><i></i></span></button>';
   }
@@ -82,12 +89,24 @@
     if (!I) return '<div class="card pcw"><div class="pcw-note">課前確認單設定載入中…</div></div>';
     var g = I.cfg, st = I.stats || {};
     if (!g.on) return offHtml();
+    if (isFolded()) {
+      var n0 = Number(st.reg) || 0, ans = (Number(st.yes) || 0) + (Number(st.no) || 0);
+      var pend0 = (I.no_list || []).filter(function (r) { return !r.kept; }).length;
+      return '<div class="card pcw pcw-fold"><div class="pcw-head"><h2>學員課前確認單（出席確認）</h2>' +
+        '<span class="pcw-chip' + (g.auto ? ' ok' : '') + '">' + (g.auto ? '自動寄送：' + e(g.send_txt) : '手動寄出') + '</span>' +
+        '<span class="pcw-chip">回覆期限 ' + e(g.due_txt) + '</span>' +
+        '<span class="pcw-chip">已回覆 ' + ans + '／' + n0 + '</span>' +
+        (pend0 ? '<span class="pcw-chip no">無法出席待處理 ' + pend0 + '</span>' : '') +
+        ((Number(st.unsent) || 0) ? '<span class="pcw-chip">未寄 ' + st.unsent + ' 位</span>' : '') +
+        '<span style="flex:1"></span><button class="pcw-fb" data-act="pcwFold" data-v="0" aria-expanded="false">展開 ▾</button></div></div>';
+    }
     var busy = !!w.busy, unsent = Number(st.unsent) || 0;
     // 頂列
     var head = '<div class="pcw-head"><h2>學員課前確認單（出席確認）</h2>' +
       '<button class="pcw-auto' + (g.auto ? ' on' : '') + '" role="switch" aria-checked="' + g.auto + '" data-act="pcwAuto"' + (busy || g.started ? ' disabled' : '') + '>' +
         (g.auto ? '自動寄送：開啟' : '自動寄送：關閉（手動）') + '<span class="trk"><i></i></span></button>' +
       '<span style="flex:1"></span>' +
+      '<button class="pcw-fb" data-act="pcwFold" data-v="1" aria-expanded="true">收起 ▴</button>' +
       '<button class="pcw-lb blue" data-act="pcwPv">👁 預覽信件</button>' +
       '<button class="pcw-lb green" data-act="pcwTest"' + (busy || !I.mail_ready ? ' disabled' : '') + '>' + (w.busy === 'test' ? '寄送中…' : '✉ 先寄測試信給我') + '</button>' +
       '<button class="btn primary pcw-go" data-act="pcwAsk" data-v="send"' + (busy || !unsent || g.started || !I.mail_ready ? ' disabled' : '') + '>' +
@@ -266,6 +285,7 @@
       case 'pcwAsk': w.ask = b.getAttribute('data-v') || ''; rerender(); break;
       case 'pcwSend': send(false); break;
       case 'pcwCx': cancelReg(b.getAttribute('data-v')); break;
+      case 'pcwFold': setFold(b.getAttribute('data-v') === '1'); if (S.pcw) S.pcw.pv = null; rerender(); break;
       case 'pcwAtKind': atLoad(b.getAttribute('data-v')); break;
       case 'pcwAtTest': atSend(true); break;
       case 'pcwAtAsk': S.atw.ask = b.getAttribute('data-v') === '1'; window.renderCourse(); break;
@@ -282,6 +302,8 @@
     '.pcw{display:flex;flex-direction:column;gap:16px}' +
     '.pcw-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pcw-head h2{margin:0;font-size:20px;color:#8a4d00}' +
     '.pcw-chip{padding:4px 12px;border-radius:999px;background:#efe9e1;color:#5c4a3a;font-size:13px;font-weight:700}' +
+    '.pcw-fb{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:#efe9e1;color:#5c4a3a;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.pcw-fb:hover{background:#e6ddd0}' +
+    '.pcw-chip.ok{background:#eaf3de;color:#27500a}.pcw-chip.no{background:#fcebeb;color:#a32d2d}.pcw-fold .pcw-head h2{font-size:18px}' +
     '.pcw-note{font-size:15px;color:#4f463c;margin:0}' +
     '.pcw .trk{width:46px;height:26px;border-radius:999px;background:#d6cdc0;position:relative;flex:none;transition:background .15s}' +
     '.pcw .trk i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}' +
