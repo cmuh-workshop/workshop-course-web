@@ -1,6 +1,6 @@
 // 後台函式 mail 的主要邏輯（不依賴 Deno，方便本機測試）：連結院內信箱、寄信、行事曆、預覽與測試信。
 import { decrypt, encrypt, makeState, randomToken, readState, sha256hex, sign, verifySig } from './crypto.ts';
-import { buildIcs, KIND_TEXT, render, renderAlert, renderInquiry, sample } from './templates.ts';
+import { buildIcs, KIND_TEXT, lecDefaults, render, renderAlert, renderInquiry, sample } from './templates.ts';
 import type { MailData } from './templates.ts';
 
 export type Env = {
@@ -158,13 +158,13 @@ function linksFor(d: Deps, courseId: string) {
 }
 
 // 寄課前確認給講師：寄信區的信件預覽（某位講師實際會收到的內容；按鈕連結不帶金鑰，預覽中不會動作）
-export async function lecPrepPreview(d: Deps, courseId: string, lid: string): Promise<{ subject: string; html: string; to: string; name: string; remind: boolean }> {
+export async function lecPrepPreview(d: Deps, courseId: string, lid: string, editable = false): Promise<{ subject: string; html: string; to: string; name: string; remind: boolean; lec_mail: unknown; defaults: { lead: string; note: string } }> {
   const x = await d.db('wcp_lec_prep_preview', [courseId, lid]);
   if (!x || !x.course) throw new MailError('找不到這位講師', true);
-  const data: MailData = { kind: 'lec_prep', name: String(x.to_name || ''), course: x.course, sessions: x.sessions || [], remind: !!x.remind } as MailData;
+  const data: MailData = { kind: 'lec_prep', name: String(x.to_name || ''), course: x.course, sessions: x.sessions || [], remind: !!x.remind, lecMail: x.course.lec_mail || null } as MailData;
   const links: any = { ...linksFor(d, courseId), lecturer: d.env.site + 'lecturer.html?cid=' + encodeURIComponent(courseId) };
-  const { subject, html } = render(data, links);
-  return { subject, html, to: String(x.to_email || ''), name: String(x.to_name || ''), remind: !!x.remind };
+  const { subject, html } = render(data, links, { editable });
+  return { subject, html, to: String(x.to_email || ''), name: String(x.to_name || ''), remind: !!x.remind, lec_mail: x.course.lec_mail || {}, defaults: lecDefaults(String(x.course.title || '')) };
 }
 
 // 依佇列資料組成一封信（測試信用示範資料）
@@ -218,6 +218,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     days: m.extra?.days === 0 || m.extra?.days === '0' ? 0 : Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || ''), raw: !!m.extra?.raw } : undefined,
     due: m.extra?.due ? String(m.extra.due) : undefined,
     remind: m.kind === 'lec_prep' ? !!m.extra?.remind : undefined,
+    lecMail: m.kind === 'lec_prep' ? (m.course?.lec_mail || null) : undefined,
   };
   const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder';
   const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };

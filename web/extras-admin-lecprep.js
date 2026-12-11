@@ -65,8 +65,60 @@
       if (S.lpw === w) { w.pv[lid] = r; window.renderCourse(); }
     }, function (er) { if (S.lpw === w) { w.pv[lid] = { err: (er && er.message) || '預覽載入失敗' }; window.renderCourse(); } });
   }
+  // 直接在預覽框修改：開頭、補充、結尾（虛線框）；講師姓名、授課資訊、按鈕固定
+  function loadEdit(keep) {
+    var w = S.lpw, lid = w.cur;
+    var texts = keep && w.edit ? w.edit.texts : {};
+    w.edit = { loading: true, texts: texts };
+    window.renderCourse();
+    A.mailFn({ action: 'lec_preview', course_id: S.detail.course.course_id, lecturer_id: lid, editable: true }).then(function (r) {
+      if (S.lpw === w && w.edit && w.cur === lid) { w.edit = { html: r.html, defaults: r.defaults, texts: texts }; window.renderCourse(); }
+    }, function (er) { if (S.lpw === w) { w.edit = null; window.renderCourse(); window.showError(er); } });
+  }
+  function bindEdit() {
+    var w = S.lpw, f = document.getElementById('lpw-ed'); if (!w || !w.edit || !f) return;
+    var hook = function () {
+      var doc = f.contentDocument; if (!doc) return;
+      doc.querySelectorAll('[data-edit]').forEach(function (el) {
+        var k = el.getAttribute('data-edit');
+        try { el.contentEditable = 'plaintext-only'; } catch (er) { el.contentEditable = 'true'; }
+        if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+        if (w.edit.texts[k] !== undefined) el.innerText = w.edit.texts[k];
+        el.addEventListener('input', function () { w.edit.texts[k] = el.innerText; w.edit.dirty = true; var sv = document.querySelector('[data-act="lpwEdSave"]'); if (sv) sv.disabled = false; });
+      });
+    };
+    if (f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentDocument.querySelector('[data-edit]')) hook(); else f.addEventListener('load', hook);
+  }
+  function norm(x) { return String(x || '').replace(/\s+/g, ''); }
+  function saveEdit(reset) {
+    var w = S.lpw, ed = w.edit; if (!ed || ed.busy) return;
+    var f = document.getElementById('lpw-ed'), doc = f && f.contentDocument, t = {};
+    ['lead', 'extra', 'note'].forEach(function (k) {
+      var el = doc && doc.querySelector('[data-edit="' + k + '"]');
+      t[k] = el ? el.innerText : (ed.texts[k] || '');
+    });
+    var p = reset ? {} : {
+      lead: norm(t.lead) === norm(ed.defaults.lead) ? '' : t.lead.trim(),
+      extra: String(t.extra || '').trim(),
+      note: norm(t.note) === norm(ed.defaults.note) ? '' : t.note.trim()
+    };
+    ed.busy = true; window.renderCourse();
+    rpc('admin_lec_mail_set', { p_course: S.detail.course.course_id, p: p }).then(function () {
+      w.edit = null; w.pv = {}; loadPv(w.cur);
+      window.toast(reset ? '已還原預設文字' : '已儲存信件內容：寄給這門課所有講師的信都會套用');
+    }, function (er) { ed.busy = false; window.renderCourse(); window.showError(er); });
+  }
   function pvHtml() {
     var w = S.lpw, p = w.pv[w.cur] || { loading: true };
+    if (w.edit) {
+      var ed = w.edit;
+      return '<div class="lpw-pv editing"><div class="lpw-pv-h"><b>修改信件內容</b><span>直接點虛線框內的文字修改；講師姓名、授課資訊、按鈕由系統自動產生</span></div>' +
+        (ed.loading ? '<div class="lpw-pv-empty">載入中…</div>' : '<iframe id="lpw-ed" class="lpw-frame" sandbox="allow-same-origin" title="修改信件內容" srcdoc="' + e(ed.html) + '"></iframe>') +
+        '<div class="lpw-ed-b"><span class="small">改的是這門課寄給所有講師的信；提醒信會自動在開頭加上提醒句</span><span style="flex:1"></span>' +
+          '<button class="btn sm ghost" data-act="lpwEdReset"' + (ed.busy ? ' disabled' : '') + '>還原預設</button>' +
+          '<button class="btn sm" data-act="lpwEdCancel">取消</button>' +
+          '<button class="btn sm primary" data-act="lpwEdSave"' + (ed.busy || ed.loading ? ' disabled' : '') + '>' + (ed.busy ? '儲存中…' : '儲存信件內容') + '</button></div></div>';
+    }
     var r = (S.lecDash || []).filter(function (x) { return x.lecturer_id === w.cur; })[0] || {};
     var name = lecOf(r).name || r.name || '';
     var body = p.err ? '<div class="lpw-pv-empty" style="color:#a32d2d">' + e(p.err) + '</div>'
@@ -74,7 +126,7 @@
       : '<iframe class="lpw-frame" sandbox="" title="信件預覽" srcdoc="' + e(p.html) + '"></iframe>';
     return '<div class="lpw-pv"><div class="lpw-pv-h"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6.5h18v11H3z"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg>' +
       '<b>信件預覽</b><span>以 ' + e(name) + ' 收到的信為例</span><span style="flex:1"></span>' +
-      (p.html ? '<span class="lpw-tag">' + (p.remind ? '提醒信（之前寄過、尚未填寫）' : '第一次寄') + '</span>' : '') + '</div>' +
+      (p.html ? '<span class="lpw-tag">' + (p.remind ? '提醒信（之前寄過、尚未填寫）' : '第一次寄') + '</span><button class="btn sm" data-act="lpwEdit">✎ 修改信件內容</button>' : '') + '</div>' +
       (p.html ? '<div class="lpw-pv-m"><span>收件者</span><span>' + e(name) + ' 老師' + (p.to ? ' ‹' + e(p.to) + '›' : '（未填信箱）') + '</span><span>主旨</span><b>' + e(p.subject) + '</b></div>' : '') +
       body + '<div class="lpw-pv-f">預覽中的按鈕不會動作；實際信件的按鈕會連到每位講師自己的專屬連結。</div></div>';
   }
@@ -91,6 +143,7 @@
     btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10.5 13.5"/><path d="M21 3 14.5 21l-4-7.5L3 9.5z"/></svg>寄課前確認給講師';
     edit.style.marginLeft = '0'; edit.parentNode.insertBefore(btn, edit);
     if (S.lpw) edit.closest('.row').insertAdjacentHTML('afterend', panelHtml());
+    bindEdit();
     // 每列：寄信按鈕、最近寄出時間
     rows.forEach(function (r) {
       var row = document.getElementById('lx-' + r.lecturer_id); if (!row) return;
@@ -139,7 +192,11 @@
       case 'lpwOpen': openPanel(''); break;
       case 'lpwOne': openPanel(b.getAttribute('data-lid')); break;
       case 'lpwClose': S.lpw = null; window.renderCourse(); break;
-      case 'lpwView': S.lpw.cur = b.getAttribute('data-lid'); loadPv(S.lpw.cur); window.renderCourse(); break;
+      case 'lpwView': S.lpw.cur = b.getAttribute('data-lid'); loadPv(S.lpw.cur); if (S.lpw.edit) loadEdit(true); else window.renderCourse(); break;
+      case 'lpwEdit': loadEdit(false); break;
+      case 'lpwEdCancel': S.lpw.edit = null; window.renderCourse(); break;
+      case 'lpwEdSave': saveEdit(false); break;
+      case 'lpwEdReset': saveEdit(true); break;
       case 'lpwScope': {
         var w = S.lpw, v = b.getAttribute('data-v'); w.scope = v;
         (S.lecDash || []).forEach(function (r) { w.pick[r.lecturer_id] = canSend(r) && (v === 'all' || !r.prep_done); });
@@ -180,6 +237,7 @@
     '.lpw-tag{font-size:12px;padding:2px 10px;border-radius:999px;background:#fff}' +
     '.lpw-pv-m{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 8px;padding:10px 16px;border-bottom:1px solid #eef3f9;font-size:13px;color:#4a5a6d}.lpw-pv-m b{color:#1c2430}' +
     '.lpw-frame{display:block;width:100%;height:520px;border:0;background:#f7efe3}.lpw-pv-empty{padding:40px 16px;text-align:center;color:#5b7698;font-size:14px}' +
-    '.lpw-pv-f{padding:8px 14px;font-size:12px;color:#5b7698;border-top:1px solid #eef3f9}';
+    '.lpw-pv-f{padding:8px 14px;font-size:12px;color:#5b7698;border-top:1px solid #eef3f9}' +
+    '.lpw-pv.editing{box-shadow:inset 0 0 0 2px #2b6a9b}.lpw-ed-b{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #c5d6ea;background:#f3f7fd;color:#2b4a72}';
   document.head.appendChild(css);
 })();

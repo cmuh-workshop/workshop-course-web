@@ -14,6 +14,7 @@ export type MailData = {
   due?: string;                  // 課後問卷：填寫截止時間（YYYY-MM-DD HH:mm）
   notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
   remind?: boolean;  // 講師課前確認：再次提醒
+  lecMail?: { lead?: string; extra?: string; note?: string } | null;  // 講師課前確認：承辦人自訂的開頭、補充、結尾
   invite?: { remind?: boolean; subject?: string; msg?: string; lead?: string; reg_close?: string | null; capacity?: number | null; quota?: { doctor?: number | string; medical?: number | string } | null };  // 開課通知／報名提醒
 };
 export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string };
@@ -220,10 +221,10 @@ function regNote(d: MailData): string {
   return `</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:12px;margin:0 0 16px"><tr><td style="padding:12px 16px;font-family:${FONT};font-size:16px;line-height:1.7;color:#3a2a10">📌 ${linkify(n)}</td></tr></table><p style="margin:0">`;
 }
 
-export function render(d: MailData, links: Links, opts: { test?: boolean } = {}): { subject: string; html: string } {
+export function render(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean } = {}): { subject: string; html: string } {
   if (d.kind === 'invite') return renderInvite(d, links, opts);
   const t = `「${esc(d.course.title)}」`;
-  let lead = '', note = '', showSchedule = true;
+  let lead = '', note = '', showSchedule = true, extraHtml = '';
   const btns: string[] = [];
   switch (d.kind) {
     case 'reg_ok':
@@ -280,12 +281,21 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       btns.push(button(links.my, '查看或取消報名', false));
       note = '確定無法出席也請填寫，讓承辦人預先安排；已填過的話可以直接修改。';
       break;
-    case 'lec_prep':
-      lead = (d.remind ? `提醒您，${t}即將上課，目前還沒有收到您的講師課前確認。` : `感謝您擔任${t}講師。`) +
-        `為了讓課程順利進行，請在上課前填寫<b>講師課前確認</b>（學員課前準備、教學設備與講義等），約 5 分鐘。您的授課資訊如下：`;
+    case 'lec_prep': {
+      // 開頭、補充、結尾可由承辦人在預覽框直接修改（存在課程的 lec_mail）；講師姓名、授課資訊、專屬連結固定
+      const lm = d.lecMail || {}, ed = !!opts.editable;
+      const txt = (x: string) => esc(x).replace(/\n/g, '<br>');
+      const wrap = (k: string, h: string, tag = 'span', st = '') => ed ? `<${tag} data-edit="${k}"${st ? ` style="${st}"` : ''}>${h}</${tag}>` : h;
+      const def = lecDefaults(d.course.title);
+      lead = (d.remind ? `提醒您，${t}即將上課，目前還沒有收到您的講師課前確認。` : '') +
+        wrap('lead', lm.lead ? txt(lm.lead) : `感謝您擔任${t}講師。為了讓課程順利進行，請在上課前填寫<b>講師課前確認</b>（學員課前準備、教學設備與講義等），約 5 分鐘。您的授課資訊如下：`);
       if (links.lecturer) btns.push(button(links.lecturer, '開啟講師專區填寫', true));
-      note = '講師專區連結為您專屬，請勿轉寄；填寫後仍可修改，也可在同一頁上傳講義。';
+      const box = `margin:16px 0 0;border-left:4px solid #2b6a9b;padding:4px 0 4px 14px;font-family:${FONT};font-size:16px;line-height:1.75;color:#2b2116`;
+      if (ed) extraHtml = `<p data-edit="extra" data-ph="（可在這裡補充，例如：請於 12/15 前填寫，謝謝！）" style="${box}">${txt(lm.extra || '')}</p>`;
+      else if (lm.extra) extraHtml = `<p style="${box}">${txt(lm.extra)}</p>`;
+      note = wrap('note', txt(lm.note || def.note));
       break;
+    }
     case 'thanks':
       lead = `感謝您擔任${t}講師。學員回饋與出席統計已整理在講師專區，歡迎查看並留下回覆。`;
       if (links.lecturer) btns.push(button(links.lecturer, '開啟講師專區', true));
@@ -317,7 +327,8 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
   }
   const [bg, fg] = BADGE[d.kind];
   const subject = (opts.test ? '【測試】' : '') + subjectOf(d);
-  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title>` +
+    (opts.editable ? `<style>[data-edit]{outline:2px dashed #7aa7d6;outline-offset:3px;border-radius:4px;cursor:text;display:inline-block;min-width:60%}[data-edit]:focus{outline:2px solid #2b6a9b;background:#f3f7fd}p[data-edit]{display:block}[data-edit]:empty:before{content:attr(data-ph);color:#8a9bb0}</style>` : '') + `</head>` +
     `<body style="margin:0;padding:0;background:#f7efe3">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
     `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
@@ -327,7 +338,7 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(d.kind === 'invite' && d.invite?.remind ? '報名提醒' : KIND_TEXT[d.kind])}</td></tr></table>` +
     (d.notice?.raw ? '' : para(`${esc(d.name)} ${d.kind === 'thanks' || d.kind === 'lec_prep' ? '老師' : ''}您好：`)) + para(lead) +
     (showSchedule ? scheduleBlock(d) : '') +
-    (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
+    (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') + extraHtml +
     (note ? `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">${note}</p>` : '') +
     (/[?&]tok=/.test(links.my) ? `<p style="margin:6px 0 0;font-family:${FONT};font-size:13px;line-height:1.6;color:#8a7a66">「查看或取消報名」3 天內點開免登入；之後請用員工代號與姓名登入。</p>` : '') +
     (d.notice?.raw ? '' : `<p style="margin:22px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>教學部 師資培育中心</p>`) +
@@ -440,4 +451,12 @@ export function renderAlert(x: any, adminUrl: string): { subject: string; html: 
     button(adminUrl, '開啟承辦總控台', true) +
     `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統</p></td></tr></table></td></tr></table></body></html>`;
   return { subject, html };
+}
+
+// 講師課前確認信的預設文字（純文字版，承辦人比對是否有修改用）
+export function lecDefaults(title: string): { lead: string; note: string } {
+  return {
+    lead: `感謝您擔任「${title}」講師。為了讓課程順利進行，請在上課前填寫講師課前確認（學員課前準備、教學設備與講義等），約 5 分鐘。您的授課資訊如下：`,
+    note: '講師專區連結為您專屬，請勿轉寄；填寫後仍可修改，也可在同一頁上傳講義。',
+  };
 }

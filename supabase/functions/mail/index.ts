@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     if (action === 'preview') return json(origin, { ok: true, ...preview(deps, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined) });
     if (action === 'lec_preview') {
       const cid = String(body.course_id || '').slice(0, 40), lid = String(body.lecturer_id || '').slice(0, 40);
-      return json(origin, { ok: true, ...(await lecPrepPreview(deps, cid, lid)) });
+      return json(origin, { ok: true, ...(await lecPrepPreview(deps, cid, lid, body.editable === true)) });
     }
     if (action === 'test') {
       const id = await queueTest(deps, admin, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined);
