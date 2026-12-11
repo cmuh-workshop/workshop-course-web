@@ -5,7 +5,7 @@
 //   GET  /mail/ics?r=…&s=…                      信中的「加入行事曆」
 // 需要的函式密鑰：MAIL_TOKEN_KEY（部署時自動產生）、MS_CLIENT_SECRET（承辦人在 Supabase 網站自己貼上）。
 import postgres from 'npm:postgres@3.4.5';
-import { adminFromRequest, authUrl, callback, configured, type Deps, health, ics, lecPrepPreview, MailError, preview, queueTest, redirectUri, testCc, tick } from './core.ts';
+import { adminFromRequest, authUrl, callback, configured, type Deps, health, ics, confirmPreview, lecPrepPreview, MailError, preview, queueTest, redirectUri, testCc, tick } from './core.ts';
 
 const ALLOWED = ['https://cmuh-workshop.github.io'];
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL') ?? '', { max: 3, idle_timeout: 20, prepare: false });
@@ -67,6 +67,7 @@ Deno.serve(async (req) => {
     if (action === 'status') return json(origin, { ok: true, configured: configured(deps.env), redirect_uri: redirectUri(deps.env) });
     if (action === 'auth_start') return json(origin, { ok: true, url: await authUrl(deps, admin) });
     if (action === 'preview') return json(origin, { ok: true, ...preview(deps, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined) });
+    if (action === 'confirm_preview') return json(origin, { ok: true, ...(await confirmPreview(deps, String(body.course_id || '').slice(0, 40), body.editable === true)) });
     if (action === 'lec_preview') {
       const cid = String(body.course_id || '').slice(0, 40), lid = String(body.lecturer_id || '').slice(0, 40);
       return json(origin, { ok: true, ...(await lecPrepPreview(deps, cid, lid, body.editable === true)) });

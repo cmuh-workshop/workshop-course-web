@@ -167,6 +167,16 @@ export async function lecPrepPreview(d: Deps, courseId: string, lid: string, edi
   return { subject, html, to: String(x.to_email || ''), name: String(x.to_name || ''), remind: !!x.remind, lec_mail: x.course.lec_mail || {}, defaults: lecDefaults(String(x.course.title || '')) };
 }
 
+// 報名確認信（課前確認信「範例二」）預覽：以○○○代替姓名，列出課程全部單元
+export async function confirmPreview(d: Deps, courseId: string, editable = false): Promise<{ subject: string; html: string; content: unknown }> {
+  const x = await d.db('wcp_confirm_preview', [courseId]);
+  if (!x || !x.course) throw new MailError('找不到這門課', true);
+  const data: MailData = { kind: 'reg_confirm', name: '○○○', course: x.course, sessions: x.sessions || [] } as MailData;
+  const links: any = { ...linksFor(d, courseId), ics: fnBase(d.env) + '/ics?sample=1' };
+  const { subject, html } = render(data, links, { editable });
+  return { subject, html, content: x.course.confirm_mail || {} };
+}
+
 // 依佇列資料組成一封信（測試信用示範資料）
 export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string; replyTo?: string }> {
   // 測試信的 extra 在資料庫裡可能存成 JSON 文字（排入時以文字參數傳入），先轉回物件
@@ -198,7 +208,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   if ((m.kind === 'reg_ok' || m.kind === 'promoted') && m.status === 'cancelled') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
   }
-  if ((m.kind === 'reminder' && m.status !== 'registered') || (m.kind === 'notice' && m.status === 'cancelled')) {
+  if ((m.kind === 'reminder' && m.status !== 'registered') || ((m.kind === 'notice' || m.kind === 'reg_confirm') && m.reg_id && m.status === 'cancelled')) {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
   }
   if ((m.kind === 'survey' || m.kind === 'survey_nag') && (m.status !== 'registered' || m.survey_done)) {
@@ -220,7 +230,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     remind: m.kind === 'lec_prep' ? !!m.extra?.remind : undefined,
     lecMail: m.kind === 'lec_prep' ? (m.course?.lec_mail || null) : undefined,
   };
-  const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder';
+  const withIcs = (m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder' || m.kind === 'reg_confirm') && !!m.reg_id;
   const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
   if (m.extra?.session_id) links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(m.extra.session_id);
   if (m.kind === 'thanks' || m.kind === 'lec_prep') links.lecturer = d.env.site + 'lecturer.html?cid=' + encodeURIComponent(m.course.course_id) + '&key=' + encodeURIComponent(String(m.extra?.key || ''));
@@ -235,10 +245,10 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
       links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(m.course.course_id) + '&tok=' + t2;
     }
   }
-  const { subject, html } = render(data, links, { test: m.kind === 'lec_prep' && m.extra?.test === true });
+  const { subject, html } = render(data, links, { test: (m.kind === 'lec_prep' || m.kind === 'reg_confirm') && m.extra?.test === true });
   const att = withIcs && data.sessions.some((s) => s.date)
     ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + 'my.html') } : undefined;
-  return { to: m.to_email, cc: String(m.alt_email || (m.kind === 'lec_prep' && m.extra?.test ? m.extra?.cc : '') || '').toLowerCase(), subject, html, att };
+  return { to: m.to_email, cc: String(m.alt_email || ((m.kind === 'lec_prep' || m.kind === 'reg_confirm') && m.extra?.test ? m.extra?.cc : '') || '').toLowerCase(), subject, html, att };
 }
 
 // 開課通知／報名提醒：寄給還沒報名的人；「立即報名」按鈕帶一次性通行碼（報名截止前有效）

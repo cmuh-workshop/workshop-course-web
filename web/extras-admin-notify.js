@@ -120,7 +120,7 @@
   document.head.appendChild(css);
 
   var KIND = { invite: '開課通知', notice: '課前通知', reg_ok: '報名確認（自動）', waitlist: '候補通知（自動）', promoted: '候補轉正取（自動）',
-    cancelled: '取消通知（自動）', reminder: '上課提醒（自動）', survey: '課後問卷（自動）', survey_nag: '問卷提醒（自動）', thanks: '感謝講師（自動）', preconfirm: '課前確認單', lec_prep: '講師課前確認' };
+    cancelled: '取消通知（自動）', reminder: '上課提醒（自動）', survey: '課後問卷（自動）', survey_nag: '問卷提醒（自動）', thanks: '感謝講師（自動）', preconfirm: '課前確認單', lec_prep: '講師課前確認', reg_confirm: '報名確認信' };
   function kindText(r) {
     if (r.kind === 'invite') return r.remind ? '報名提醒' : '開課通知';
     if (r.kind === 'notice') return r.batch_id ? '課前通知' : '課程公告';

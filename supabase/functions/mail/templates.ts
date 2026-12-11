@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite' | 'lec_prep';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite' | 'lec_prep' | 'reg_confirm';
   name: string;
   course: Course;
   sessions: Session[];
@@ -20,7 +20,7 @@ export type MailData = {
 export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知', lec_prep: '講師課前確認',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知', lec_prep: '講師課前確認', reg_confirm: '報名確認',
 };
 const WEEK = '日一二三四五六';
 
@@ -65,6 +65,7 @@ export function subjectOf(d: MailData): string {
     case 'survey_nag': return `【問卷提醒】${t} 課後問卷即將截止`;
     case 'thanks': return `【感謝您】${t}`;
     case 'lec_prep': return `【請填講師課前確認】${t}`;
+    case 'reg_confirm': return confirmContent(d).subject || `【報名確認】${t} 上課通知`;
     case 'preconfirm': return `【請填課前確認單】${t}`;
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
     case 'invite': {
@@ -79,7 +80,7 @@ export function subjectOf(d: MailData): string {
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
   reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
-  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'], invite: ['#fdf0d8', '#8a4d00'], lec_prep: ['#e3eef8', '#2b6a9b'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'], invite: ['#fdf0d8', '#8a4d00'], lec_prep: ['#e3eef8', '#2b6a9b'], reg_confirm: ['#fdf0d8', '#8a4d00'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -269,6 +270,94 @@ function renderLecPrep(d: MailData, links: Links, opts: { test?: boolean; editab
   return { subject, html };
 }
 
+// 報名確認信（課前確認信「範例二」）：海報風格；內容來自 courses.confirm_mail，沒有設定的課用預設文字
+export function confirmContent(d: MailData): { subject: string; lead: string; checkin: string; prep: string; line_text: string; line_url: string; line_qr: string; notes: string } {
+  const c: any = (d.course as any).confirm_mail || {};
+  return {
+    subject: String(c.subject || ''), lead: String(c.lead || '您已完成報名！以下是上課資訊，請準時出席。'),
+    checkin: String(c.checkin || ''), prep: String(c.prep || ''), line_text: String(c.line_text || ''),
+    line_url: String(c.line_url || ''), line_qr: String(c.line_qr || ''),
+    notes: String(c.notes || '若確定無法出席，請提早到「查看或取消報名」取消，把名額留給其他同仁。'),
+  };
+}
+function renderConfirm(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean }): { subject: string; html: string } {
+  const NAVY = '#12306b', NAVY2 = '#1d4f96', GOLD = '#ffc94a', ORANGE = '#f0861a';
+  const ct = confirmContent(d), ed = !!opts.editable;
+  const subject = (opts.test ? '【測試】' : '') + (ct.subject || `【報名確認】${d.course.title} 上課通知`);
+  const txt = (x: string) => esc(x).replace(/\n/g, '<br>');
+  const edit = (k: string, h: string, ph: string, tag = 'span', st = '') => ed
+    ? `<${tag} data-edit="${k}" data-ph="${esc(ph)}"${st ? ` style="${st}"` : ''}>${h}</${tag}>` : h;
+  const lines = (v: string) => v.split('\n').map((x) => x.trim()).filter(Boolean);
+  const row = (icon: string, html: string, big = false, last = false) =>
+    `<tr><td width="44" valign="top" style="padding:${big ? '14px' : '10px'} 0 ${big ? '12px' : '10px'} 18px;font-size:${big ? '24px' : '19px'};line-height:1.2">${icon}</td>` +
+    `<td style="padding:${big ? '14px' : '10px'} 18px ${big ? '12px' : '10px'} 8px;font-family:${FONT};font-size:${big ? '22px' : '15px'};font-weight:bold;line-height:1.6;color:#1f2a44;${last ? '' : 'border-bottom:1px solid #e8ecf4'}">${html}</td></tr>`;
+  const sessions = d.sessions.length ? d.sessions : [{}];
+  const rows: string[] = [sessions.map((x, i) => row(i === 0 ? '📅' : '&nbsp;',
+    `<b style="color:${NAVY}">${esc(dateText(x.date))}</b>${timeText(x) ? `　<b style="color:${NAVY}">${esc(timeText(x))}</b>` : ''}` +
+    (x.title && x.title !== d.course.title ? `<br><span style="font-size:14px;color:#55607a">${esc(x.title)}</span>` : ''), true)).join('')];
+  if (ct.checkin || ed) rows.push(row('🕗', '報到時間：' + edit('checkin', txt(ct.checkin), '（例：08:00 起報到）')));
+  const venue = venueOf(d);
+  if (venue) rows.push(row('📍', `地點：${esc(venue)}`));
+  const h = d.course.cert_hours;
+  if (h !== null && h !== undefined && String(h) !== '' && Number(h) > 0) rows.push(row('🏅', `認證時數：${esc(Number(h))} 小時${d.course.cert_item ? '（' + esc(d.course.cert_item) + '）' : ''}`));
+  const desc = String((d.course as any).description || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+  if (desc) rows.push(row('📖', '課程說明：' + txt(desc)));
+  // 最後一列不畫底線
+  rows[rows.length - 1] = rows[rows.length - 1].replace(';border-bottom:1px solid #e8ecf4', '');
+  // 課前準備：每行「圖示 標題｜說明」
+  const prepRows = lines(ct.prep).map((ln, i, a) => {
+    const m = ln.match(/^(\S{1,3})\s+(.+)$/u), isIcon = m && !/[\p{L}\p{N}]/u.test(m[1]);
+    const rest = isIcon ? m![2] : ln, [title, ...more] = rest.split(/[｜|]/), descr = more.join('｜').trim();
+    const bd = i < a.length - 1 ? 'border-bottom:1px solid #f3e4bf;' : '';
+    return `<tr><td width="34" valign="top" style="${bd}padding:10px 0 10px 12px;font-size:17px">${isIcon ? m![1] : '•'}</td>` +
+      `<td width="130" valign="top" style="${bd}padding:10px 8px;font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.6;color:#3a2a10">${esc(title.trim())}</td>` +
+      `<td valign="top" style="${bd}padding:10px 12px 10px 0;font-family:${FONT};font-size:15px;line-height:1.6;color:#3a2a10">${esc(descr)}</td></tr>`;
+  }).join('');
+  const prep = ct.prep || ed ? `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:14px"><tr><td style="padding:14px 16px">` +
+    `<div style="font-family:${FONT};font-size:16px;font-weight:bold;color:#3a2a10;margin:0 0 8px">🧳 課前準備（請在上課前完成）</div>` +
+    (ed ? `<div data-edit="prep" data-ph="（每行一項：圖示 標題｜說明，例：💻 攜帶筆電｜可連網、已充飽電）" style="display:block;background:#ffffff;border-radius:10px;padding:10px 12px;font-family:${FONT};font-size:15px;line-height:1.8;color:#3a2a10;white-space:pre-line">${esc(ct.prep)}</div>`
+      : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border-radius:10px">${prepRows}</table>`) +
+    `</td></tr></table></td></tr>` : '';
+  const lineOn = ct.line_text || ct.line_url || ct.line_qr || ed;
+  const line = lineOn ? `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #dfe5f0;border-radius:14px"><tr><td style="padding:12px 16px">` +
+    `<div style="font-family:${FONT};font-size:15px;font-weight:bold;color:${NAVY};margin:0 0 8px">💬 AI 共學 LINE 群組</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
+    (ct.line_qr ? `<td width="132" valign="top" style="padding:0 14px 0 0"><img src="${esc(ct.line_qr)}" width="120" height="120" alt="LINE 群組 QR Code" style="display:block;width:120px;height:120px;border-radius:8px"></td>`
+      : ed ? `<td width="132" valign="top" style="padding:0 14px 0 0"><div style="width:120px;height:120px;border-radius:8px;background:#f1f4fa;border:1px dashed #9fb3d6;font-family:${FONT};font-size:12px;color:#55607a;text-align:center;line-height:1.5;padding-top:38px;box-sizing:border-box">QR Code<br>（在左側填圖片網址）</div></td>` : '') +
+    `<td valign="top" style="font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.7;color:#1f2a44">${edit('line_text', txt(ct.line_text), '（LINE 群組說明）', 'div', 'display:block')}` +
+    (ct.line_url ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px"><tr><td bgcolor="#06c755" style="background:#06c755;border-radius:999px"><a href="${esc(ct.line_url)}" target="_blank" style="display:inline-block;padding:7px 18px;font-family:${FONT};font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px">加入 LINE 群組 ›</a></td></tr></table>` : '') +
+    `</td></tr></table></td></tr></table></td></tr>` : '';
+  const btn = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:999px">` +
+    `<a href="${esc(links.my)}" target="_blank" style="display:block;text-align:center;padding:15px 34px;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;white-space:nowrap">📋 查看或取消報名 ›</a></td></tr></table>` +
+    (links.ics ? `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:10px auto 0"><tr><td style="border:1.5px solid ${NAVY};border-radius:999px"><a href="${esc(links.ics)}" target="_blank" style="display:inline-block;padding:8px 20px;font-family:${FONT};font-size:15px;font-weight:bold;color:${NAVY};text-decoration:none">📆 加入行事曆</a></td></tr></table>` : '');
+  const notes = ed ? `<div data-edit="notes" data-ph="（每行一點）" style="display:block;white-space:pre-line">${esc(ct.notes)}</div>`
+    : lines(ct.notes).map((x) => '• ' + linkify(x.replace(/^[•・\-]\s*/, ''))).join('<br>');
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(subject)}</title>` +
+    `<style>:root{color-scheme:light only;supported-color-schemes:light only}` +
+    (ed ? `[data-edit]{outline:2px dashed #7aa7d6;outline-offset:3px;border-radius:4px;cursor:text;display:inline-block;min-width:60%}[data-edit]:focus{outline:2px solid #ffc94a}[data-edit]:empty:before{content:attr(data-ph);color:#8a7a5a}` : '') +
+    `</style></head><body style="margin:0;padding:0;background:#eef2f8">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef2f8" style="background:#eef2f8"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
+    (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，只寄給承辦人；學員收到的信內容相同（姓名換成本人，按鈕可查看自己的報名）。</td></tr></table></td></tr>` : '') +
+    `<tr><td bgcolor="${NAVY}" style="background:${NAVY};background-image:linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600;white-space:nowrap">✅ 報名確認</td>` +
+    `<td style="padding:0 0 0 12px;font-family:${FONT};font-size:20px;line-height:1.3;font-weight:bold;color:${GOLD}">${esc(d.course.title)}</td></tr></table>` +
+    `<p style="margin:14px 0 2px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:#ffffff">${esc(d.name)} 您好：</p>` +
+    `<p style="margin:0;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:#e6eeff">${edit('lead', txt(ct.lead), '（開頭說明）')}</p></td></tr>` +
+    `<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:22px 24px 22px;border:1px solid #dfe5f0;border-top:0">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
+    `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbfcff" style="background:#fbfcff;border:1px solid #dfe5f0;border-radius:14px">${rows.join('')}</table></td></tr>` +
+    prep + line +
+    `<tr><td style="padding:0 0 8px">${btn}</td></tr>` +
+    (ct.notes || ed ? `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:15px;font-weight:bold;color:${NAVY}">上課須知</td></tr>` +
+      `<tr><td style="padding:6px 0 0;font-family:${FONT};font-size:14px;font-weight:bold;line-height:1.8;color:#3d4660">${notes}</td></tr>` : '') +
+    `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#55607a">—<br>教學部 師資培育中心</td></tr></table></td></tr>` +
+    `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#7a8499">此信由課程報名系統自動寄出。${/[?&]tok=/.test(links.my) ? '「查看或取消報名」3 天內點開免登入，限本人使用，請勿轉寄。' : ''}</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
 // 報名成功／轉正取信：這門課專用的提醒（例：課前線上課程連結）
 function regNote(d: MailData): string {
   const n = String(((d.course as any).mail_content || {}).reg_ok_note || '').trim();
@@ -279,6 +368,7 @@ function regNote(d: MailData): string {
 export function render(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean } = {}): { subject: string; html: string } {
   if (d.kind === 'invite') return renderInvite(d, links, opts);
   if (d.kind === 'lec_prep') return renderLecPrep(d, links, opts);
+  if (d.kind === 'reg_confirm') return renderConfirm(d, links, opts);
   const t = `「${esc(d.course.title)}」`;
   let lead = '', note = '', showSchedule = true, extraHtml = '';
   const btns: string[] = [];
