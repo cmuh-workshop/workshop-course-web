@@ -141,6 +141,13 @@
       return { reg_id: r.reg_id, status: r.status, waitlist_no: r.waitlist_no || '' };
     });
   };
+  // 報名頁：查自己在這門課有沒有報名（已報名／候補／待審核），有的話不再顯示報名表
+  API.pub_myReg = function (courseId) {
+    var t = myToken(); if (!t) return Promise.resolve(null);
+    return learner('mine', { token: t }).then(function (r) {
+      return (r.list || []).filter(function (x) { return x.course_id === courseId && x.status !== 'cancelled'; })[0] || null;
+    });
+  };
   // 報名受阻時通知承辦人
   API.pub_inquiryCtx = function (courseId) { return learner('inquiry_ctx', { token: myToken(), course_id: courseId }); };
   API.pub_inquirySend = function (courseId, kind, message, email) {

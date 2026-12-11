@@ -109,7 +109,7 @@ var ST_TONE = { open: ['#faeeda', '#8a4d00'], running: ['#e6f1fb', '#0c447c'], c
 var TYPE_TONE = { lecture: '#0c447c', online: '#27500a', workshop: '#a65f00' };
 function typeOf(c) { return c.course_type || (c.mode === 'online' ? 'online' : /工作坊/.test(c.title) ? 'workshop' : 'lecture'); }
 function deskCal(ymd, big) {
-  var p = String(ymd || '').split('-');
+  var p = String(ymd || '').slice(0, 10).split('-');
   if (p.length !== 3) return '<div class="dk' + (big ? ' big' : '') + '"><div class="m">日期</div><div class="d tbd">待定</div><div class="w">&nbsp;</div></div>';
   return '<div class="dk' + (big ? ' big' : '') + '"><div class="m">' + (+p[1]) + ' 月</div><div class="d">' + (+p[2]) + '</div><div class="w">週' + WEEKDAY[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</div></div>';
 }

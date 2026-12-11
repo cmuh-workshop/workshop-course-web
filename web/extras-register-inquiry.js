@@ -40,7 +40,7 @@
   var st = null;     // 對話框狀態
   var sent = null;   // 已送出（顯示在報名資料區）
   function e(s) { return esc(s); }
-  function md(ymd) { var p = String(ymd || '').split('-'); return p.length === 3 ? Number(p[1]) + '/' + Number(p[2]) : ''; }
+  function md(ymd) { var p = String(ymd || '').slice(0, 10).split('-'); return p.length === 3 ? Number(p[1]) + '/' + Number(p[2]) : ''; }
   var ICON_ALERT = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#b3261e" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><path d="M12 16.3v.2"></path></svg>';
   var ICON_OK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1f6b33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.8 2.8L16.5 9.5"></path></svg>';
   var ICON_MAIL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a66a10" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M3 6.5h18v11H3z"></path><path d="m3.5 7 8.5 6.5L20.5 7"></path></svg>';

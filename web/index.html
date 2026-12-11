@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=6ac3750e"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=6a9ace5c"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1101,7 +1101,7 @@ function tabsHtml() {
 }
 var WD = ['日', '一', '二', '三', '四', '五', '六'];
 function calHtml(ymd) {
-  var p = String(ymd || '').split('-');
+  var p = String(ymd || '').slice(0, 10).split('-');
   if (p.length !== 3) return '<div class="hc-cal"><div class="m">日期</div><div class="d" style="font-size:22px;padding:10px 0">待定</div><div class="w">&nbsp;</div></div>';
   return '<div class="hc-cal"><div class="m">' + (+p[1]) + ' 月</div><div class="d">' + (+p[2]) + '</div><div class="w">週' + WD[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</div></div>';
 }

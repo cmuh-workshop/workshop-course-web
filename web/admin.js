@@ -31,7 +31,7 @@
     return { ymd: p.year + '-' + p.month + '-' + p.day, m: +p.month, d: +p.day, hm: hh + ':' + p.minute, local: p.year + '-' + p.month + '-' + p.day + 'T' + hh + ':' + p.minute };
   }
   function dayText(ymd) {
-    var p = String(ymd || '').split('-');
+    var p = String(ymd || '').slice(0, 10).split('-');
     return p.length === 3 ? (+p[1]) + '/' + (+p[2]) + '（' + WD[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '）' : '日期待定';
   }
   function hm(t) { return String(t || '').slice(0, 5); }
@@ -170,7 +170,7 @@
   /* ---------- 課程列表 ---------- */
   var FILTERS = [['all', '全部'], ['draft', '草稿'], ['open', '報名中'], ['closed', '已截止'], ['running', '進行中'], ['done', '已結束']];
   function calHtml(ymd) {
-    var p = String(ymd || '').split('-');
+    var p = String(ymd || '').slice(0, 10).split('-');
     if (p.length !== 3) return '<div class="hc-cal sm"><div class="m">日期</div><div class="d" style="font-size:18px;padding:8px 0">待定</div><div class="w">&nbsp;</div></div>';
     return '<div class="hc-cal sm"><div class="m">' + (+p[1]) + ' 月</div><div class="d">' + (+p[2]) + '</div><div class="w">週' + WD[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</div></div>';
   }

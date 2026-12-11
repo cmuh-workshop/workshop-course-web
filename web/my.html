@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=6ac3750e"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=6a9ace5c"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1353,8 +1353,8 @@ function load(keepTab) {
 }
 
 /* ---------- 共用小工具 ---------- */
-function md(ymd) { var p = String(ymd || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
-function wk(ymd) { if (!ymd) return ''; var p = ymd.split('-'); return '週' + WEEK[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
+function md(ymd) { var p = String(ymd || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
+function wk(ymd) { if (!ymd) return ''; var p = String(ymd).slice(0, 10).split('-'); return '週' + WEEK[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
 function daysLeft(due) {
   if (!due) return null;
   var a = Date.parse(d.now.replace(' ', 'T') + ':00+08:00'), b = Date.parse(due.replace(' ', 'T') + ':00+08:00');
@@ -1407,7 +1407,7 @@ function dayDiff(ymd) { return Math.round((Date.parse(ymd + 'T00:00:00+08:00') -
 function whenText(ymd) { var n = dayDiff(ymd); return n === 0 ? '今天' : n === 1 ? '明天' : n === 2 ? '後天' : n > 0 ? n + ' 天後' : ''; }
 function whenChip(ymd) { return ''; } // 2026-12 定稿：不顯示倒數
 function dateBlock(ymd, tone) {
-  var p = String(ymd || '').split('-'); if (p.length !== 3) return '<div class="mx-date ' + (tone || '') + '"><b>–</b></div>';
+  var p = String(ymd || '').slice(0, 10).split('-'); if (p.length !== 3) return '<div class="mx-date ' + (tone || '') + '"><b>–</b></div>';
   return '<div class="mx-date ' + (tone || '') + '"><span class="m">' + (+p[1]) + ' 月</span><b>' + (+p[2]) + '</b><span class="w">' + wk(ymd) + '</span></div>';
 }
 function courseOf(id) { return d.courses.filter(function (c) { return c.course_id === id && c.stage !== 'cancelled'; })[0]; }
@@ -1419,7 +1419,7 @@ function preChip(c) {
 }
 // 首頁（2026-12 定稿模板）：桌曆抬頭的「下一堂課」、一行指標、之後的課程／近期學習紀錄
 function deskCal(ymd) {
-  var p = String(ymd || '').split('-');
+  var p = String(ymd || '').slice(0, 10).split('-');
   return '<div class="cd-cal"><div class="m">' + (+p[1] || '') + ' 月</div><div class="d">' + (+p[2] || '') + '</div><div class="w">' + esc(wk(ymd)) + '</div></div>';
 }
 function nextCard() {
@@ -1735,6 +1735,6 @@ app.addEventListener('click', function (ev) {
 });
 if (loggedIn() && me.ltoken) load(); else showLogin(); // 舊登入沒有學員權杖的，請再登入一次（含驗證碼）
 </script>
-<script src="extras-my.js?v=0a57d7b2"></script>
+<script src="extras-my.js?v=35addb2a"></script>
 </body>
 </html>

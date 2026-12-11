@@ -15,7 +15,9 @@
     '.rg-acts button.cal{color:#0c447c;box-shadow:inset 0 0 0 1.5px #c9dcef}' +
     '.rg-acts button:hover{background:#fbf6ee}' +
     '.rg-bio{margin-top:8px;padding-top:8px;border-top:1px dashed #d8c7b4;font-size:14px;color:#5f5243;line-height:1.7}' +
-    '.rg-bio b{color:#2b2116}';
+    '.rg-bio b{color:#2b2116}' +
+    '.rg-mine-h{display:flex;gap:12px;align-items:flex-start}.rg-mine-h>span{font-size:28px;line-height:1}.rg-mine-h b{font-size:18px}' +
+    '.rg-mine-pre{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#fff6e0;color:#7a4a00;font-weight:700}.rg-mine-pre.ok{background:#eaf3de;color:#27500a}';
   document.head.appendChild(css);
   var hot = '';
 
@@ -49,6 +51,40 @@
       }).join('') + '</div>');
     }
   }
+  // ⑥ 已經報名（正取／候補／待審核）的人打開課程頁：顯示自己的報名狀態，不再出現「名額已滿，確認候補」的報名表
+  var MINE, mineWho = '';
+  function mineHtml(r) {
+    var my = esc(pageUrl('my')), pre = r.pre, preUrl = esc(pageUrl('preconfirm', { cid: COURSE_ID }));
+    var head = r.status === 'registered' ? ['✅', '您已報名這門課（正取）', '上課前會寄提醒信到您的院內信箱。']
+      : r.status === 'waitlisted' ? ['⏳', '您目前是候補第 ' + esc(r.waitlist_no || '–') + ' 位', '有名額釋出時會依序遞補，並寄信通知您。']
+      : ['📨', '已送出報名，待承辦人審核', '審核通過後會寄報名確認信到您的院內信箱。'];
+    var preLine = r.status === 'registered' && r.pre_needed
+      ? (pre ? '<div class="rg-mine-pre ok">✓ 已回覆出席確認：' + (pre.attend ? '會出席' : '無法出席') + '</div>'
+        : '<div class="rg-mine-pre">還沒回覆出席確認 <a class="btn sm" href="' + preUrl + '">現在回覆 ›</a></div>') : '';
+    return '<div class="card stack rg-mine"><div class="rg-mine-h"><span>' + head[0] + '</span><div><b>' + head[1] + '</b><div class="small muted">' + esc(getMe().name || '') + '・' + head[2] + '</div></div></div>' +
+      preLine + '<div class="row"><a class="btn primary" href="' + my + '">前往我的學習專區</a>' +
+      (r.status === 'registered' && pre ? '<a class="btn" href="' + preUrl + '">修改出席回覆</a>' : '') + '</div>' +
+      '<p class="small muted" style="margin:0">需要取消報名，請到「我的學習專區」該課程卡片操作。</p></div>';
+  }
+  function checkMine() {
+    var who = loggedIn() ? (getMe().emp_id || '') : '';
+    if (who === mineWho && MINE !== undefined) return;
+    mineWho = who; MINE = who ? 'loading' : null;
+    if (!who) return;
+    call('pub_myReg', COURSE_ID).then(function (r) { if (mineWho === who) { MINE = r || null; render(); } },
+      function () { if (mineWho === who) { MINE = null; render(); } });
+  }
+  var _formHtml = formHtml;
+  formHtml = function (err) {
+    if (info && loggedIn()) {
+      checkMine();
+      if (MINE === 'loading') return '<div class="card"><div class="empty">確認您的報名狀態中…</div></div>';
+      if (MINE) return mineHtml(MINE);
+    }
+    return _formHtml(err);
+  };
+  var _done = done;
+  done = function (r) { MINE = { status: r.status, waitlist_no: r.waitlist_no }; return _done(r); };
   var _render = render;
   render = function (err) { _render(err); patch(); };
 

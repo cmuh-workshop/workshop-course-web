@@ -12,9 +12,9 @@
     '.my-linked{display:inline-flex;gap:8px;align-items:center;background:#1f6b33;color:#fff;border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px;margin:0 0 10px}';
   document.head.appendChild(css);
 
-  function md2(ymd) { var p = String(ymd || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
+  function md2(ymd) { var p = String(ymd || '').slice(0, 10).split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
   function minusDays(ymd, n) {
-    var p = ymd.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] - n));
+    var p = String(ymd).slice(0, 10).split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] - n));
     return d.toISOString().slice(0, 10);
   }
 

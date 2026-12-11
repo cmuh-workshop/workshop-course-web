@@ -62,7 +62,7 @@ function tabsHtml() {
 }
 var WD = ['日', '一', '二', '三', '四', '五', '六'];
 function calHtml(ymd) {
-  var p = String(ymd || '').split('-');
+  var p = String(ymd || '').slice(0, 10).split('-');
   if (p.length !== 3) return '<div class="hc-cal"><div class="m">日期</div><div class="d" style="font-size:22px;padding:10px 0">待定</div><div class="w">&nbsp;</div></div>';
   return '<div class="hc-cal"><div class="m">' + (+p[1]) + ' 月</div><div class="d">' + (+p[2]) + '</div><div class="w">週' + WD[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</div></div>';
 }
