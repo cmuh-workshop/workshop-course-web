@@ -400,6 +400,9 @@ export function renderPreconfirm(d: MailData, links: Links, opts: { test?: boole
   if (ct.checkin) rows.push(row('🕗', '報到時間：' + esc(ct.checkin)));
   const venue = venueOf(d);
   if (venue) rows.push(row('📍', `地點：${esc(venue)}`));
+  const lecs = (Array.isArray(pre.lecturers) ? pre.lecturers : []).filter((l: any) => l && l.name);
+  if (lecs.length) rows.push(row('👩‍🏫', `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="top" style="font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.6;color:#1f2a44;white-space:nowrap;padding-right:2px">講師：</td><td style="font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.6;color:#1f2a44">` +
+    lecs.map((l: any) => esc(l.name) + (l.title ? ` <span style="font-weight:normal;color:#55607a">${esc(l.title)}</span>` : '') + (l.unit && String(l.title || '').indexOf(l.unit) < 0 ? `<span style="font-weight:normal;color:#55607a">（${esc(l.unit)}）</span>` : '')).join('<br>') + `</td></tr></table>`));
   rows[rows.length - 1] = rows[rows.length - 1].replace(';border-bottom:1px solid #e8ecf4', '');
   const base = links.preconfirm || links.my, join = base.indexOf('?') >= 0 ? '&' : '?';
   const btns = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${BTN}" style="background:${BTN};border-radius:999px">` +
@@ -407,20 +410,28 @@ export function renderPreconfirm(d: MailData, links: Links, opts: { test?: boole
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px"><tr><td align="center" bgcolor="#ffffff" style="background:#ffffff;border:1.5px solid #d9a3a3;border-radius:999px">` +
     `<a href="${esc(base + join + 'a=no')}" target="_blank" style="display:block;text-align:center;padding:12px 34px;font-family:${FONT};font-size:17px;font-weight:bold;color:#a32d2d;text-decoration:none;border-radius:999px">無法出席 ›</a></td></tr></table>` +
     `<div style="margin-top:8px;font-family:${FONT};font-size:13px;font-weight:bold;color:#55607a;text-align:center">按下按鈕會開啟回覆頁確認，不用再輸入員工代號；回覆期限前都可以修改。</div>`;
-  const prepLines = ct.prep.split('\n').map((x) => x.trim()).filter(Boolean).map((ln) => {
+  const prepRows = ct.prep.split('\n').map((x) => x.trim()).filter(Boolean).map((ln, i, a) => {
     const m = ln.match(/^(\S{1,3})\s+(.+)$/u), isIcon = m && !/[\p{L}\p{N}]/u.test(m[1]);
     const rest = isIcon ? m![2] : ln, [title, ...more] = rest.split(/[｜|]/), dsc = more.join('｜').trim();
-    return (isIcon ? m![1] + ' ' : '• ') + esc(title.trim()) + (dsc ? `（${esc(dsc)}）` : '');
-  });
-  const prep = prepLines.length ? `<tr><td style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:14px"><tr><td style="padding:12px 16px;font-family:${FONT};font-size:15px;line-height:1.75;color:#3a2a10">` +
-    `<div style="font-weight:bold;margin-bottom:4px">🧳 上課前提醒</div><div style="font-weight:bold">${prepLines.join('<br>')}</div></td></tr></table></td></tr>` : '';
-  const line = ct.line_url ? `<tr><td style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #dfe5f0;border-radius:14px"><tr>` +
-    `<td style="padding:12px 16px;font-family:${FONT};font-size:15px;font-weight:bold;color:#1f2a44">💬 還沒加入 AI 共學 LINE 群組？課前就能先交流問題。</td>` +
-    `<td align="right" style="padding:12px 16px 12px 0;white-space:nowrap"><a href="${esc(ct.line_url)}" target="_blank" style="display:inline-block;padding:7px 18px;border-radius:999px;background:#06c755;font-family:${FONT};font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none">加入 LINE 群組 ›</a></td></tr></table></td></tr>` : '';
+    const bd = i < a.length - 1 ? 'border-bottom:1px solid #f3e4bf;' : '';
+    return `<tr><td width="34" valign="top" style="${bd}padding:10px 0 10px 12px;font-size:17px;line-height:1.5">${isIcon ? m![1] : '•'}</td>` +
+      `<td width="120" valign="top" style="${bd}padding:10px 8px;font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.6;color:#3a2a10">${esc(title.trim())}</td>` +
+      `<td valign="top" style="${bd}padding:10px 12px 10px 0;font-family:${FONT};font-size:15px;line-height:1.6;color:#3a2a10">${esc(dsc)}</td></tr>`;
+  }).join('');
+  const prep = prepRows ? `<tr><td style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:14px"><tr><td style="padding:14px 16px">` +
+    `<div style="font-family:${FONT};font-size:16px;font-weight:bold;color:#3a2a10;margin:0 0 8px">🧳 上課前提醒</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border-radius:10px">${prepRows}</table></td></tr></table></td></tr>` : '';
+  const line = ct.line_url || ct.line_qr ? `<tr><td style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #dfe5f0;border-radius:14px"><tr><td style="padding:12px 16px">` +
+    `<div style="font-family:${FONT};font-size:15px;font-weight:bold;color:${MAIN};margin:0 0 8px">💬 AI 共學 LINE 群組</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
+    (ct.line_qr ? `<td width="132" valign="top" style="padding:0 14px 0 0"><img src="${esc(ct.line_qr)}" width="120" height="120" alt="LINE 群組 QR Code" style="display:block;width:120px;height:120px;border-radius:8px"></td>` : '') +
+    `<td valign="middle" style="font-family:${FONT};font-size:15px;font-weight:bold;line-height:1.7;color:#1f2a44">還沒加入嗎？用手機掃描 QR Code，或按下方按鈕加入，課前就能先交流問題。` +
+    (ct.line_url ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px"><tr><td bgcolor="#06c755" style="background:#06c755;border-radius:999px"><a href="${esc(ct.line_url)}" target="_blank" style="display:inline-block;padding:7px 18px;font-family:${FONT};font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px">加入 LINE 群組 ›</a></td></tr></table>` : '') +
+    `</td></tr></table></td></tr></table></td></tr>` : '';
   const notes = [
     autoWl ? '選「無法出席」送出後，系統會取消您的報名，名額自動轉給候補的同仁。' : '選「無法出席」後，承辦人會協助取消報名，並把名額通知候補的同仁。',
     !remind && remindOn ? '期限前未回覆，系統會再寄一次提醒，最後回覆期限為隔日 17:00。' : '',
-    '如有問題，請聯絡教學部 師資培育中心。',
+    '如有問題，請聯絡教學部 師資培育中心（分機 122348）。',
   ].filter(Boolean).map((x) => '• ' + x).join('<br>');
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(subject)}</title>` +
@@ -439,7 +450,7 @@ export function renderPreconfirm(d: MailData, links: Links, opts: { test?: boole
     `<tr><td>${btns}</td></tr>` + prep + line +
     `<tr><td style="padding:18px 0 0;font-family:${FONT};font-size:15px;font-weight:bold;color:${MAIN}">回覆須知</td></tr>` +
     `<tr><td style="padding:4px 0 0;font-family:${FONT};font-size:14px;font-weight:bold;line-height:1.8;color:#3d4660">${notes}</td></tr>` +
-    `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#55607a">—<br>教學部 師資培育中心</td></tr></table></td></tr>` +
+    `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#55607a">—<br>教學部 師資培育中心　分機 122348</td></tr></table></td></tr>` +
     `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#7a8499">此信由課程報名系統自動寄出。${/[?&]tok=/.test(base) ? '按鈕連結 3 天內點開免登入，限本人使用，請勿轉寄。' : ''}</td></tr>` +
     `</table></td></tr></table></body></html>`;
   return { subject, html };
