@@ -278,11 +278,13 @@ export const CONFIRM_THEMES: Record<string, { label: string; main: string; main2
   purple: { label: '紫', main: '#4f3d8f', main2: '#7059bd', gold: '#ffd97a', btn: '#e8742a', bg: '#f3f1fa' },
   wine: { label: '紅', main: '#8a2f45', main2: '#b0465f', gold: '#ffdc8a', btn: '#1f7a6b', bg: '#f9f0f2' },
 };
-// 沒指定配色的課：依課程代碼分配，讓同時段的課自然錯開
+// 沒指定配色的課：依課程代碼輪替，讓同時段的課自然錯開
 export function confirmTheme(d: MailData): string {
   const c: any = (d.course as any).confirm_mail || {};
   if (c.theme && CONFIRM_THEMES[c.theme]) return c.theme;
-  const keys = Object.keys(CONFIRM_THEMES), id = String(d.course.course_id || '');
+  // 依課程流水號輪替（001 藍、002 綠、003 紫、004 紅、005 藍…），相鄰開設的課顏色不同
+  const keys = Object.keys(CONFIRM_THEMES), id = String(d.course.course_id || ''), m = id.match(/(\d+)$/);
+  if (m) return keys[(Math.max(1, Number(m[1])) - 1) % keys.length];
   let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return keys[h % keys.length];
 }
