@@ -214,6 +214,61 @@ function renderInvite(d: MailData, links: Links, opts: { test?: boolean }): { su
   return { subject, html };
 }
 
+// 講師課前確認：與開課通知同一套海報風格（深藍標題區、金色課名、資訊卡、橘色按鈕）
+// 開頭、補充、結尾可由承辦人在預覽框直接修改（courses.lec_mail）；講師姓名、授課資訊、專屬連結固定
+function renderLecPrep(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean }): { subject: string; html: string } {
+  const subject = (opts.test ? '【測試】' : '') + subjectOf(d);
+  const NAVY = '#12306b', NAVY2 = '#1d4f96', GOLD = '#ffc94a', ORANGE = '#f0861a';
+  const lm = d.lecMail || {}, ed = !!opts.editable, def = lecDefaults(d.course.title);
+  const txt = (x: string) => esc(x).replace(/\n/g, '<br>');
+  const wrap = (k: string, h: string, tag = 'span', st = '') => ed ? `<${tag} data-edit="${k}"${st ? ` style="${st}"` : ''}>${h}</${tag}>` : h;
+  const leadHtml = lm.lead ? txt(lm.lead) : `感謝您擔任「${esc(d.course.title)}」講師。為了讓課程順利進行，請在上課前填寫<b style="color:#ffffff">講師課前確認</b>（學員課前準備、教學設備與講義等），約 5 分鐘。您的授課資訊如下：`;
+  const row = (icon: string, html: string, big = false) =>
+    `<tr><td width="44" valign="top" style="padding:${big ? '14px' : '10px'} 0 ${big ? '12px' : '10px'} 18px;font-size:${big ? '24px' : '19px'};line-height:1.2">${icon}</td>` +
+    `<td style="padding:${big ? '14px' : '10px'} 18px ${big ? '12px' : '10px'} 8px;font-family:${FONT};font-size:${big ? '22px' : '15px'};line-height:1.55;color:#1f2a44;border-bottom:1px solid #e8ecf4">${html}</td></tr>`;
+  const sessions = d.sessions.length ? d.sessions : [{}];
+  const rows: string[] = [sessions.map((x, i) => row(i === 0 ? '📅' : '&nbsp;',
+    `<b style="color:${NAVY}">${esc(dateText(x.date))}</b>${timeText(x) ? `　<b style="color:${NAVY}">${esc(timeText(x))}</b>` : ''}` +
+    (x.title && x.title !== d.course.title ? `<br><span style="font-size:14px;color:#55607a">${esc(x.title)}</span>` : ''), true)).join('')];
+  const venue = venueOf(d);
+  if (venue) rows.push(row('📍', `地點：${esc(venue)}`));
+  const h = d.course.cert_hours;
+  if (h !== null && h !== undefined && String(h) !== '' && Number(h) > 0) rows.push(row('🏅', `認證時數：${esc(Number(h))} 小時${d.course.cert_item ? '（' + esc(d.course.cert_item) + '）' : ''}`));
+  rows.push(row('📝', '講師課前確認：約 5 分鐘，請於上課前填寫；填寫後仍可修改'));
+  const boxSt = `margin:0;font-family:${FONT};font-size:16px;line-height:1.7;color:#3a2a10`;
+  const extra = ed || lm.extra
+    ? `<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:12px">` +
+      `<tr><td style="border-left:5px solid ${ORANGE};border-radius:12px;padding:12px 16px;font-family:${FONT};font-size:16px;line-height:1.7;color:#3a2a10">` +
+      (ed ? `<p data-edit="extra" data-ph="（可在這裡補充，例如：請於 12/15 前填寫，謝謝！）" style="${boxSt}">${txt(lm.extra || '')}</p>` : `<b>📌 </b>${txt(lm.extra || '')}`) +
+      `</td></tr></table></td></tr>` : '';
+  const btn = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${ORANGE}" style="background:${ORANGE};border-radius:999px">` +
+    `<a href="${esc(links.lecturer || links.course)}" target="_blank" style="display:block;text-align:center;padding:15px 34px;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;white-space:nowrap">📝 開啟講師專區填寫 ›</a></td></tr></table>`;
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(subject)}</title>` +
+    `<style>:root{color-scheme:light only;supported-color-schemes:light only}` +
+    (ed ? `[data-edit]{outline:2px dashed #7aa7d6;outline-offset:3px;border-radius:4px;cursor:text;display:inline-block;min-width:60%}[data-edit]:focus{outline:2px solid #ffc94a}p[data-edit]{display:block}[data-edit]:empty:before{content:attr(data-ph);color:#8a7a5a}` : '') +
+    `</style></head>` +
+    `<body style="margin:0;padding:0;background:#eef2f8">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef2f8" style="background:#eef2f8"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
+    (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，只寄給承辦人；講師收到的信內容相同（連結為該講師的專屬連結，請勿轉寄）。</td></tr></table></td></tr>` : '') +
+    `<tr><td bgcolor="${NAVY}" style="background:${NAVY};background-image:linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600;white-space:nowrap">${d.remind ? '🔔 填寫提醒' : '📋 講師課前確認'}</td>` +
+    `<td style="padding:0 0 0 12px;font-family:${FONT};font-size:20px;line-height:1.3;font-weight:bold;color:${GOLD}">${esc(d.course.title)}</td></tr></table>` +
+    `<p style="margin:14px 0 2px;font-family:${FONT};font-size:16px;line-height:1.7;color:#ffffff">${esc(d.name)} 老師您好：</p>` +
+    (d.remind ? `<p style="margin:0 0 4px;font-family:${FONT};font-size:16px;line-height:1.7;color:${GOLD}">提醒您，課程即將開始，目前還沒有收到您的講師課前確認。</p>` : '') +
+    `<p style="margin:0;font-family:${FONT};font-size:16px;line-height:1.7;color:#dbe6ff">${wrap('lead', leadHtml)}</p></td></tr>` +
+    `<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:22px 24px 22px;border:1px solid #dfe5f0;border-top:0">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` + extra +
+    `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbfcff" style="background:#fbfcff;border:1px solid #dfe5f0;border-radius:14px">${rows.join('')}</table></td></tr>` +
+    `<tr><td style="padding:0 0 8px">${btn}</td></tr>` +
+    `<tr><td style="padding:14px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#55607a">${wrap('note', txt(lm.note || def.note))}</td></tr>` +
+    `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#55607a">—<br>教學部 師資培育中心</td></tr></table></td></tr>` +
+    `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#7a8499">此信由課程報名系統自動寄出。</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
 // 報名成功／轉正取信：這門課專用的提醒（例：課前線上課程連結）
 function regNote(d: MailData): string {
   const n = String(((d.course as any).mail_content || {}).reg_ok_note || '').trim();
@@ -223,6 +278,7 @@ function regNote(d: MailData): string {
 
 export function render(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean } = {}): { subject: string; html: string } {
   if (d.kind === 'invite') return renderInvite(d, links, opts);
+  if (d.kind === 'lec_prep') return renderLecPrep(d, links, opts);
   const t = `「${esc(d.course.title)}」`;
   let lead = '', note = '', showSchedule = true, extraHtml = '';
   const btns: string[] = [];
