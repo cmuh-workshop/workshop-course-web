@@ -23,13 +23,19 @@
       if (S.rcf === w) { w.pv = r; window.renderCourse(); }
     }, function (er) { if (S.rcf === w) { w.pv = { err: (er && er.message) || '預覽載入失敗' }; window.renderCourse(); } });
   }
-  function loadEdit() {
-    var w = S.rcf, cid = w.cid;
-    w.edit = { loading: true, texts: {} }; window.renderCourse();
-    A.mailFn({ action: 'confirm_preview', course_id: cid, editable: true }).then(function (r) {
+  var THEMES = [['navy', '藍', '#1f4a8f'], ['teal', '綠', '#17635f'], ['purple', '紫', '#4f3d8f'], ['wine', '紅', '#8a2f45']];
+  function loadEdit(theme) {
+    var w = S.rcf, cid = w.cid, keep = theme && w.edit && w.edit.f;
+    if (keep) readFields();
+    var texts = keep ? w.edit.texts : {}, f0 = keep ? w.edit.f : null;
+    if (keep) { var fr = $('rcf-ed'), doc = fr && fr.contentDocument; if (doc) doc.querySelectorAll('[data-edit]').forEach(function (el) { texts[el.getAttribute('data-edit')] = el.innerText; }); }
+    w.edit = { loading: true, texts: texts, f: f0 }; window.renderCourse();
+    A.mailFn({ action: 'confirm_preview', course_id: cid, editable: true, theme: theme || '' }).then(function (r) {
       if (S.rcf !== w || !w.edit) return;
       var c = r.content || {};
-      w.edit = { html: r.html, texts: {}, f: { subject: c.subject || r.subject || '', line_url: c.line_url || '', line_qr: c.line_qr || '' } };
+      var f = f0 || { subject: c.subject || r.subject || '', line_url: c.line_url || '', line_qr: c.line_qr || '' };
+      f.theme = r.theme;
+      w.edit = { html: r.html, texts: texts, f: f };
       window.renderCourse();
     }, function (er) { if (S.rcf === w) { w.edit = null; window.renderCourse(); window.showError(er); } });
   }
@@ -60,7 +66,7 @@
         var el = doc && doc.querySelector('[data-edit="' + k + '"]');
         p[k] = el ? el.innerText.trim() : (ed.texts[k] || '');
       });
-      p.subject = (ed.f.subject || '').trim(); p.line_url = (ed.f.line_url || '').trim(); p.line_qr = (ed.f.line_qr || '').trim();
+      p.subject = (ed.f.subject || '').trim(); p.line_url = (ed.f.line_url || '').trim(); p.line_qr = (ed.f.line_qr || '').trim(); p.theme = ed.f.theme || '';
     }
     ed.busy = true; window.renderCourse();
     rpc('admin_confirm_mail_set', { p_course: w.cid, p: p }).then(function () {
@@ -89,7 +95,10 @@
       var ed = w.edit, f = ed.f || {};
       left = '<div class="stack rcf-l">' +
         '<div class="rcf-tip"><b>修改信件內容</b><br>右側虛線框可直接打字（開頭、報到時間、課前準備、LINE 群組說明、上課須知）；課前準備與上課須知每行一項，課前準備格式為「圖示 標題｜說明」。</div>' +
-        (ed.loading ? '' : '<label class="f"><span>主旨</span><input type="text" id="rcf-subject" value="' + e(f.subject) + '"></label>' +
+        (ed.loading ? '' : '<div class="f"><span>配色</span><div class="rcf-th">' + THEMES.map(function (t) {
+            return '<button class="rcf-sw' + (f.theme === t[0] ? ' on' : '') + '" data-act="rcfTheme" data-v="' + t[0] + '" style="--c:' + t[2] + '" aria-pressed="' + (f.theme === t[0]) + '"><i></i>' + t[1] + '</button>'; }).join('') +
+          '</div><span class="small muted">同時段的課選不同顏色，學員比較好區分</span></div>' +
+          '<label class="f"><span>主旨</span><input type="text" id="rcf-subject" value="' + e(f.subject) + '"></label>' +
           '<label class="f"><span>LINE 群組邀請連結（選填）</span><input type="url" id="rcf-line_url" value="' + e(f.line_url) + '" placeholder="https://line.me/ti/g/…"></label>' +
           '<label class="f"><span>LINE 群組 QR Code 圖片網址（選填）</span><input type="url" id="rcf-line_qr" value="' + e(f.line_qr) + '" placeholder="https://…/line-qr.png"></label>' +
           '<p class="small muted" style="margin:0">有邀請連結，信裡會出現綠色「加入 LINE 群組」按鈕；QR Code 需要可公開開啟的圖片網址。</p>') +
@@ -141,6 +150,7 @@
     var w = S.rcf, act = b.getAttribute('data-act');
     switch (act) {
       case 'rcfEdit': loadEdit(); break;
+      case 'rcfTheme': if (w.edit && w.edit.f && w.edit.f.theme !== b.getAttribute('data-v')) loadEdit(b.getAttribute('data-v')); break;
       case 'rcfCancel': w.edit = null; window.renderCourse(); break;
       case 'rcfSave': saveEdit(false); break;
       case 'rcfReset': saveEdit(true); break;
@@ -162,6 +172,8 @@
     '.rcf-pv{flex:999 1 480px;min-width:0;background:#fff;border-radius:14px;box-shadow:inset 0 0 0 1px #c5d6ea;overflow:hidden}.rcf-pv.editing{box-shadow:inset 0 0 0 2px #2b6a9b}' +
     '.rcf-pv-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:#eaf1fa;border-bottom:1px solid #c5d6ea;color:#2b4a72;font-size:13px}.rcf-pv-h b{font-size:14px;color:#1d3d63}' +
     '.rcf-frame{display:block;width:100%;height:620px;border:0;background:#eef2f8}.rcf-empty{padding:40px 16px;text-align:center;color:#5b7698;font-size:14px}' +
-    '.rcf-pv-f{padding:8px 14px;font-size:12px;color:#5b7698;border-top:1px solid #eef3f9}';
+    '.rcf-pv-f{padding:8px 14px;font-size:12px;color:#5b7698;border-top:1px solid #eef3f9}' +
+    '.rcf-th{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0}.rcf-sw{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:999px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #d9c9b2;font:inherit;font-size:14px;cursor:pointer}' +
+    '.rcf-sw i{width:16px;height:16px;border-radius:50%;background:var(--c)}.rcf-sw.on{box-shadow:inset 0 0 0 2px var(--c);font-weight:700}';
   document.head.appendChild(css);
 })();

@@ -271,9 +271,25 @@ function renderLecPrep(d: MailData, links: Links, opts: { test?: boolean; editab
 }
 
 // 報名確認信（課前確認信「範例二」）：海報風格；內容來自 courses.confirm_mail，沒有設定的課用預設文字
-export function confirmContent(d: MailData): { subject: string; lead: string; checkin: string; prep: string; line_text: string; line_url: string; line_qr: string; notes: string } {
+// 報名確認信配色：同時段有其他課程時換色區分（標題區主色、課名金色、按鈕色、信件底色）
+export const CONFIRM_THEMES: Record<string, { label: string; main: string; main2: string; gold: string; btn: string; bg: string }> = {
+  navy: { label: '藍', main: '#1f4a8f', main2: '#3567b5', gold: '#ffd166', btn: '#f0861a', bg: '#f0f4fa' },
+  teal: { label: '綠', main: '#17635f', main2: '#2a8a83', gold: '#ffd97a', btn: '#e8742a', bg: '#edf6f4' },
+  purple: { label: '紫', main: '#4f3d8f', main2: '#7059bd', gold: '#ffd97a', btn: '#e8742a', bg: '#f3f1fa' },
+  wine: { label: '紅', main: '#8a2f45', main2: '#b0465f', gold: '#ffdc8a', btn: '#1f7a6b', bg: '#f9f0f2' },
+};
+// 沒指定配色的課：依課程代碼分配，讓同時段的課自然錯開
+export function confirmTheme(d: MailData): string {
+  const c: any = (d.course as any).confirm_mail || {};
+  if (c.theme && CONFIRM_THEMES[c.theme]) return c.theme;
+  const keys = Object.keys(CONFIRM_THEMES), id = String(d.course.course_id || '');
+  let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return keys[h % keys.length];
+}
+export function confirmContent(d: MailData): { theme: string; subject: string; lead: string; checkin: string; prep: string; line_text: string; line_url: string; line_qr: string; notes: string } {
   const c: any = (d.course as any).confirm_mail || {};
   return {
+    theme: confirmTheme(d),
     subject: String(c.subject || ''), lead: String(c.lead || '您已完成報名！以下是上課資訊，請準時出席。'),
     checkin: String(c.checkin || ''), prep: String(c.prep || ''), line_text: String(c.line_text || ''),
     line_url: String(c.line_url || ''), line_qr: String(c.line_qr || ''),
@@ -281,8 +297,9 @@ export function confirmContent(d: MailData): { subject: string; lead: string; ch
   };
 }
 function renderConfirm(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean }): { subject: string; html: string } {
-  const NAVY = '#12306b', NAVY2 = '#1d4f96', GOLD = '#ffc94a', ORANGE = '#f0861a';
   const ct = confirmContent(d), ed = !!opts.editable;
+  const th = CONFIRM_THEMES[ct.theme] || CONFIRM_THEMES.navy;
+  const NAVY = th.main, NAVY2 = th.main2, GOLD = th.gold, ORANGE = th.btn, BG = th.bg;
   const subject = (opts.test ? '【測試】' : '') + (ct.subject || `【報名確認】${d.course.title} 上課通知`);
   const txt = (x: string) => esc(x).replace(/\n/g, '<br>');
   const edit = (k: string, h: string, ph: string, tag = 'span', st = '') => ed
@@ -336,8 +353,8 @@ function renderConfirm(d: MailData, links: Links, opts: { test?: boolean; editab
     `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(subject)}</title>` +
     `<style>:root{color-scheme:light only;supported-color-schemes:light only}` +
     (ed ? `[data-edit]{outline:2px dashed #7aa7d6;outline-offset:3px;border-radius:4px;cursor:text;display:inline-block;min-width:60%}[data-edit]:focus{outline:2px solid #ffc94a}[data-edit]:empty:before{content:attr(data-ph);color:#8a7a5a}` : '') +
-    `</style></head><body style="margin:0;padding:0;background:#eef2f8">` +
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef2f8" style="background:#eef2f8"><tr><td align="center" style="padding:24px 12px">` +
+    `</style></head><body style="margin:0;padding:0;background:${BG}">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BG}" style="background:${BG}"><tr><td align="center" style="padding:24px 12px">` +
     `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
     (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，只寄給承辦人；學員收到的信內容相同（姓名換成本人，按鈕可查看自己的報名）。</td></tr></table></td></tr>` : '') +
     `<tr><td bgcolor="${NAVY}" style="background:${NAVY};background-image:linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +

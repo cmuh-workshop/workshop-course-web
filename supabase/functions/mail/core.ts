@@ -1,6 +1,6 @@
 // 後台函式 mail 的主要邏輯（不依賴 Deno，方便本機測試）：連結院內信箱、寄信、行事曆、預覽與測試信。
 import { decrypt, encrypt, makeState, randomToken, readState, sha256hex, sign, verifySig } from './crypto.ts';
-import { buildIcs, KIND_TEXT, lecDefaults, render, renderAlert, renderInquiry, sample } from './templates.ts';
+import { buildIcs, CONFIRM_THEMES, confirmTheme, KIND_TEXT, lecDefaults, render, renderAlert, renderInquiry, sample } from './templates.ts';
 import type { MailData } from './templates.ts';
 
 export type Env = {
@@ -168,13 +168,14 @@ export async function lecPrepPreview(d: Deps, courseId: string, lid: string, edi
 }
 
 // 報名確認信（課前確認信「範例二」）預覽：以○○○代替姓名，列出課程全部單元
-export async function confirmPreview(d: Deps, courseId: string, editable = false): Promise<{ subject: string; html: string; content: unknown }> {
+export async function confirmPreview(d: Deps, courseId: string, editable = false, theme = ''): Promise<{ subject: string; html: string; content: unknown; theme: string }> {
   const x = await d.db('wcp_confirm_preview', [courseId]);
   if (!x || !x.course) throw new MailError('找不到這門課', true);
+  if (theme && CONFIRM_THEMES[theme]) x.course.confirm_mail = { ...(x.course.confirm_mail || {}), theme };  // 換色時先預覽
   const data: MailData = { kind: 'reg_confirm', name: '○○○', course: x.course, sessions: x.sessions || [] } as MailData;
   const links: any = { ...linksFor(d, courseId), ics: fnBase(d.env) + '/ics?sample=1' };
   const { subject, html } = render(data, links, { editable });
-  return { subject, html, content: x.course.confirm_mail || {} };
+  return { subject, html, content: x.course.confirm_mail || {}, theme: confirmTheme(data) };
 }
 
 // 依佇列資料組成一封信（測試信用示範資料）

@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
     if (action === 'status') return json(origin, { ok: true, configured: configured(deps.env), redirect_uri: redirectUri(deps.env) });
     if (action === 'auth_start') return json(origin, { ok: true, url: await authUrl(deps, admin) });
     if (action === 'preview') return json(origin, { ok: true, ...preview(deps, String(body.kind || ''), String(body.name || '').slice(0, 40), body.over && typeof body.over === 'object' ? body.over : undefined) });
-    if (action === 'confirm_preview') return json(origin, { ok: true, ...(await confirmPreview(deps, String(body.course_id || '').slice(0, 40), body.editable === true)) });
+    if (action === 'confirm_preview') return json(origin, { ok: true, ...(await confirmPreview(deps, String(body.course_id || '').slice(0, 40), body.editable === true, String(body.theme || ''))) });
     if (action === 'lec_preview') {
       const cid = String(body.course_id || '').slice(0, 40), lid = String(body.lecturer_id || '').slice(0, 40);
       return json(origin, { ok: true, ...(await lecPrepPreview(deps, cid, lid, body.editable === true)) });
