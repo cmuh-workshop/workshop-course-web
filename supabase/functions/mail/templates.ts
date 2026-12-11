@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite' | 'lec_prep';
   name: string;
   course: Course;
   sessions: Session[];
@@ -13,12 +13,13 @@ export type MailData = {
   days?: number;                 // 上課提醒：幾天後上課
   due?: string;                  // 課後問卷：填寫截止時間（YYYY-MM-DD HH:mm）
   notice?: { subject: string; body: string; raw?: boolean };  // 公告信；raw＝承辦人自訂的完整信件（課前確認信），主旨照填寫的寄出
+  remind?: boolean;  // 講師課前確認：再次提醒
   invite?: { remind?: boolean; subject?: string; msg?: string; lead?: string; reg_close?: string | null; capacity?: number | null; quota?: { doctor?: number | string; medical?: number | string } | null };  // 開課通知／報名提醒
 };
 export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知',
+  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知', lec_prep: '講師課前確認',
 };
 const WEEK = '日一二三四五六';
 
@@ -62,6 +63,7 @@ export function subjectOf(d: MailData): string {
     case 'survey': return `【課後問卷】${t}${d.sessions[0]?.title ? '｜' + d.sessions[0].title : ''}`;
     case 'survey_nag': return `【問卷提醒】${t} 課後問卷即將截止`;
     case 'thanks': return `【感謝您】${t}`;
+    case 'lec_prep': return `【請填講師課前確認】${t}`;
     case 'preconfirm': return `【請填課前確認單】${t}`;
     case 'notice': return d.notice?.raw ? (d.notice.subject || `【課程通知】${t}`) : `【課程公告】${t}｜${d.notice?.subject || ''}`;
     case 'invite': {
@@ -76,7 +78,7 @@ export function subjectOf(d: MailData): string {
 const FONT = "'Microsoft JhengHei','PingFang TC','Noto Sans TC',Arial,sans-serif";
 const BADGE: Record<string, [string, string]> = {
   reg_ok: ['#dff0e2', '#1f6b33'], promoted: ['#dff0e2', '#1f6b33'],
-  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'], invite: ['#fdf0d8', '#8a4d00'],
+  waitlist: ['#f6e4c3', '#8a5400'], cancelled: ['#efe9e0', '#5f5243'], reminder: ['#e3eef8', '#2b6a9b'], notice: ['#ece6fa', '#5b3fa8'], survey: ['#dff0e2', '#1f6b33'], survey_nag: ['#f6e4c3', '#8a5400'], thanks: ['#ece6fa', '#5b3fa8'], preconfirm: ['#f6e4c3', '#8a5400'], invite: ['#fdf0d8', '#8a4d00'], lec_prep: ['#e3eef8', '#2b6a9b'],
 };
 
 function button(href: string, label: string, primary: boolean): string {
@@ -278,6 +280,12 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
       btns.push(button(links.my, '查看或取消報名', false));
       note = '確定無法出席也請填寫，讓承辦人預先安排；已填過的話可以直接修改。';
       break;
+    case 'lec_prep':
+      lead = (d.remind ? `提醒您，${t}即將上課，目前還沒有收到您的講師課前確認。` : `感謝您擔任${t}講師。`) +
+        `為了讓課程順利進行，請在上課前填寫<b>講師課前確認</b>（學員課前準備、教學設備與講義等），約 5 分鐘。您的授課資訊如下：`;
+      if (links.lecturer) btns.push(button(links.lecturer, '開啟講師專區填寫', true));
+      note = '講師專區連結為您專屬，請勿轉寄；填寫後仍可修改，也可在同一頁上傳講義。';
+      break;
     case 'thanks':
       lead = `感謝您擔任${t}講師。學員回饋與出席統計已整理在講師專區，歡迎查看並留下回覆。`;
       if (links.lecturer) btns.push(button(links.lecturer, '開啟講師專區', true));
@@ -314,10 +322,10 @@ export function render(d: MailData, links: Links, opts: { test?: boolean } = {})
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
     `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
     `<tr><td style="padding:0 6px 10px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a5400;letter-spacing:1px">教學部 師資培育中心・課程報名通知</td></tr>` +
-    (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，內容為示範資料。學員實際收到的信會是同樣的樣式。</td></tr></table></td></tr>` : '') +
+    (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">${d.kind === 'lec_prep' ? '這是測試信，只寄給承辦人；講師收到的信內容相同（連結為該講師的專屬連結，請勿轉寄）。' : '這是測試信，內容為示範資料。學員實際收到的信會是同樣的樣式。'}</td></tr></table></td></tr>` : '') +
     `<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:26px 28px 22px">` +
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:${fg}">${esc(d.kind === 'invite' && d.invite?.remind ? '報名提醒' : KIND_TEXT[d.kind])}</td></tr></table>` +
-    (d.notice?.raw ? '' : para(`${esc(d.name)} ${d.kind === 'thanks' ? '老師' : ''}您好：`)) + para(lead) +
+    (d.notice?.raw ? '' : para(`${esc(d.name)} ${d.kind === 'thanks' || d.kind === 'lec_prep' ? '老師' : ''}您好：`)) + para(lead) +
     (showSchedule ? scheduleBlock(d) : '') +
     (btns.length ? btns.join('') + `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div>` : '') +
     (note ? `<p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">${note}</p>` : '') +

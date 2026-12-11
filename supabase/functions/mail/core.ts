@@ -207,11 +207,12 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     waitlist_no: m.extra?.waitlist_no ?? m.waitlist_no, reason: m.extra?.reason, by_admin: !!m.extra?.by_admin,
     days: m.extra?.days === 0 || m.extra?.days === '0' ? 0 : Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || ''), raw: !!m.extra?.raw } : undefined,
     due: m.extra?.due ? String(m.extra.due) : undefined,
+    remind: m.kind === 'lec_prep' ? !!m.extra?.remind : undefined,
   };
   const withIcs = m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder';
   const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
   if (m.extra?.session_id) links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(m.extra.session_id);
-  if (m.kind === 'thanks') links.lecturer = d.env.site + 'lecturer.html?cid=' + encodeURIComponent(m.course.course_id) + '&key=' + encodeURIComponent(String(m.extra?.key || ''));
+  if (m.kind === 'thanks' || m.kind === 'lec_prep') links.lecturer = d.env.site + 'lecturer.html?cid=' + encodeURIComponent(m.course.course_id) + '&key=' + encodeURIComponent(String(m.extra?.key || ''));
   if (m.kind !== 'cancelled' && m.reg_id) {
     // 一鍵登入：3 天內有效、只能用一次（資料庫只存雜湊）
     const tok = randomToken();
@@ -223,7 +224,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
       links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(m.course.course_id) + '&tok=' + t2;
     }
   }
-  const { subject, html } = render(data, links);
+  const { subject, html } = render(data, links, { test: m.kind === 'lec_prep' && m.extra?.test === true });
   const att = withIcs && data.sessions.some((s) => s.date)
     ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + 'my.html') } : undefined;
   return { to: m.to_email, cc: String(m.alt_email || '').toLowerCase(), subject, html, att };
