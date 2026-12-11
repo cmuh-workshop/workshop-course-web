@@ -157,6 +157,16 @@ function linksFor(d: Deps, courseId: string) {
   return { my: d.env.site + 'my.html', course: d.env.site + 'register.html?cid=' + encodeURIComponent(courseId) };
 }
 
+// 寄課前確認給講師：寄信區的信件預覽（某位講師實際會收到的內容；按鈕連結不帶金鑰，預覽中不會動作）
+export async function lecPrepPreview(d: Deps, courseId: string, lid: string): Promise<{ subject: string; html: string; to: string; name: string; remind: boolean }> {
+  const x = await d.db('wcp_lec_prep_preview', [courseId, lid]);
+  if (!x || !x.course) throw new MailError('找不到這位講師', true);
+  const data: MailData = { kind: 'lec_prep', name: String(x.to_name || ''), course: x.course, sessions: x.sessions || [], remind: !!x.remind } as MailData;
+  const links: any = { ...linksFor(d, courseId), lecturer: d.env.site + 'lecturer.html?cid=' + encodeURIComponent(courseId) };
+  const { subject, html } = render(data, links);
+  return { subject, html, to: String(x.to_email || ''), name: String(x.to_name || ''), remind: !!x.remind };
+}
+
 // 依佇列資料組成一封信（測試信用示範資料）
 export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string; replyTo?: string }> {
   // 測試信的 extra 在資料庫裡可能存成 JSON 文字（排入時以文字參數傳入），先轉回物件

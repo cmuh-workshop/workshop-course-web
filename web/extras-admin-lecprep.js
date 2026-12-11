@@ -23,7 +23,9 @@
     var rows = S.lecDash || [];
     var pick = {};
     rows.forEach(function (r) { pick[r.lecturer_id] = only ? r.lecturer_id === only : (!r.prep_done && canSend(r)); });
-    S.lpw = { only: only || '', scope: only ? 'one' : 'todo', pick: pick, busy: false, msg: '' };
+    var first = only || (rows.filter(function (r) { return pick[r.lecturer_id]; })[0] || rows[0] || {}).lecturer_id;
+    S.lpw = { only: only || '', scope: only ? 'one' : 'todo', pick: pick, busy: false, msg: '', cur: first, pv: {} };
+    loadPv(first);
     window.renderCourse();
     var p = document.getElementById('lpw'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -36,22 +38,45 @@
     var people = list.map(function (r) {
       var why = !emailOf(r) ? '未填信箱，無法寄送' : sentToday(r) ? '今天已寄過（' + when(r.prep_mail_at) + '），不會重複寄' : '';
       var tag = r.prep_done ? '<span class="lx-st ok" style="font-size:12px;padding:2px 8px">✓ 已填寫</span>' : '<span class="lx-st no" style="font-size:12px;padding:2px 8px">● 尚未填寫</span>';
-      return '<label class="lpw-p' + (why ? ' off' : '') + '"><input type="checkbox" data-lpw-pick="' + e(r.lecturer_id) + '"' + (w.pick[r.lecturer_id] && !why ? ' checked' : '') + (why ? ' disabled' : '') + '>' +
-        '<b>' + e(lecOf(r).name || r.name) + '</b>' + tag + (r.prep_mail_at && !why ? '<span class="small muted">上次寄出 ' + e(when(r.prep_mail_at)) + '</span>' : '') +
-        (why ? '<span class="small" style="color:#a32d2d">' + e(why) + '</span>' : '') + '</label>';
+      var sub = why ? '<small style="color:#a32d2d">' + e(why) + '</small>' : r.prep_mail_at ? '<small class="muted">上次寄出 ' + e(when(r.prep_mail_at)) + '</small>' : '';
+      return '<div class="lpw-p' + (why ? ' off' : '') + '"><label class="lpw-pl"><input type="checkbox" data-lpw-pick="' + e(r.lecturer_id) + '"' + (w.pick[r.lecturer_id] && !why ? ' checked' : '') + (why ? ' disabled' : '') + '>' +
+        '<span class="lpw-pi"><span class="lpw-pn"><b>' + e(lecOf(r).name || r.name) + '</b>' + tag + '</span>' + sub + '</span></label>' +
+        '<button class="lpw-v' + (w.cur === r.lecturer_id ? ' on' : '') + '" data-act="lpwView" data-lid="' + e(r.lecturer_id) + '">' + (w.cur === r.lecturer_id ? '預覽中' : '看他的信') + '</button></div>';
     }).join('');
     var scopes = w.only ? '' : '<div class="lpw-sc">' +
       '<button class="lpw-op' + (w.scope === 'todo' ? ' on' : '') + '" data-act="lpwScope" data-v="todo">尚未填寫的講師 <small>' + todo.length + ' 位</small></button>' +
       '<button class="lpw-op' + (w.scope === 'all' ? ' on' : '') + '" data-act="lpwScope" data-v="all">全部講師 <small>' + rows.length + ' 位</small></button></div>';
     return '<div class="lpw" id="lpw" role="region" aria-label="寄課前確認給講師">' +
       '<div class="lpw-h"><b>' + (w.only ? '寄課前確認給這位講師' : '寄課前確認給講師') + '</b><button class="btn sm ghost" data-act="lpwClose" aria-label="關閉">✕</button></div>' +
+      '<div class="lpw-cols"><div class="lpw-l">' +
       scopes + '<div class="lpw-ps">' + people + '</div>' +
-      '<div class="lpw-mail"><div><span class="k">主旨</span>【請填講師課前確認】' + e(c.title) + '</div>' +
-        '<div><span class="k">內容</span>授課日期與地點、「開啟講師專區填寫」按鈕（每位講師自己的專屬連結，填寫後仍可修改、也可上傳講義）</div>' +
-        '<div><span class="k">寄給</span>每位講師一封，只寄給本人，不會副本給其他講師</div></div>' +
+      '<div class="lpw-mail">每位講師一封，只寄給本人，不會副本給其他講師；同一位講師一天只寄一次。右側可逐一查看每位講師收到的信。</div>' +
       (w.msg ? '<div class="lpw-msg">' + w.msg + '</div>' : '') +
       '<div class="lpw-b"><button class="btn" data-act="lpwTest"' + (w.busy || !n ? ' disabled' : '') + '>先寄測試信給我</button>' +
-        '<button class="btn primary" data-act="lpwSend"' + (w.busy || !n ? ' disabled' : '') + '>' + (w.busy ? '處理中…' : n ? '寄給 ' + n + ' 位講師' : '請勾選講師') + '</button></div></div>';
+        '<button class="btn primary" data-act="lpwSend"' + (w.busy || !n ? ' disabled' : '') + '>' + (w.busy ? '處理中…' : n ? '寄給 ' + n + ' 位講師' : '請勾選講師') + '</button></div></div>' +
+      pvHtml() + '</div></div>';
+  }
+
+  // 信件預覽：某位講師實際會收到的信（寄信函式產生，按鈕在預覽中不會動作）
+  function loadPv(lid) {
+    var w = S.lpw; if (!w || !lid || w.pv[lid]) return;
+    w.pv[lid] = { loading: true };
+    A.mailFn({ action: 'lec_preview', course_id: S.detail.course.course_id, lecturer_id: lid }).then(function (r) {
+      if (S.lpw === w) { w.pv[lid] = r; window.renderCourse(); }
+    }, function (er) { if (S.lpw === w) { w.pv[lid] = { err: (er && er.message) || '預覽載入失敗' }; window.renderCourse(); } });
+  }
+  function pvHtml() {
+    var w = S.lpw, p = w.pv[w.cur] || { loading: true };
+    var r = (S.lecDash || []).filter(function (x) { return x.lecturer_id === w.cur; })[0] || {};
+    var name = lecOf(r).name || r.name || '';
+    var body = p.err ? '<div class="lpw-pv-empty" style="color:#a32d2d">' + e(p.err) + '</div>'
+      : p.loading ? '<div class="lpw-pv-empty">預覽載入中…</div>'
+      : '<iframe class="lpw-frame" sandbox="" title="信件預覽" srcdoc="' + e(p.html) + '"></iframe>';
+    return '<div class="lpw-pv"><div class="lpw-pv-h"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6.5h18v11H3z"/><path d="m3.5 7 8.5 6.5L20.5 7"/></svg>' +
+      '<b>信件預覽</b><span>以 ' + e(name) + ' 收到的信為例</span><span style="flex:1"></span>' +
+      (p.html ? '<span class="lpw-tag">' + (p.remind ? '提醒信（之前寄過、尚未填寫）' : '第一次寄') + '</span>' : '') + '</div>' +
+      (p.html ? '<div class="lpw-pv-m"><span>收件者</span><span>' + e(name) + ' 老師' + (p.to ? ' ‹' + e(p.to) + '›' : '（未填信箱）') + '</span><span>主旨</span><b>' + e(p.subject) + '</b></div>' : '') +
+      body + '<div class="lpw-pv-f">預覽中的按鈕不會動作；實際信件的按鈕會連到每位講師自己的專屬連結。</div></div>';
   }
 
   var renderCourse0 = window.renderCourse;
@@ -114,6 +139,7 @@
       case 'lpwOpen': openPanel(''); break;
       case 'lpwOne': openPanel(b.getAttribute('data-lid')); break;
       case 'lpwClose': S.lpw = null; window.renderCourse(); break;
+      case 'lpwView': S.lpw.cur = b.getAttribute('data-lid'); loadPv(S.lpw.cur); window.renderCourse(); break;
       case 'lpwScope': {
         var w = S.lpw, v = b.getAttribute('data-v'); w.scope = v;
         (S.lecDash || []).forEach(function (r) { w.pick[r.lecturer_id] = canSend(r) && (v === 'all' || !r.prep_done); });
@@ -139,11 +165,21 @@
     '.lpw-sc{display:flex;flex-wrap:wrap;gap:8px}' +
     '.lpw-op{min-height:40px;padding:0 14px;border-radius:999px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #c5d6ea;font:inherit;font-size:14px;font-weight:700;color:#2b4a72;cursor:pointer}' +
     '.lpw-op.on{background:#2b6a9b;color:#fff;box-shadow:none}.lpw-op small{font-weight:400;margin-left:4px}' +
-    '.lpw-ps{display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:12px;padding:8px 12px}' +
-    '.lpw-p{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}.lpw-p input{width:18px;height:18px}' +
-    '.lpw-p.off{cursor:default;color:#7a6a58}' +
+    '.lpw-ps{display:flex;flex-direction:column;background:#fff;border-radius:12px;padding:4px 12px}' +
+    '.lpw-p{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px;border-bottom:1px solid #eef3f9;padding:4px 0}.lpw-p:last-child{border-bottom:0}' +
+    '.lpw-pl{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}.lpw-pl input{width:18px;height:18px;flex:none}' +
+    '.lpw-pi{display:flex;flex-direction:column;gap:2px;min-width:0}.lpw-pn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lpw-pi small{font-size:12px}' +
+    '.lpw-p.off .lpw-pl{cursor:default;color:#7a6a58}.lpw-v{flex:none}' +
     '.lpw-mail{font-size:14px;color:#2b4a72;display:flex;flex-direction:column;gap:4px}.lpw-mail .k{display:inline-block;min-width:44px;color:#5b7698;margin-right:6px}' +
     '.lpw-msg{font-size:14px;background:#fff;border-radius:10px;padding:8px 12px;color:#1f6b33}' +
-    '.lpw-b{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}';
+    '.lpw-b{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}' +
+    '.lpw-cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.lpw-l{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:12px}' +
+    '.lpw-v{min-height:34px;padding:0 12px;border-radius:999px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #c5d6ea;color:#2b4a72;font:inherit;font-size:13px;cursor:pointer}.lpw-v.on{background:#2b6a9b;color:#fff;box-shadow:none}' +
+    '.lpw-pv{flex:999 1 480px;min-width:0;background:#fff;border-radius:14px;box-shadow:inset 0 0 0 1px #c5d6ea;overflow:hidden}' +
+    '.lpw-pv-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:#eaf1fa;border-bottom:1px solid #c5d6ea;color:#2b4a72;font-size:13px}.lpw-pv-h b{font-size:14px;color:#1d3d63}' +
+    '.lpw-tag{font-size:12px;padding:2px 10px;border-radius:999px;background:#fff}' +
+    '.lpw-pv-m{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 8px;padding:10px 16px;border-bottom:1px solid #eef3f9;font-size:13px;color:#4a5a6d}.lpw-pv-m b{color:#1c2430}' +
+    '.lpw-frame{display:block;width:100%;height:520px;border:0;background:#f7efe3}.lpw-pv-empty{padding:40px 16px;text-align:center;color:#5b7698;font-size:14px}' +
+    '.lpw-pv-f{padding:8px 14px;font-size:12px;color:#5b7698;border-top:1px solid #eef3f9}';
   document.head.appendChild(css);
 })();
