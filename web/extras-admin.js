@@ -60,6 +60,9 @@
     '.mc{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:600;margin:1px 3px 1px 0;white-space:nowrap;background:#eef6ee;color:#27500a}',
     '.mc.q{background:#e6f1fb;color:#0c447c}.mc.h{background:#f2f0ec;color:#6b6257}.mc.f{background:#fdecea;color:#b3261e}.mc.n{background:#efeaf9;color:#5b3fa8}',
     '.rg2 tr.mfail td{background:#fff5f4}',
+    '.rg2 tr.rg2-grp td{background:#f3efe8;padding:10px 14px;border-top:2px solid #e2d5c2}.rg2 tr.rg2-grp.doctor td{background:#e8f0fa}.rg2 tr.rg2-grp.medical td{background:#eaf4e4}.rg2 tr.rg2-grp.un td{background:#fbf0de}' +
+    '.rg2 tr.rg2-grp b{font-size:15px;margin-right:10px}.rg2 tr.rg2-grp span{margin-right:14px;font-size:13px}.rg2 tr.rg2-grp .s{color:#6b6257}' +
+    '.rg2 .rg2-no{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;margin-right:6px;border-radius:999px;background:#efe9e1;font-style:normal;font-size:11px;font-weight:700;color:#5c4a3a;vertical-align:2px}',
     '.rg2 .acts{white-space:nowrap;text-align:right}.rg2 .acts .btn{background:#fff;border:1px solid var(--line)}',
     '.rg2 .lnk-x{all:unset;cursor:pointer;color:#b3261e;font-size:13px;margin-left:10px;opacity:.75}.rg2 .lnk-x:hover{opacity:1;text-decoration:underline}',
     // 寄信設定
@@ -336,6 +339,24 @@
     bar = window.approveAskHtml(c) + bar;
     var kp = function (label, v, act) { return '<button class="rg2-k' + (fs === act ? ' on' : '') + '" data-act="regStQuick" data-v="' + act + '"><span class="l">' + label + '</span><b>' + v + '<small>人</small></b></button>'; };
     var failed = function (r) { return (r.mails || []).some(function (m) { return m.status === 'failed'; }); };
+    // 有醫師／醫事分流名額的課：名單依職類分組，組內依報名先後排序並編號
+    var quota = c.audience_rule && c.audience_rule.quota, byPool = !!quota;
+    var poolOf = function (job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; };
+    var cols = 8 + (showUnit ? 1 : 0) + (showGroup ? 1 : 0) + (preOn ? 1 : 0);
+    var grouped = function (list, row) {
+      if (!byPool || S.regByPool === false) return list.map(function (r) { return row(r, 0); }).join('');
+      var byTime = list.slice().sort(function (a, b) { return String(a.created_at) < String(b.created_at) ? -1 : String(a.created_at) > String(b.created_at) ? 1 : 0; });
+      return [['doctor', '醫師'], ['medical', '醫事'], ['', '未分類']].map(function (g) {
+        var part = byTime.filter(function (r) { return poolOf(r.job_category) === g[0]; });
+        if (!part.length) return '';
+        var reg = part.filter(function (r) { return r.status === 'registered' || r.status === 'pending'; }).length, wl = part.filter(function (r) { return r.status === 'waitlisted'; }).length;
+        var cap = g[0] && quota ? Number(quota[g[0]]) || 0 : 0;
+        var sum = (g[0] ? '已報名 ' + reg + (cap ? ' / 名額 ' + cap : '') : '名冊判斷不出職類，請點「修改」選好職類') + (wl ? '・候補 ' + wl : '');
+        var k = 0;
+        return '<tr class="rg2-grp ' + (g[0] || 'un') + '"><td colspan="' + cols + '"><b>' + g[1] + '</b><span>' + part.length + ' 人</span><span class="s">' + sum + '</span><span class="s">依報名先後排序</span></td></tr>' +
+          part.map(function (r) { return row(r, r.status === 'cancelled' ? 0 : ++k); }).join('');
+      }).join('');
+    };
     return window.regForm() + window.importCard() +
       '<div class="rg2-top">' + nowCard(c, all) + kp('待審核', n('pending'), 'pending') + kp('候補', n('waitlisted'), 'waitlisted') + kp('已取消', n('cancelled'), 'cancelled') + '</div>' +
       (preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>課前確認單</h2>' + (S.detail.links.preconfirm ? '<button class="btn sm" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') + '</div>' + window.preStrip(all, preOn) + '</div>' : '') +
@@ -348,17 +369,18 @@
         '<select id="reg-st" style="max-width:140px"><option value="">全部狀態</option>' + Object.keys(window.REG_STATUS).map(function (k) {
           return '<option value="' + k + '"' + (fs === k ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
         '<span class="small muted">' + rows.length + ' 筆</span>' +
+        (byPool ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpByPool"' + (S.regByPool !== false ? ' checked' : '') + '>依醫師／醫事分組（依報名先後）</label>' : '') +
         (!fs && n('cancelled') ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpShowCx"' + (S.regShowCx ? ' checked' : '') + '>顯示已取消（' + n('cancelled') + '）</label>' : '') +
         '</div>' + bar +
       (rows.length ? '<div class="table-wrap"><table class="reg-table rg2"><thead><tr>' +
         '<th class="ck"><input type="checkbox" id="reg-all" aria-label="全選"' + (allOn ? ' checked' : '') + (pickable.length ? '' : ' disabled') + '></th>' +
         '<th>姓名</th><th>單位・職類</th><th>信箱</th>' + (showUnit ? '<th>單元</th>' : '') + (showGroup ? '<th>組別</th>' : '') + '<th>報名狀態</th>' + (preOn ? '<th>課前確認</th>' : '') + '<th>通知信</th><th>報名時間</th><th></th></tr></thead><tbody>' +
-        rows.map(function (r) {
+        grouped(rows, function (r, no) {
           var off = r.status === 'cancelled', stx = r.status === 'waitlisted' ? '候補 ' + r.waitlist_no : window.REG_STATUS[r.status] || r.status;
           var cls = off ? 'muted' : sel[r.reg_id] ? 'on' : failed(r) ? 'mfail' : '';
           return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' +
             '<td class="ck">' + (off ? '' : '<input type="checkbox" class="reg-ck" value="' + e(r.reg_id) + '" aria-label="勾選 ' + e(r.name) + '"' + (sel[r.reg_id] ? ' checked' : '') + '>') + '</td>' +
-            '<td class="who nw"><b>' + e(r.name) + '</b><span>' + e(r.emp_id) + '</span></td>' +
+            '<td class="who nw"><b>' + (no ? '<i class="rg2-no" title="報名順序">' + no + '</i>' : '') + e(r.name) + '</b><span>' + e(r.emp_id) + '</span></td>' +
             '<td class="uj"><b>' + e(r.unit || '—') + '</b><span>' + e(String(r.job_category || '').replace(/（.*）$/, '')) + '</span></td>' +
             '<td class="em">' + e(r.email) + window.staffTag(r) + (r.alt_email ? '<div class="small muted">個人：' + e(r.alt_email) + '</div>' : '') + '</td>' +
             (showUnit ? '<td class="nw">' + e(window.regUnits(r)) + '</td>' : '') + (showGroup ? '<td class="nw">' + e(r.group_no || '—') + '</td>' : '') +
@@ -368,7 +390,7 @@
             '<td class="acts">' + (r.status === 'pending' ? '<button class="btn sm primary" data-act="regApprove" data-id="' + e(r.reg_id) + '">核准</button> ' : '') +
               '<button class="btn sm" data-act="regEdit" data-id="' + e(r.reg_id) + '">修改</button>' +
               (!off ? '<button class="lnk-x" data-act="regCancel" data-id="' + e(r.reg_id) + '">取消</button>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : '<div class="empty">' + (all.length ? '沒有符合的報名' : '還沒有人報名') + '</div>') + '</div>' +
+        }) + '</tbody></table></div>' : '<div class="empty">' + (all.length ? '沒有符合的報名' : '還沒有人報名') + '</div>') + '</div>' +
       window.noticeCard(selRows);
   };
   // 即時更新：在「學員報名」分頁時每 15 秒重新讀取名單；有新報名就更新人數卡
@@ -1663,6 +1685,7 @@
       return;
     }
     if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }
+    if (act === 'wcpByPool') { S.regByPool = S.regByPool === false; window.renderCourse(); return; }
     if (act === 'wcpCsvSel') {
       API.api_exportRegs('', S.detail.course.course_id).then(function (r) {
         var keep = {}, rows = r.csv.replace(/^﻿/, '').split('\r\n');
