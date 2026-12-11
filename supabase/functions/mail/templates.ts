@@ -377,6 +377,74 @@ function renderConfirm(d: MailData, links: Links, opts: { test?: boolean; editab
   return { subject, html };
 }
 
+// 課前確認單（出席確認）：與報名確認信同一套海報配色；兩顆按鈕直接帶入「會出席／無法出席」
+export function renderPreconfirm(d: MailData, links: Links, opts: { test?: boolean; editable?: boolean }): { subject: string; html: string } {
+  const ct = confirmContent(d), th = CONFIRM_THEMES[ct.theme] || CONFIRM_THEMES.navy;
+  const MAIN = th.main, MAIN2 = th.main2, GOLD = th.gold, BTN = th.btn, BG = th.bg;
+  const pre: any = (d.course as any).pre || {}, remind = !!d.remind;
+  const due = String((remind ? pre.due2_txt : pre.due_txt) || ''), autoWl = !!pre.auto_wl, remindOn = pre.remind !== false;
+  const s0 = d.sessions[0] || {};
+  const firstDay = s0.date ? dateText(s0.date) : '';
+  const subject = (opts.test ? '【測試】' : '') + (remind ? '【提醒回覆】' : '【出席確認】') + d.course.title + (firstDay ? ` ${firstDay}` : '') + ' 請回覆是否出席';
+  const hl = (x: string) => `<span style="background:#fff1b8;color:#3a2600;padding:0 4px;border-radius:4px">${esc(x)}</span>`;
+  const lead = remind
+    ? `目前還沒有收到您的出席回覆。請在 ${hl(due)} 前按下方按鈕回覆，這是最後一次提醒，約 10 秒。`
+    : `課程${firstDay ? '將於 ' + esc(firstDay) + ' ' : '即將'}上課。為了準備座位與講義，請${due ? '在 ' + hl(due) + ' 前' : '儘早'}回覆是否出席，按下方按鈕即可，約 10 秒。`;
+  const row = (icon: string, html: string, big = false, last = false) =>
+    `<tr><td width="44" valign="top" style="padding:${big ? '14px' : '10px'} 0 ${big ? '12px' : '10px'} 18px;font-size:${big ? '24px' : '19px'};line-height:1.2">${icon}</td>` +
+    `<td style="padding:${big ? '14px' : '10px'} 18px ${big ? '12px' : '10px'} 8px;font-family:${FONT};font-size:${big ? '22px' : '15px'};font-weight:bold;line-height:1.6;color:#1f2a44;${last ? '' : 'border-bottom:1px solid #e8ecf4'}">${html}</td></tr>`;
+  const sessions = d.sessions.length ? d.sessions : [{}];
+  const rows: string[] = [sessions.map((x, i) => row(i === 0 ? '📅' : '&nbsp;',
+    `<b style="color:${MAIN}">${esc(dateText(x.date))}</b>${timeText(x) ? `　<b style="color:${MAIN}">${esc(timeText(x))}</b>` : ''}` +
+    (x.title && x.title !== d.course.title ? `<br><span style="font-size:14px;color:#55607a">${esc(x.title)}</span>` : ''), true)).join('')];
+  if (ct.checkin) rows.push(row('🕗', '報到時間：' + esc(ct.checkin)));
+  const venue = venueOf(d);
+  if (venue) rows.push(row('📍', `地點：${esc(venue)}`));
+  rows[rows.length - 1] = rows[rows.length - 1].replace(';border-bottom:1px solid #e8ecf4', '');
+  const base = links.preconfirm || links.my, join = base.indexOf('?') >= 0 ? '&' : '?';
+  const btns = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${BTN}" style="background:${BTN};border-radius:999px">` +
+    `<a href="${esc(base + join + 'a=yes')}" target="_blank" style="display:block;text-align:center;padding:15px 34px;font-family:${FONT};font-size:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px">✅ 我會出席 ›</a></td></tr></table>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:10px"><tr><td align="center" bgcolor="#ffffff" style="background:#ffffff;border:1.5px solid #d9a3a3;border-radius:999px">` +
+    `<a href="${esc(base + join + 'a=no')}" target="_blank" style="display:block;text-align:center;padding:12px 34px;font-family:${FONT};font-size:17px;font-weight:bold;color:#a32d2d;text-decoration:none;border-radius:999px">無法出席 ›</a></td></tr></table>` +
+    `<div style="margin-top:8px;font-family:${FONT};font-size:13px;font-weight:bold;color:#55607a;text-align:center">按下按鈕會開啟回覆頁確認，不用再輸入員工代號；回覆期限前都可以修改。</div>`;
+  const prepLines = ct.prep.split('\n').map((x) => x.trim()).filter(Boolean).map((ln) => {
+    const m = ln.match(/^(\S{1,3})\s+(.+)$/u), isIcon = m && !/[\p{L}\p{N}]/u.test(m[1]);
+    const rest = isIcon ? m![2] : ln, [title, ...more] = rest.split(/[｜|]/), dsc = more.join('｜').trim();
+    return (isIcon ? m![1] + ' ' : '• ') + esc(title.trim()) + (dsc ? `（${esc(dsc)}）` : '');
+  });
+  const prep = prepLines.length ? `<tr><td style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff6e0" style="background:#fff6e0;border-radius:14px"><tr><td style="padding:12px 16px;font-family:${FONT};font-size:15px;line-height:1.75;color:#3a2a10">` +
+    `<div style="font-weight:bold;margin-bottom:4px">🧳 上課前提醒</div><div style="font-weight:bold">${prepLines.join('<br>')}</div></td></tr></table></td></tr>` : '';
+  const line = ct.line_url ? `<tr><td style="padding:18px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #dfe5f0;border-radius:14px"><tr>` +
+    `<td style="padding:12px 16px;font-family:${FONT};font-size:15px;font-weight:bold;color:#1f2a44">💬 還沒加入 AI 共學 LINE 群組？課前就能先交流問題。</td>` +
+    `<td align="right" style="padding:12px 16px 12px 0;white-space:nowrap"><a href="${esc(ct.line_url)}" target="_blank" style="display:inline-block;padding:7px 18px;border-radius:999px;background:#06c755;font-family:${FONT};font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none">加入 LINE 群組 ›</a></td></tr></table></td></tr>` : '';
+  const notes = [
+    autoWl ? '選「無法出席」送出後，系統會取消您的報名，名額自動轉給候補的同仁。' : '選「無法出席」後，承辦人會協助取消報名，並把名額通知候補的同仁。',
+    !remind && remindOn ? '期限前未回覆，系統會再寄一次提醒，最後回覆期限為隔日 17:00。' : '',
+    '如有問題，請聯絡教學部 師資培育中心。',
+  ].filter(Boolean).map((x) => '• ' + x).join('<br>');
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${esc(subject)}</title>` +
+    `<style>:root{color-scheme:light only;supported-color-schemes:light only}</style></head><body style="margin:0;padding:0;background:${BG}">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BG}" style="background:${BG}"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">` +
+    (opts.test ? `<tr><td style="padding:0 0 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e3eef8" style="background:#e3eef8;border-radius:10px"><tr><td style="padding:10px 16px;font-family:${FONT};font-size:14px;color:#2b6a9b">這是測試信，只寄給承辦人；學員收到的信內容相同（姓名換成本人，按鈕會直接登記本人的回覆）。測試信的按鈕需要輸入員工代號與姓名。</td></tr></table></td></tr>` : '') +
+    `<tr><td bgcolor="${MAIN}" style="background:${MAIN};background-image:linear-gradient(135deg,${MAIN} 0%,${MAIN2} 100%);border-radius:18px 18px 0 0;padding:24px 28px 26px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${GOLD}" style="background:${GOLD};border-radius:999px;padding:5px 16px;font-family:${FONT};font-size:14px;font-weight:bold;color:#3a2600;white-space:nowrap">${remind ? '⏰ 提醒回覆' : '🙋 出席確認'}</td>` +
+    `<td style="padding:0 0 0 12px;font-family:${FONT};font-size:20px;line-height:1.3;font-weight:bold;color:${GOLD}">${esc(d.course.title)}</td></tr></table>` +
+    `<p style="margin:14px 0 2px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:#ffffff">${esc(d.name)} 您好：</p>` +
+    `<p style="margin:0;font-family:${FONT};font-size:16px;font-weight:bold;line-height:1.7;color:#e8f6f3">${lead}</p></td></tr>` +
+    `<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 18px 18px;padding:22px 24px;border:1px solid #dfe5f0;border-top:0">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">` +
+    `<tr><td style="padding:0 0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbfcff" style="background:#fbfcff;border:1px solid #dfe5f0;border-radius:14px">${rows.join('')}</table></td></tr>` +
+    `<tr><td>${btns}</td></tr>` + prep + line +
+    `<tr><td style="padding:18px 0 0;font-family:${FONT};font-size:15px;font-weight:bold;color:${MAIN}">回覆須知</td></tr>` +
+    `<tr><td style="padding:4px 0 0;font-family:${FONT};font-size:14px;font-weight:bold;line-height:1.8;color:#3d4660">${notes}</td></tr>` +
+    `<tr><td style="padding:16px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#55607a">—<br>教學部 師資培育中心</td></tr></table></td></tr>` +
+    `<tr><td style="padding:12px 6px 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#7a8499">此信由課程報名系統自動寄出。${/[?&]tok=/.test(base) ? '按鈕連結 3 天內點開免登入，限本人使用，請勿轉寄。' : ''}</td></tr>` +
+    `</table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
 // 報名成功／轉正取信：這門課專用的提醒（例：課前線上課程連結）
 function regNote(d: MailData): string {
   const n = String(((d.course as any).mail_content || {}).reg_ok_note || '').trim();
@@ -388,6 +456,7 @@ export function render(d: MailData, links: Links, opts: { test?: boolean; editab
   if (d.kind === 'invite') return renderInvite(d, links, opts);
   if (d.kind === 'lec_prep') return renderLecPrep(d, links, opts);
   if (d.kind === 'reg_confirm') return renderConfirm(d, links, opts);
+  if (d.kind === 'preconfirm' && (d.course as any).pre) return renderPreconfirm(d, links, opts);
   const t = `「${esc(d.course.title)}」`;
   let lead = '', note = '', showSchedule = true, extraHtml = '';
   const btns: string[] = [];

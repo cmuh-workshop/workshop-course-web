@@ -359,7 +359,7 @@
     };
     return window.regForm() + window.importCard() +
       '<div class="rg2-top">' + nowCard(c, all) + kp('待審核', n('pending'), 'pending') + kp('候補', n('waitlisted'), 'waitlisted') + kp('已取消', n('cancelled'), 'cancelled') + '</div>' +
-      (preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>課前確認單</h2>' + (S.detail.links.preconfirm ? '<button class="btn sm" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') + '</div>' + window.preStrip(all, preOn) + '</div>' : '') +
+      (window.pcwPanel ? window.pcwPanel(c, all) : preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>課前確認單</h2>' + (S.detail.links.preconfirm ? '<button class="btn sm" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') + '</div>' + window.preStrip(all, preOn) + '</div>' : '') +
       '<div class="card stack"><div class="row" style="justify-content:space-between">' +
         '<h2>報名名單</h2>' +
         '<div class="row">' + (n('pending') ? '<button class="btn sm primary" data-act="regApproveAll">核准全部待審核（' + n('pending') + '）</button>' : '') +

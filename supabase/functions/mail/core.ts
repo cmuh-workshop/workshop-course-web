@@ -178,6 +178,15 @@ export async function confirmPreview(d: Deps, courseId: string, editable = false
   return { subject, html, content: x.course.confirm_mail || {}, theme: confirmTheme(data) };
 }
 
+// 課前確認單（出席確認）預覽：示範姓名、按鈕不帶通行碼；remind＝逾期提醒那封
+export async function prePreview(d: Deps, courseId: string, remind = false): Promise<{ subject: string; html: string }> {
+  const x = await d.db('wcp_confirm_preview', [courseId]);
+  if (!x || !x.course) throw new MailError('找不到這門課', true);
+  const data: MailData = { kind: 'preconfirm', name: '○○○', course: x.course, sessions: x.sessions || [], remind } as MailData;
+  const links: any = { ...linksFor(d, courseId), preconfirm: d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(courseId) };
+  return render(data, links, {});
+}
+
 // 依佇列資料組成一封信（測試信用示範資料）
 export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string; replyTo?: string }> {
   // 測試信的 extra 在資料庫裡可能存成 JSON 文字（排入時以文字參數傳入），先轉回物件
@@ -215,7 +224,8 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   if ((m.kind === 'survey' || m.kind === 'survey_nag') && (m.status !== 'registered' || m.survey_done)) {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.survey_done ? '已填寫問卷，不需寄出' : '報名已取消，不需寄出' };
   }
-  if (m.kind === 'preconfirm' && (m.status !== 'registered' || m.pre_done || m.started)) {
+  if (m.kind === 'preconfirm' && !m.reg_id && m.extra?.test !== true) return { to: m.to_email, cc: '', subject: '', html: '', skip: '找不到報名紀錄' };
+  if (m.kind === 'preconfirm' && m.reg_id && (m.status !== 'registered' || m.pre_done || m.started)) {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.pre_done ? '已填寫課前確認單，不需寄出' : m.started ? '課程已開始，不需寄出' : '報名已取消，不需寄出' };
   }
   if (m.kind === 'waitlist' && m.status !== 'waitlisted') {
@@ -228,12 +238,13 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     waitlist_no: m.extra?.waitlist_no ?? m.waitlist_no, reason: m.extra?.reason, by_admin: !!m.extra?.by_admin,
     days: m.extra?.days === 0 || m.extra?.days === '0' ? 0 : Number(m.extra?.days) || 3, notice: m.kind === 'notice' ? { subject: String(m.extra?.subject || ''), body: String(m.extra?.body || ''), raw: !!m.extra?.raw } : undefined,
     due: m.extra?.due ? String(m.extra.due) : undefined,
-    remind: m.kind === 'lec_prep' ? !!m.extra?.remind : undefined,
+    remind: m.kind === 'lec_prep' || m.kind === 'preconfirm' ? !!m.extra?.remind : undefined,
     lecMail: m.kind === 'lec_prep' ? (m.course?.lec_mail || null) : undefined,
   };
   const withIcs = (m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder' || m.kind === 'reg_confirm') && !!m.reg_id;
   const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
   if (m.extra?.session_id) links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(m.extra.session_id);
+  if (m.kind === 'preconfirm' && !m.reg_id) links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(m.course.course_id);
   if (m.kind === 'thanks' || m.kind === 'lec_prep') links.lecturer = d.env.site + 'lecturer.html?cid=' + encodeURIComponent(m.course.course_id) + '&key=' + encodeURIComponent(String(m.extra?.key || ''));
   if (m.kind !== 'cancelled' && m.reg_id) {
     // 一鍵登入：3 天內有效、只能用一次（資料庫只存雜湊）
@@ -246,10 +257,10 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
       links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(m.course.course_id) + '&tok=' + t2;
     }
   }
-  const { subject, html } = render(data, links, { test: (m.kind === 'lec_prep' || m.kind === 'reg_confirm') && m.extra?.test === true });
+  const { subject, html } = render(data, links, { test: (m.kind === 'lec_prep' || m.kind === 'reg_confirm' || m.kind === 'preconfirm') && m.extra?.test === true });
   const att = withIcs && data.sessions.some((s) => s.date)
     ? { name: 'course.ics', type: 'text/calendar', text: buildIcs(m.reg_id, data.course, data.sessions, d.env.site + 'my.html') } : undefined;
-  return { to: m.to_email, cc: String(m.alt_email || ((m.kind === 'lec_prep' || m.kind === 'reg_confirm') && m.extra?.test ? m.extra?.cc : '') || '').toLowerCase(), subject, html, att };
+  return { to: m.to_email, cc: String(m.alt_email || ((m.kind === 'lec_prep' || m.kind === 'reg_confirm' || m.kind === 'preconfirm') && m.extra?.test ? m.extra?.cc : '') || '').toLowerCase(), subject, html, att };
 }
 
 // 開課通知／報名提醒：寄給還沒報名的人；「立即報名」按鈕帶一次性通行碼（報名截止前有效）

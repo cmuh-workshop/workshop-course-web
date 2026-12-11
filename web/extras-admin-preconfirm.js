@@ -1,0 +1,252 @@
+// 學員課前確認單（出席確認）設定面板（12/11 設計稿）：放在「學員報名」分頁，取代原本的課前確認單卡片
+// - 最上方：自動寄送開關、預覽信件、先寄測試信給我、立即寄出（還沒寄過的正取學員）
+// - 時間軸：寄出 → 回覆期限 → 寄提醒 → 最後期限 → 上課（設定一改就跟著變）
+// - 四格設定：①寄出時間（自動／開課前 7、5、3 天 09:00）②回覆期限 ③逾期提醒（隔日 17:00，只寄一次）④無法出席時自動候補
+// - 回覆狀況：會出席／無法出席／未回覆；無法出席的人可「取消並遞補候補」或「先保留」
+// 會寄信或取消報名的操作都先出現確認提示（內建瀏覽器會自動取消 confirm()，所以用畫面上的兩段式確認）
+(function () {
+  'use strict';
+  var A = window.WCP_ADMIN;
+  if (!A || !window.st) return;
+  var S = window.st;
+  function e(s) { return window.esc(s); }
+  function rpc(fn, args) { return A.rpc(fn, args || {}); }
+  function rerender() { if (S.detail && S.tab === 'regs') window.renderCourse(); else if (S.detail) window.renderCourse(); }
+
+  function state() {
+    var cid = S.detail.course.course_id;
+    if (!S.pcw || S.pcw.cid !== cid) { S.pcw = { cid: cid, info: null, err: '', busy: '', ask: '', msg: '', pv: null, pvKind: 'first' }; load(); }
+    return S.pcw;
+  }
+  function load() {
+    var w = S.pcw;
+    rpc('admin_pre_info', { p_course: w.cid }).then(function (r) {
+      if (S.pcw === w) { w.info = r; w.err = ''; rerender(); }
+    }, function (er) { if (S.pcw === w) { w.err = (er && er.message) || '載入失敗'; rerender(); } });
+  }
+  function save(p, okMsg) {
+    var w = S.pcw; if (w.busy) return;
+    w.busy = 'cfg'; w.ask = ''; rerender();
+    rpc('admin_pre_cfg_set', { p_course: w.cid, p: p }).then(function (r) {
+      w.busy = ''; w.info = r; if (w.pv) loadPv(w.pvKind);
+      if (okMsg) window.toast(okMsg);
+      if ('on' in p) { S.detail.course.preconfirm_on = p.on; if (window.loadRegs) window.loadRegs(); }
+      rerender();
+    }, function (er) { w.busy = ''; rerender(); window.showError(er); });
+  }
+  function loadPv(kind) {
+    var w = S.pcw; w.pvKind = kind || 'first'; w.pv = { loading: true }; rerender();
+    A.mailFn({ action: 'pre_preview', course_id: w.cid, remind: w.pvKind === 'remind' }).then(function (r) {
+      if (S.pcw === w) { w.pv = r; rerender(); }
+    }, function (er) { if (S.pcw === w) { w.pv = { err: (er && er.message) || '預覽載入失敗' }; rerender(); } });
+  }
+  function send(test) {
+    var w = S.pcw; if (w.busy) return;
+    w.busy = test ? 'test' : 'send'; w.ask = ''; w.msg = ''; rerender();
+    rpc('admin_pre_send', { p_course: w.cid, p_test: !!test }).then(function (r) {
+      w.busy = '';
+      if (test) w.msg = '✓ 測試信已寄到 ' + e(r.to) + (r.cc ? '、' + e(r.cc.split(',').join('、')) : '') + '，約 1 分鐘內收到（主旨開頭為【測試】）。';
+      else window.toast('已排入 ' + r.queued + ' 封課前確認單，約 1 分鐘內寄出');
+      load();
+    }, function (er) { w.busy = ''; rerender(); window.showError(er); });
+  }
+  function cancelReg(reg) {
+    var w = S.pcw; if (w.busy) return;
+    w.busy = 'cx:' + reg; rerender();
+    rpc('admin_cancel_registration', { p_reg: reg, p_reason: '課前確認單回覆無法出席' }).then(function (r) {
+      w.busy = ''; w.ask = '';
+      if (!r || r.ok === false) { window.showError({ message: (r && r.message) || '取消失敗' }); rerender(); return; }
+      window.toast(r.promoted_reg_id ? '已取消報名，候補第 1 位已轉正取並會收到通知信' : '已取消報名（目前沒有候補可遞補）');
+      load(); if (window.loadRegs) window.loadRegs();
+    }, function (er) { w.busy = ''; rerender(); window.showError(er); });
+  }
+  function keep(reg, on) {
+    var w = S.pcw;
+    rpc('admin_pre_keep', { p_reg: reg, p_keep: on }).then(function () { load(); }, function (er) { window.showError(er); });
+  }
+
+  function sw(act, on, label, extra) {
+    return '<button class="pcw-sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-act="' + act + '"' + (extra || '') + '>' + label + '<span class="trk"><i></i></span></button>';
+  }
+  function offHtml() {
+    var w = S.pcw;
+    return '<div class="card pcw pcw-off"><div class="pcw-head"><h2>學員課前確認單（出席確認）</h2><span class="pcw-chip">尚未開啟</span><span style="flex:1"></span>' +
+      '<button class="btn primary" data-act="pcwOn"' + (w.busy ? ' disabled' : '') + '>開啟課前確認單</button></div>' +
+      '<p class="pcw-note">開啟後會先設為「手動寄出」，不會馬上寄信；確認設定、看過測試信後，再按「立即寄出」或打開自動寄出。</p></div>';
+  }
+
+  window.pcwPanel = function (c) {
+    if (!S.detail) return '';
+    var w = state(), I = w.info;
+    if (w.err) return '<div class="card pcw"><div class="pcw-note" style="color:#a32d2d">課前確認單設定載入失敗：' + e(w.err) + '</div></div>';
+    if (!I) return '<div class="card pcw"><div class="pcw-note">課前確認單設定載入中…</div></div>';
+    var g = I.cfg, st = I.stats || {};
+    if (!g.on) return offHtml();
+    var busy = !!w.busy, unsent = Number(st.unsent) || 0;
+    // 頂列
+    var head = '<div class="pcw-head"><h2>學員課前確認單（出席確認）</h2>' +
+      '<button class="pcw-auto' + (g.auto ? ' on' : '') + '" role="switch" aria-checked="' + g.auto + '" data-act="pcwAuto"' + (busy || g.started ? ' disabled' : '') + '>' +
+        (g.auto ? '自動寄送：開啟' : '自動寄送：關閉（手動）') + '<span class="trk"><i></i></span></button>' +
+      '<span style="flex:1"></span>' +
+      '<button class="pcw-lb blue" data-act="pcwPv">👁 預覽信件</button>' +
+      '<button class="pcw-lb green" data-act="pcwTest"' + (busy || !I.mail_ready ? ' disabled' : '') + '>' + (w.busy === 'test' ? '寄送中…' : '✉ 先寄測試信給我') + '</button>' +
+      '<button class="btn primary pcw-go" data-act="pcwAsk" data-v="send"' + (busy || !unsent || g.started || !I.mail_ready ? ' disabled' : '') + '>' +
+        (w.busy === 'send' ? '排入中…' : unsent ? '立即寄出（' + unsent + ' 位未寄）' : '立即寄出（都已寄出）') + '</button></div>';
+    var asks = '';
+    if (w.ask === 'send') asks = '<div class="pcw-ask">確定現在寄出課前確認單給 <b>' + unsent + '</b> 位還沒寄過、還沒回覆的正取學員？一人一封，信裡有「我會出席／無法出席」按鈕。' +
+      '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwSend">確定寄出</button></div></div>';
+    if (w.ask === 'auto') asks = '<div class="pcw-ask">預定寄出時間 ' + e(g.send_txt) + ' 已經過了，打開自動寄出後，<b>下一次排程（每小時 17 分）就會寄給 ' + unsent + ' 位</b>還沒寄過的正取學員。確定打開？' +
+      '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwAutoOk">確定打開自動寄出</button></div></div>';
+    if (!I.mail_ready) asks += '<div class="pcw-ask">寄信功能還沒開始，請先到通知中心「寄件設定」連結院內信箱。</div>';
+    if (w.msg) asks += '<div class="pcw-msg">' + w.msg + '</div>';
+    // 時間軸
+    var steps = [
+      { when: g.auto ? g.send_txt : '手動寄出', what: g.auto ? '自動寄出課前確認單' : '按「立即寄出」', on: true },
+      { when: g.due_txt, what: '回覆期限', on: true },
+      { when: g.remind ? g.due_txt + ' 後' : '—', what: g.remind ? '寄提醒給未回覆者' : '不自動提醒', on: g.remind },
+      { when: g.remind ? g.due2_txt : '—', what: '最後回覆期限', on: g.remind },
+      { when: g.first_txt, what: '上課', on: true, last: true }
+    ];
+    var tl = '<div class="pcw-tl">' + steps.map(function (s, i) {
+      return '<div class="st' + (s.on ? '' : ' dim') + (s.last ? ' last' : '') + '"><span class="dot">' + (i + 1) + '</span><b>' + e(s.when) + '</b><span>' + e(s.what) + '</span></div>';
+    }).join('') + '</div>';
+    // 四格
+    var card = function (title, sw0, body) { return '<div class="pcw-c"><div class="pcw-ch"><b>' + title + '</b>' + (sw0 || '') + '</div><div class="pcw-cb">' + body + '</div></div>'; };
+    var dsel = '<select id="pcw-days" data-act="pcwDays"' + (busy ? ' disabled' : '') + '>' + [7, 5, 3].map(function (d) { return '<option value="' + d + '"' + (g.days === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>';
+    var c1 = card('① 寄出時間', sw('pcwAuto', g.auto, '自動寄出', busy || g.started ? ' disabled' : ''),
+      '<div class="pcw-line">開課前 ' + dsel + ' 天的 09:00 寄給尚未回覆的正取學員</div>' +
+      '<div class="pcw-sub">' + (g.auto ? (g.send_past ? '預定時間 ' + e(g.send_txt) + ' 已過，排程每小時會補寄給還沒寄過的人；之後才報名的人，報名當天會補寄。' : '預計 ' + e(g.send_txt) + ' 寄出；之後才報名的人，報名當天會補寄。')
+        : '自動寄出已關閉，請按上方「立即寄出」。目前已寄 ' + (st.sent || 0) + ' 位、未寄 ' + unsent + ' 位。') + '</div>');
+    var c2 = card('② 回覆期限', '',
+      '<div class="pcw-line">期限 <input type="datetime-local" id="pcw-due" value="' + e(g.due_at) + '"' + (busy ? ' disabled' : '') + '>' +
+        '<button class="btn sm" data-act="pcwDue"' + (busy ? ' disabled' : '') + '>儲存</button>' + (g.due_set ? '<button class="btn sm ghost" data-act="pcwDueReset"' + (busy ? ' disabled' : '') + '>用預設</button>' : '') + '</div>' +
+      '<div class="pcw-sub">信裡會寫「請在 ' + e(g.due_txt) + ' 前回覆」；預設為上課前 4 天 17:00。</div>');
+    var c3 = card('③ 逾期提醒', sw('pcwRemind', g.remind, '自動提醒', busy ? ' disabled' : ''),
+      '<div class="pcw-line">' + (g.remind ? '期限過後，寄提醒給未回覆的人，新期限為隔日 17:00（' + e(g.due2_txt) + '）。' : '不自動提醒；未回覆的人只在報名名單上標示「未填」。') + '</div>' +
+      '<div class="pcw-sub">已回覆的人不會收到；提醒只寄一次。' + (st.reminded ? '已寄提醒 ' + st.reminded + ' 位。' : '') + '</div>');
+    var c4 = card('④ 回覆「無法出席」時', sw('pcwWl', g.auto_wl, '自動候補', busy ? ' disabled' : ''),
+      '<div class="pcw-line"><b>' + (g.auto_wl ? '自動取消報名並遞補候補' : '只記錄，由承辦人處理') + '</b></div>' +
+      '<div class="pcw-sub">' + (g.auto_wl ? '學員回覆無法出席時，系統自動取消報名，候補第 1 位轉正取並收到通知。' : '回覆會列在下方「無法出席・待處理」，由你按「取消並遞補候補」或「先保留」。') +
+        '（目前候補 ' + (I.waitlisted || 0) + ' 位）</div>', g.auto_wl);
+    var grid = '<div class="pcw-grid">' + c1 + c2 + c3 + c4.replace('class="pcw-c"', 'class="pcw-c' + (g.auto_wl ? ' warm' : '') + '"') + '</div>';
+    // 預覽
+    var pv = '';
+    if (w.pv) {
+      var P = w.pv;
+      pv = '<div class="pcw-pv"><div class="pcw-pvh"><b>信件預覽</b>' +
+        '<button class="btn sm' + (w.pvKind === 'first' ? ' on' : '') + '" data-act="pcwPvK" data-v="first">出席確認信</button>' +
+        '<button class="btn sm' + (w.pvKind === 'remind' ? ' on' : '') + '" data-act="pcwPvK" data-v="remind">逾期提醒信</button>' +
+        (P.subject ? '<span class="small muted">主旨：' + e(P.subject) + '</span>' : '') + '<span style="flex:1"></span><button class="btn sm" data-act="pcwPvX">收起</button></div>' +
+        (P.loading ? '<div class="pcw-note">預覽載入中…</div>' : P.err ? '<div class="pcw-note" style="color:#a32d2d">' + e(P.err) + '</div>'
+          : '<iframe class="pcw-frame" sandbox="" title="課前確認單信件預覽" srcdoc="' + e(P.html) + '"></iframe>') +
+        '<div class="pcw-sub" style="padding:8px 14px">姓名以 ○○○ 代替；配色、報到時間、上課前提醒、LINE 群組沿用「報名確認信」的設定。實際信件的按鈕會帶每位學員自己的免登入連結。</div></div>';
+    }
+    // 回覆狀況
+    var n = Number(st.reg) || 0, yes = Number(st.yes) || 0, no = Number(st.no) || 0, none = Number(st.none) || 0, fp = S.regPre || '';
+    var pct = function (x) { return n ? (x * 100 / n).toFixed(1) + '%' : '0'; };
+    var pend = (I.no_list || []).filter(function (r) { return !r.kept; }).length;
+    var chip = function (k, cls, label) { return '<button class="pcw-k ' + cls + (fp === k ? ' on' : '') + '" data-act="regPre" data-v="' + (fp === k ? '' : k) + '" title="' + (fp === k ? '顯示全部' : '在下方名單只看這些人') + '">' + label + '</button>'; };
+    var list = (I.no_list || []).map(function (r) {
+      var asking = w.ask === 'cx:' + r.reg_id;
+      return '<div class="pcw-row' + (r.kept ? ' kept' : '') + '"><b>' + e(r.name) + '</b><span class="u">' + e(r.unit) + '</span><span class="t">' + e(r.at) + ' 回覆無法出席' + (r.kept ? '・已先保留' : '') + '</span>' +
+        (asking ? '<span class="pcw-ask in">取消 <b>' + e(r.name) + '</b> 的報名？候補第 1 位會自動轉正取並收到通知信。' +
+            '<button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>' + (w.busy === 'cx:' + r.reg_id ? '處理中…' : '確定取消並遞補') + '</button></span>'
+          : '<button class="btn sm primary" data-act="pcwAsk" data-v="cx:' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>取消並遞補候補</button>' +
+            '<button class="btn sm" data-act="pcwKeep" data-v="' + e(r.reg_id) + '" data-on="' + (r.kept ? '0' : '1') + '">' + (r.kept ? '取消保留' : '先保留') + '</button>') + '</div>';
+    }).join('');
+    var reply = '<div class="pcw-rep"><div class="pcw-reph"><b>回覆狀況</b><span class="small muted">正取 ' + n + ' 位</span><span style="flex:1"></span>' +
+        chip('yes', 'yes', '會出席 ' + yes) + chip('no', 'no', '無法出席 ' + no + (pend ? '・待處理 ' + pend : '')) + chip('none', 'none', '未回覆 ' + none) + '</div>' +
+      '<div class="pcw-bar"><i class="y" style="width:' + pct(yes) + '"></i><i class="n" style="width:' + pct(no) + '"></i></div>' +
+      (list ? '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div>' : '') +
+      '<div class="pcw-foot"><span class="pcw-sub">點上方數字可在下方報名名單篩選；勾選未回覆的人也能用「補寄課前確認單」。</span><span style="flex:1"></span>' +
+        (S.detail.links && S.detail.links.preconfirm ? '<button class="btn sm ghost" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') +
+        '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉課前確認單</button></div></div>';
+    if (w.ask === 'off') reply += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填課前確認單」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
+    return '<div class="card pcw">' + head + asks + tl + grid + pv + '</div><div class="card pcw">' + reply + '</div>';
+  };
+
+  var openCourse0 = window.openCourse;
+  window.openCourse = function () { S.pcw = null; return openCourse0.apply(this, arguments); };
+  // 報名名單重新載入（取消、轉正取、匯入）後，順便更新回覆統計
+  if (typeof window.loadRegs === 'function') {
+    var loadRegs0 = window.loadRegs;
+    window.loadRegs = function () { var r = loadRegs0.apply(this, arguments); if (S.pcw && S.pcw.info) load(); return r; };
+  }
+
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || t.id !== 'pcw-days') return;
+    save({ days: Number(t.value) }, '已改為開課前 ' + t.value + ' 天寄出');
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act^="pcw"]'); if (!b || b.disabled) return;
+    var act = b.getAttribute('data-act'); if (act === 'pcwDays') return;
+    ev.preventDefault(); ev.stopPropagation();
+    var w = S.pcw; if (!w) return;
+    var g = w.info && w.info.cfg;
+    switch (act) {
+      case 'pcwOn': save({ on: true, auto: false }, '已開啟課前確認單（手動寄出）'); break;
+      case 'pcwOff': w.ask = 'off'; rerender(); break;
+      case 'pcwOffOk': save({ on: false }, '已關閉課前確認單'); break;
+      case 'pcwAuto':
+        if (g.auto) save({ auto: false }, '已關閉自動寄出，改為手動');
+        else if (g.send_past && (w.info.stats.unsent || 0) > 0) { w.ask = 'auto'; rerender(); }
+        else save({ auto: true }, '已開啟自動寄出：' + g.send_txt);
+        break;
+      case 'pcwAutoOk': save({ auto: true }, '已開啟自動寄出'); break;
+      case 'pcwRemind': save({ remind: !g.remind }, g.remind ? '已關閉逾期提醒' : '已開啟逾期提醒'); break;
+      case 'pcwWl': save({ auto_wl: !g.auto_wl }, g.auto_wl ? '已關閉自動候補：無法出席只記錄' : '已開啟自動候補'); break;
+      case 'pcwDue': { var v = (document.getElementById('pcw-due') || {}).value || ''; if (!v) { window.showError({ message: '請選擇回覆期限' }); break; } save({ due: v }, '已更新回覆期限'); break; }
+      case 'pcwDueReset': save({ due: '' }, '回覆期限改回預設（上課前 4 天 17:00）'); break;
+      case 'pcwPv': if (w.pv) { w.pv = null; rerender(); } else loadPv('first'); break;
+      case 'pcwPvK': loadPv(b.getAttribute('data-v')); break;
+      case 'pcwPvX': w.pv = null; rerender(); break;
+      case 'pcwTest': send(true); break;
+      case 'pcwAsk': w.ask = b.getAttribute('data-v') || ''; rerender(); break;
+      case 'pcwSend': send(false); break;
+      case 'pcwCx': cancelReg(b.getAttribute('data-v')); break;
+      case 'pcwKeep': keep(b.getAttribute('data-v'), b.getAttribute('data-on') === '1'); break;
+    }
+  }, true);
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.pcw{display:flex;flex-direction:column;gap:16px}' +
+    '.pcw-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pcw-head h2{margin:0;font-size:20px;color:#8a4d00}' +
+    '.pcw-chip{padding:4px 12px;border-radius:999px;background:#efe9e1;color:#5c4a3a;font-size:13px;font-weight:700}' +
+    '.pcw-note{font-size:15px;color:#4f463c;margin:0}' +
+    '.pcw .trk{width:46px;height:26px;border-radius:999px;background:#d6cdc0;position:relative;flex:none;transition:background .15s}' +
+    '.pcw .trk i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}' +
+    '.pcw .on>.trk{background:#8a4d00}.pcw .on>.trk i{left:23px}' +
+    '.pcw-auto{display:inline-flex;align-items:center;gap:10px;border:0;min-height:40px;padding:6px 8px 6px 14px;border-radius:999px;background:#efe9e1;color:#5c4a3a;font:inherit;font-size:14px;font-weight:700;cursor:pointer}' +
+    '.pcw-auto.on{background:#eaf3de;color:#27500a}.pcw-auto.on>.trk{background:#3b6d11}' +
+    '.pcw-lb{min-height:40px;padding:0 16px;border-radius:999px;border:0;font:inherit;font-size:14px;font-weight:700;cursor:pointer}' +
+    '.pcw-lb.blue{background:#e3eef8;color:#1f4a8f}.pcw-lb.green{background:#e2f2e6;color:#1f6b33}.pcw-lb:disabled{opacity:.55;cursor:default}' +
+    '.pcw-ask{font-size:14px;line-height:1.7;background:#fff6e0;border-radius:12px;padding:10px 14px;box-shadow:inset 0 0 0 1.5px #f0861a}' +
+    '.pcw-ask.in{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;flex:1 1 100%}' +
+    '.pcw-msg{font-size:14px;background:#eef7ea;color:#1f6b33;border-radius:10px;padding:8px 12px}' +
+    '.pcw-tl{display:flex;align-items:flex-start;padding:4px 0 2px}' +
+    '.pcw-tl .st{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;text-align:center}' +
+    '.pcw-tl .st:before{content:"";position:absolute;top:15px;left:50%;width:100%;height:3px;background:#eadfce}.pcw-tl .st.last:before{display:none}' +
+    '.pcw-tl .dot{position:relative;width:32px;height:32px;border-radius:50%;background:#8a4d00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;box-shadow:0 0 0 4px #fff}' +
+    '.pcw-tl b{font-size:16px;color:#2d2620;margin-top:2px}.pcw-tl .st>span:last-child{font-size:14px;font-weight:600;color:#4f463c;padding:0 6px}' +
+    '.pcw-tl .dim .dot{background:#cbbfae}.pcw-tl .dim b{color:#9a8f82}' +
+    '.pcw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:760px){.pcw-grid{grid-template-columns:1fr}.pcw-tl b{font-size:13px}}' +
+    '.pcw-c{border-radius:16px;box-shadow:inset 0 0 0 1px #eadfce;overflow:hidden;background:#fff}.pcw-c.warm{background:#fff8ec;box-shadow:inset 0 0 0 1px #e2b26b}' +
+    '.pcw-ch{display:flex;align-items:center;gap:10px;background:#e6eefa;padding:6px 12px 6px 16px;min-height:46px}.pcw-ch b{font-size:17px;color:#1f3f78;flex:1}' +
+    '.pcw-sw{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:700;color:#1f3f78;min-height:40px;cursor:pointer}.pcw-sw:disabled{opacity:.55;cursor:default}' +
+    '.pcw-cb{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}' +
+    '.pcw-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:16px;color:#2d2620;line-height:1.6}' +
+    '.pcw-line select,.pcw-line input{font:inherit;font-size:16px;font-weight:700;padding:7px 10px;border-radius:10px;border:1px solid #cbbfae;background:#fff;width:auto}' +
+    '.pcw-sub{font-size:15px;color:#4f463c;line-height:1.6}' +
+    '.pcw-pv{border-radius:14px;box-shadow:inset 0 0 0 1px #c5d6ea;overflow:hidden}.pcw-pvh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:#eaf1fa;border-bottom:1px solid #c5d6ea}' +
+    '.pcw-pvh .btn.on{box-shadow:inset 0 0 0 2px #2b6a9b;font-weight:700}.pcw-frame{display:block;width:100%;height:640px;border:0;background:#edf6f4}' +
+    '.pcw-reph{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pcw-reph>b{font-size:17px}' +
+    '.pcw-k{padding:6px 12px;border-radius:999px;border:0;font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:36px}' +
+    '.pcw-k.yes{background:#eaf3de;color:#27500a}.pcw-k.no{background:#fcebeb;color:#a32d2d}.pcw-k.none{background:#efe9e1;color:#5c4a3a}.pcw-k.on{box-shadow:inset 0 0 0 2px currentColor}' +
+    '.pcw-bar{height:10px;border-radius:999px;background:#efe9e1;overflow:hidden;display:flex}.pcw-bar .y{background:#6aa84f}.pcw-bar .n{background:#d9534f}' +
+    '.pcw-list{border-radius:14px;background:#fff7f6;box-shadow:inset 0 0 0 1px #f1c9c6;padding:2px 14px}' +
+    '.pcw-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f6dedb}.pcw-row:last-child{border-bottom:0}' +
+    '.pcw-row>b{min-width:80px}.pcw-row .u{font-size:13px;color:#6b6257}.pcw-row .t{font-size:14px;color:#4f463c;flex:1}.pcw-row.kept{opacity:.75}' +
+    '.pcw-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}';
+  document.head.appendChild(css);
+})();

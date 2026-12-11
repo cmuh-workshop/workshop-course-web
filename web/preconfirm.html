@@ -1102,6 +1102,8 @@ function readMatForm(f, done, fail) {
 <script>
 var app = document.getElementById('app');
 var COURSE_ID = (new URLSearchParams(location.search).get('cid') || '');
+// 信件按鈕帶來的預選（a=yes / a=no），只在還沒回覆時套用
+var PRE_A = (location.search.match(/[?&]a=(yes|no)\b/) || [])[1] || '';
 var me = getMe(), form = null, attend = null, busy = false;
 
 function bar() { return '<div class="lw-bar"><a class="lw-back" href="' + esc(pageUrl('my')) + '">← 我的學習專區</a><span class="ttl">課前確認單</span></div>'; }
@@ -1146,9 +1148,9 @@ function formHtml(err) {
   var showQs = !form.preconfirm_on || attend !== false;
   return bar() + heroHtml(form.submitted_at ? '<span class="lw-tag t-green">已於 ' + esc(String(form.submitted_at).slice(5, 16)) + ' 填寫，可修改後重新送出</span>' : '<span class="lw-tag t-amber">約 2 分鐘</span>') +
     '<form id="pc" class="lw-card" novalidate>' + (err ? errorHtml(err) : '') +
-    (form.preconfirm_on ? '<h2><span class="lw-h2n" style="--c:#1f6b33">1</span>您會出席這門課嗎？<span class="req">必填</span></h2><div class="att">' +
+    (form.preconfirm_on ? '<h2><span class="lw-h2n" style="--c:#1f6b33">1</span>您會出席這門課嗎？<span class="req">必填</span></h2>' + (form.due_txt && !form.submitted_at ? '<p class="muted" style="margin:-4px 0 10px">請在 <b>' + esc(form.due_txt) + '</b> 前回覆</p>' : '') + '<div class="att">' +
       '<label class="yes"><input type="radio" name="attend" value="yes"' + (attend === true ? ' checked' : '') + '><span><div class="t">會出席</div><div class="s">我會準時到場上課</div></span></label>' +
-      '<label class="no"><input type="radio" name="attend" value="no"' + (attend === false ? ' checked' : '') + '><span><div class="t">無法出席</div><div class="s">名額會先保留；確定不參加，請到「我的學習專區」取消，把名額讓給候補同仁</div></span></label></div>' : '') +
+      '<label class="no"><input type="radio" name="attend" value="no"' + (attend === false ? ' checked' : '') + '><span><div class="t">無法出席</div><div class="s">' + (form.auto_wl ? '送出後系統會取消您的報名，名額自動轉給候補同仁' : '承辦人會協助取消報名，並把名額通知候補同仁') + '</div></span></label></div>' : '') +
     (showQs && qs.length ? '<h2><span class="lw-h2n" style="--c:#5b3fa8">' + (form.preconfirm_on ? 2 : 1) + '</span>課前調查</h2>' +
       '<div class="blk t-purple"><div class="blk-h"><span>讓講師先了解您的需求</span><small>' + qs.length + ' 題</small></div>' + qs.map(qHtml).join('') + '</div>' : '') +
     '<div class="pc-bar"><div class="pc-prog"><span id="pc-txt"></span><span class="trk"><i id="pc-fill"></i></span></div>' +
@@ -1172,7 +1174,7 @@ function doneHtml() {
   var qs = form.questions || [], showQs = !form.preconfirm_on || attend !== false;
   return bar() + heroHtml() +
     '<section class="lw-card done-hero"><span class="mark">' + CHECK + '</span><h1 style="font-size:24px">已送出，謝謝您</h1>' +
-      '<p class="muted" style="margin:0">' + (form.preconfirm_on ? (attend !== false ? '已登記您會出席，講師會依您的回覆準備課程。' : '已登記您這次無法出席；確定不參加請記得到「我的學習專區」取消。') : '講師會依您的回覆準備課程。') + '</p></section>' +
+      '<p class="muted" style="margin:0">' + (form.preconfirm_on ? (attend !== false ? '已登記您會出席，講師會依您的回覆準備課程。' : (form.auto_cancelled ? '已登記您這次無法出席，報名已取消，名額會轉給候補同仁。' : form.auto_wl ? '已登記您這次無法出席。' : '已登記您這次無法出席，承辦人會協助取消報名並通知候補同仁。')) : '講師會依您的回覆準備課程。') + '</p></section>' +
     '<section class="lw-card"><h2><span class="lw-h2n" style="--c:#5b3fa8">✓</span>您的回覆</h2><div class="ans">' +
       (form.preconfirm_on ? '<div class="row2"><span class="k">是否出席</span><span class="v">' + (attend !== false ? '會出席' : '無法出席') + '</span></div>' : '') +
       (showQs ? qs.map(function (q) { return '<div class="row2"><span class="k">' + esc(q.text) + '</span><span class="v">' + ansText(q, form.answers[q.id]) + '</span></div>'; }).join('') : '') +
@@ -1197,7 +1199,7 @@ function collect() {
 function load(err) {
   app.innerHTML = bar() + '<div class="empty">載入中…</div>';
   call('pub_preconfirmForm', COURSE_ID, me.emp_id, me.name).then(function (d) {
-    form = d; attend = d.will_attend; setMe(Object.assign(getMe(), { emp_id: me.emp_id, name: me.name }));
+    form = d; attend = d.will_attend; if (attend === null && PRE_A) attend = PRE_A === 'yes'; setMe(Object.assign(getMe(), { emp_id: me.emp_id, name: me.name }));
     app.innerHTML = formHtml(err); progress();
   }, function (e) { form = null; app.innerHTML = askHtml(e); });
 }
@@ -1212,7 +1214,8 @@ app.addEventListener('submit', function (ev) {
   form.answers = document.getElementById('pc') ? collect() : form.answers;
   if (form.preconfirm_on && attend === null) { app.innerHTML = formHtml({ message: '請先選擇是否出席' }); progress(); return; }
   busy = true; app.innerHTML = formHtml(); progress();
-  call('pub_submitPreconfirm', COURSE_ID, me.emp_id, me.name, { will_attend: attend !== false, answers: form.answers }).then(function () {
+  call('pub_submitPreconfirm', COURSE_ID, me.emp_id, me.name, { will_attend: attend !== false, answers: form.answers }).then(function (res) {
+    form.auto_cancelled = !!(res && res.auto_cancelled);
     busy = false; form.submitted_at = form.submitted_at || '剛剛';
     app.innerHTML = doneHtml(); window.scrollTo(0, 0);
   }, function (e) { busy = false; app.innerHTML = formHtml(e); progress(); });
