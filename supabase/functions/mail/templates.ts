@@ -695,6 +695,7 @@ export function renderInquiry(x: any, adminUrl: string): { subject: string; html
 
 /* ---------- 系統提醒（例：CBME 學員自動匯入失敗）：寄給承辦人 ---------- */
 export function renderAlert(x: any, adminUrl: string): { subject: string; html: string } {
+  if (Array.isArray(x.digest)) return renderDigest(x, adminUrl);
   const subject = `【系統提醒】${x.title || '系統通知'}`;
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
     `<body style="margin:0;padding:0;background:#f7efe3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
@@ -705,6 +706,32 @@ export function renderAlert(x: any, adminUrl: string): { subject: string; html: 
     para('常見原因：CBME 或院內微軟帳號被登出、密碼已更換（請到 GitHub 專案的 Secrets 更新 CBME_PASSWORD）。排程明天會再試一次；在那之前，可以先在課程頁按「匯出給 CFD」手動匯入。') +
     button(adminUrl, '開啟承辦總控台', true) +
     `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統</p></td></tr></table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
+// 每天早上的報名異動摘要（寄給承辦人）
+const DG_KIND: Record<string, [string, string]> = {
+  self_cancel: ['學員自行取消', '#a33a3a'], pre_no_cancel: ['回無法出席，已取消', '#a33a3a'],
+  pre_no: ['回無法出席（尚未取消，請處理）', '#86560a'], promoted: ['候補轉正', '#2f6b3a'],
+};
+function renderDigest(x: any, adminUrl: string): { subject: string; html: string } {
+  const rows: any[] = x.digest || [], vac: any[] = x.vac || [];
+  const subject = `【報名異動摘要】${String(x.at || '').slice(5, 10).replace('-', '/')} 共 ${rows.length} 筆`;
+  const td = 'style="padding:8px 10px;border-bottom:1px solid #eee4d6;font-family:' + FONT + ';font-size:15px;line-height:1.5;vertical-align:top"';
+  let cur = '', body = '';
+  rows.forEach((r) => {
+    if (r.title !== cur) { cur = r.title; body += `<tr><td colspan="3" style="padding:14px 10px 6px;font-family:${FONT};font-size:16px;font-weight:bold;color:#1f5b55">${esc(r.title || '')}<span style="font-weight:normal;color:#6b6257;font-size:14px">　${esc(r.first || '')} 開課</span></td></tr>`; }
+    const k = DG_KIND[r.kind] || [r.kind, '#333'];
+    body += `<tr><td ${td} width="90">${esc(r.at || '')}</td><td ${td}>${esc(r.name || '')}</td><td ${td}><b style="color:${k[1]}">${esc(k[0])}</b>${r.reason && r.kind === 'self_cancel' ? `<br><span style="color:#6b6257;font-size:14px">原因：${esc(r.reason)}</span>` : ''}</td></tr>`;
+  });
+  const vacHtml = vac.length ? para('<b>有空位可遞補：</b>' + vac.map((v) => `${esc(v.title)}（${esc(v.first)} 開課，${esc(v.n)} 個空位）`).join('、') + '。開課前 48 小時內系統不自動遞補，請到總控台首頁決定。') : '';
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:0;background:#faf8f5"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#faf8f5" style="background:#faf8f5"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px"><tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e3ece8;border-radius:16px;padding:24px 26px">` +
+    para(`<b style="font-size:20px;color:#1f5b55">報名異動摘要</b><br><span style="color:#6b6257">過去一天學員端的取消、無法出席與候補轉正，共 ${rows.length} 筆。你在總控台自己做的操作不列在這裡。</span>`) +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 16px">${body}</table>` + vacHtml +
+    button(adminUrl, '開啟承辦總控台', true) +
+    `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統（每天早上 08:43 寄出，前一天沒有異動就不寄）</p></td></tr></table></td></tr></table></body></html>`;
   return { subject, html };
 }
 

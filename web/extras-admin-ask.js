@@ -58,11 +58,15 @@
             return A.rpc('admin_cancel_registration', { p_reg: id, p_reason: reason || '承辦人取消', p_promote: promote }).then(function (r) {
               if (r && r.ok === false) return;
               res.cancelled++; if (r.promoted_reg_id) res.promoted++; if (r.promote_skipped) res.skipped++;
+              (res.ids = res.ids || []).push(id);
             });
           });
         }, Promise.resolve()).then(function () {
           window.setBusy && window.setBusy(false);
           window.toast('已取消 ' + res.cancelled + ' 筆' + (res.promoted ? '，' + res.promoted + ' 位候補已轉正並收到通知' : '') + (res.skipped && !res.promoted ? '，未遞補候補' : ''));
+          // 10 分鐘內可復原：記下剛取消的報名，學員報名分頁上方會出現「復原」
+          if (res.ids && res.ids.length) window.wcpLastCancel = { cid: (window.st && window.st.detail && window.st.detail.course.course_id) || '', ids: res.ids, at: Date.now(),
+            names: items.filter(function (x) { return res.ids.indexOf(x.reg_id) >= 0; }).map(function (x) { return x.name; }) };
           if (done) done(res);
         }, function (er) { window.setBusy && window.setBusy(false); window.showError(er); if (done) done(res); });
       }
