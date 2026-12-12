@@ -731,7 +731,7 @@ function renderDigest(x: any, adminUrl: string): { subject: string; html: string
     para(`<b style="font-size:20px;color:#1f5b55">報名異動摘要</b><br><span style="color:#6b6257">過去一天學員端的取消、無法出席與候補轉正，共 ${rows.length} 筆。你在總控台自己做的操作不列在這裡。</span>`) +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 16px">${body}</table>` + vacHtml +
     button(adminUrl, '開啟承辦總控台', true) +
-    `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統（每天早上 08:43 寄出，前一天沒有異動就不寄）</p></td></tr></table></td></tr></table></body></html>`;
+    `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統（每天早上 08:00 寄出，前一天沒有異動就不寄）</p></td></tr></table></td></tr></table></body></html>`;
   return { subject, html };
 }
 
