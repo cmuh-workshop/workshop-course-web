@@ -19,12 +19,16 @@
   function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
   window.wcpAsk = function (o, onOk) {
     close();
-    cur = { onOk: onOk, onAlt: o.alt && o.alt.run };
+    cur = { onOk: onOk, onAlt: o.alt && o.alt.run, preview: o.preview, test: o.test };
+    var mail = !!(o.preview || o.test);
     var html = '<div class="wa-ov" id="wa-ov" role="dialog" aria-modal="true" aria-labelledby="wa-t"><div class="wa-card">' +
       '<h2 id="wa-t">' + e(o.title || '確定要執行嗎？') + '</h2>' +
       (o.body ? '<p class="wa-body">' + o.body + '</p>' : '') +
       (o.more ? '<div class="wa-more">' + o.more + '</div>' : '') +
+      (mail ? '<div class="wa-steps"><span class="on">① 收件人</span><span>② 預覽內容</span><span>③ 確認寄出</span></div>' : '') +
       window.wcpNamesHtml(o.names, o.namesLabel) +
+      (mail ? '<div class="wa-mail">' + (o.preview ? '<button class="btn sm" data-wp="pv">👁 預覽信件</button>' : '') + (o.test ? '<button class="btn sm" data-wp="test">✉ 先寄測試信給我</button>' : '') +
+        '<span class="wa-msg" id="wa-msg"></span></div><div class="wa-pv" id="wa-pv" hidden><div class="wa-pv-s" id="wa-pv-s"></div><iframe id="wa-pv-f" title="信件預覽"></iframe></div>' : '') +
       '<div class="wa-act"><button class="btn" data-wa="no">再看看</button>' + (o.alt ? '<button class="btn" data-wa="alt">' + e(o.alt.label) + '</button>' : '') + '<button class="btn primary' + (o.danger ? ' wa-danger' : '') + '" data-wa="ok">' + e(o.ok || '確定') + '</button></div>' +
       '</div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
@@ -34,6 +38,30 @@
   document.addEventListener('click', function (ev) {
     if (!cur) return;
     var ov = document.getElementById('wa-ov'); if (!ov) return;
+    var wp = ev.target.closest && ev.target.closest('[data-wp]');
+    if (wp) {
+      ev.preventDefault(); ev.stopPropagation();
+      var k = wp.getAttribute('data-wp'), msg = document.getElementById('wa-msg'), c0 = cur;
+      if (k === 'pv' && c0.preview) {
+        msg.textContent = '預覽載入中…';
+        c0.preview().then(function (r) {
+          if (cur !== c0) return;
+          msg.textContent = '這是第一位收件人看到的樣子';
+          var box = document.getElementById('wa-pv'); box.hidden = false;
+          document.getElementById('wa-pv-s').innerHTML = '主旨：<b>' + e(r.subject || '') + '</b>';
+          document.getElementById('wa-pv-f').srcdoc = r.html || '';
+          var st = document.querySelectorAll('#wa-ov .wa-steps span'); if (st[1]) st[1].className = 'on';
+        }, function (er) { if (cur === c0) msg.textContent = '預覽載入失敗：' + ((er && er.message) || '請稍後再試'); });
+      }
+      if (k === 'test' && c0.test) {
+        wp.disabled = true; msg.textContent = '測試信寄送中…';
+        c0.test().then(function (d) {
+          if (cur !== c0) return; wp.disabled = false;
+          msg.textContent = d && d.ok ? '✓ 測試信已寄到 ' + d.to + '（主旨開頭為【測試】）' : '測試信沒有寄出：' + ((d && (d.message || d.status)) || '請稍後再試');
+        }, function (er) { if (cur === c0) { wp.disabled = false; msg.textContent = '測試信沒有寄出：' + ((er && er.message) || '請稍後再試'); } });
+      }
+      return;
+    }
     var b = ev.target.closest && ev.target.closest('[data-wa]');
     if (!b) { if (ev.target === ov) { ev.preventDefault(); close(); } return; }
     ev.preventDefault(); ev.stopPropagation();
@@ -86,6 +114,10 @@
   var css = document.createElement('style');
   css.textContent =
     '.wa-ov{position:fixed;inset:0;background:rgba(32,27,22,.42);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}' +
+    '.wa-steps{display:flex;gap:6px;font-size:13px}.wa-steps span{padding:3px 10px;border-radius:999px;background:#f3efe8;color:#7a6a58}.wa-steps span.on{background:#e3ece8;color:#1f5b55;font-weight:700}' +
+    '.wa-mail{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.wa-msg{font-size:14px;color:#5f5243}' +
+    '.wa-pv{display:flex;flex-direction:column;gap:6px}.wa-pv-s{font-size:14px}.wa-pv iframe{width:100%;height:46vh;border:1px solid #e2d5c2;border-radius:10px;background:#fff}' +
+    '#wa-ov .wa-card:has(.wa-pv:not([hidden])){max-width:760px}' +
     '.wa-card{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px;max-height:86vh;overflow:auto}' +
     '.wa-card h2{margin:0;font-size:20px;line-height:1.4;color:#201b16}' +
     '.wa-body{margin:0;font-size:16px;line-height:1.7;color:#2d2620}' +

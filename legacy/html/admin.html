@@ -1993,7 +1993,12 @@ app.addEventListener('click', function (ev) {
       var picked = Object.keys(st.svPick).filter(function (k) { return st.svPick[k]; });
       if (!picked.length) { toast('請先勾選要提醒的人'); break; }
       var svNames = ((st.svMiss && st.svMiss.list) || []).filter(function (x) { return st.svPick[x.reg_id]; }).map(function (x) { return x.name; });
-      wcpAsk({ title: '寄問卷提醒信給 ' + picked.length + ' 位未填寫者？', body: '主旨：' + esc(st.svMail.subject) + '<br>一人一封，寄出後無法收回。', names: svNames, ok: '確定寄出' }, function () {
+      var svOver = function (nm) { var lk = window.wcpPageUrl ? new URL(window.wcpPageUrl('survey', { session: st.svSid }), location.href).href : '（問卷連結）';
+        return { title: st.detail.course.title, course_id: st.detail.course.course_id, raw: true, subject: st.svMail.subject.replace(/\{姓名\}/g, nm),
+          body: st.svMail.body.replace(/\{姓名\}/g, nm).replace(/\{問卷連結\}|\{連結\}/g, lk) }; };
+      wcpAsk({ title: '寄問卷提醒信給 ' + picked.length + ' 位未填寫者？', body: '主旨：' + esc(st.svMail.subject) + '<br>一人一封，寄出後無法收回。', names: svNames, ok: '確定寄出',
+        preview: function () { return WCP_ADMIN.mailFn({ action: 'preview', kind: 'notice', name: svNames[0] || '○○○', over: svOver(svNames[0] || '○○○') }); },
+        test: function () { return WCP_ADMIN.mailFn({ action: 'test', kind: 'notice', name: '○○○', over: svOver('○○○') }); } }, function () {
         setBusy(true);
         call('api_surveyRemind', getToken(), st.svSid, picked, st.svMail.subject, st.svMail.body).then(function (r) {
           setBusy(false); toast('已寄出 ' + r.sent + ' 封' + (r.queued > r.sent ? '（' + (r.queued - r.sent) + ' 封稍後寄）' : '')); loadSurvey();
@@ -2111,7 +2116,8 @@ app.addEventListener('click', function (ev) {
       var nud = st.regs.filter(function (r) { return st.regSel[r.reg_id] && r.status === 'registered' && !r.pre; }).map(function (r) { return r.reg_id; });
       if (!nud.length) return;
       var nudNames = st.regs.filter(function (r) { return nud.indexOf(r.reg_id) >= 0; }).map(function (r) { return r.name; });
-      wcpAsk({ title: '補寄出席確認給 ' + nud.length + ' 位還沒回覆的學員？', body: '每人今天最多一封；已回覆的人不會收到。', names: nudNames, ok: '確定補寄' }, function () {
+      wcpAsk({ title: '補寄出席確認給 ' + nud.length + ' 位還沒回覆的學員？', body: '每人今天最多一封；已回覆的人不會收到。', names: nudNames, ok: '確定補寄',
+        preview: function () { return WCP_ADMIN.mailFn({ action: 'pre_preview', course_id: st.detail.course.course_id, remind: false }); } }, function () {
         setBusy(true);
         call('api_nudgePreconfirm', getToken(), st.detail.course.course_id, nud).then(function (r) {
           setBusy(false); st.regSel = {};
@@ -2157,7 +2163,10 @@ app.addEventListener('click', function (ev) {
       var ns = noticeState(), who = st.regs.filter(function (r) { return st.regSel[r.reg_id] && r.status !== 'cancelled' && r.email; });
       if (!ns.subject.trim() || !ns.body.trim()) { toast('請填寫主旨與內文'); return; }
       if (!who.length) return;
-      wcpAsk({ title: '寄出通知信給勾選的 ' + who.length + ' 人？', body: '主旨：' + esc(ns.subject) + '<br>一人一封，寄出後無法收回。', names: who.map(function (r) { return r.name; }), ok: '確定寄出' }, function () {
+      var ntOver = function (nm) { return { title: st.detail.course.title, course_id: st.detail.course.course_id, raw: true, subject: ns.subject.replace(/\{姓名\}/g, nm), body: ns.body.replace(/\{姓名\}/g, nm) }; };
+      wcpAsk({ title: '寄出通知信給勾選的 ' + who.length + ' 人？', body: '主旨：' + esc(ns.subject) + '<br>一人一封，寄出後無法收回。', names: who.map(function (r) { return r.name; }), ok: '確定寄出',
+        preview: function () { return WCP_ADMIN.mailFn({ action: 'preview', kind: 'notice', name: who[0].name, over: ntOver(who[0].name) }); },
+        test: function () { return WCP_ADMIN.mailFn({ action: 'test', kind: 'notice', name: '○○○', over: ntOver('○○○') }); } }, function () {
         setBusy(true);
         call('api_regNotice', getToken(), st.detail.course.course_id, who.map(function (r) { return r.reg_id; }), ns.subject, ns.body).then(function (r) {
           setBusy(false); toast('已寄出 ' + r.sent + ' 封' + (r.queued > r.sent ? '，其餘 ' + (r.queued - r.sent) + ' 封稍後寄出' : '') + (r.noEmail.length ? '；沒有信箱：' + r.noEmail.join('、') : ''));
