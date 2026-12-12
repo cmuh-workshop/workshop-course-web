@@ -112,7 +112,7 @@
       '<button class="btn primary pcw-go" data-act="pcwAsk" data-v="send"' + (busy || !unsent || g.started || !I.mail_ready ? ' disabled' : '') + '>' +
         (w.busy === 'send' ? '排入中…' : unsent ? '立即寄出（' + unsent + ' 位未寄）' : '立即寄出（都已寄出）') + '</button></div>';
     var asks = '';
-    if (w.ask === 'send') asks = '<div class="pcw-ask">確定現在寄出課前確認單給 <b>' + unsent + '</b> 位還沒寄過、還沒回覆的正取學員？一人一封，信裡有「我會出席／無法出席」按鈕。' +
+    if (w.ask === 'send') asks = '<div class="pcw-ask">確定現在寄出課前確認單給 <b>' + unsent + '</b> 位還沒寄過、還沒回覆的正取學員？一人一封，信裡有「我會出席／無法出席」按鈕。' + (window.wcpNamesHtml ? window.wcpNamesHtml((S.regs || []).filter(function (r) { return r.status === 'registered' && r.email && !r.pre && !(r.mails || []).some(function (m) { return m.kind === 'preconfirm'; }); }).map(function (r) { return r.name; }), '顯示收件人（約略）') : '') +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwSend">確定寄出</button></div></div>';
     if (w.ask === 'auto') asks = '<div class="pcw-ask">預定寄出時間 ' + e(g.send_txt) + ' 已經過了，打開自動寄出後，<b>下一次排程（每小時 17 分）就會寄給 ' + unsent + ' 位</b>還沒寄過的正取學員。確定打開？' +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwAutoOk">確定打開自動寄出</button></div></div>';
@@ -223,7 +223,7 @@
       '<div class="small muted">測試信寄給：你' + (S.rcfCc ? '、' + e(S.rcfCc.split(',').join('、')) : '') + '</div>' +
       (w.msg ? '<div class="rcf-msg">' + w.msg + '</div>' : '') +
       (!on ? '<div class="rcf-ask">這門課還沒開啟課前確認單，學員的回覆無法記錄。請先開啟（會設為手動寄出，不會自動寄信）。<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="pcwOn">開啟課前確認單</button></div></div>'
-        : w.ask ? '<div class="rcf-ask">確定寄出出席確認信給勾選的 <b>' + to.length + '</b> 人？一人一封。' + (done ? '（已回覆的 ' + done + ' 人不寄）' : '') +
+        : w.ask ? '<div class="rcf-ask">確定寄出出席確認信給勾選的 <b>' + to.length + '</b> 人？一人一封。' + (done ? '（已回覆的 ' + done + ' 人不寄）' : '') + (window.wcpNamesHtml ? window.wcpNamesHtml(to.map(function (r) { return r.name; })) : '') +
             '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAtAsk" data-v="0">再看看</button><button class="btn sm primary" data-act="pcwAtSend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '排入中…' : '確定寄出') + '</button></div></div>'
         : '<div class="row"><button class="btn" data-act="pcwAtTest"' + (w.busy ? ' disabled' : '') + '>先寄測試信給我</button>' +
             '<button class="btn primary" data-act="pcwAtAsk" data-v="1"' + (to.length && !w.busy ? '' : ' disabled') + '>' +

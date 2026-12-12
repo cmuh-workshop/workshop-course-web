@@ -113,7 +113,7 @@
         (p && p.subject ? '<div class="small"><span class="muted">主旨</span>　<b>' + e(p.subject) + '</b></div>' : '') +
         '<div class="small muted">測試信寄給：你' + (S.rcfCc ? '、' + e(S.rcfCc.split(',').join('、')) : '') + '</div>' +
         (w.msg ? '<div class="rcf-msg">' + w.msg + '</div>' : '') +
-        (w.ask ? '<div class="rcf-ask">確定寄出報名確認信給勾選的 <b>' + to.length + '</b> 人？一人一封。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="rcfAsk" data-v="0">再看看</button><button class="btn sm primary" data-act="rcfSend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '排入中…' : '確定寄出') + '</button></div></div>'
+        (w.ask ? '<div class="rcf-ask">確定寄出報名確認信給勾選的 <b>' + to.length + '</b> 人？一人一封。' + (window.wcpNamesHtml ? window.wcpNamesHtml(to.map(function (r) { return r.name; })) : '') + '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="rcfAsk" data-v="0">再看看</button><button class="btn sm primary" data-act="rcfSend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '排入中…' : '確定寄出') + '</button></div></div>'
           : '<div class="row"><button class="btn" data-act="rcfTest"' + (w.busy ? ' disabled' : '') + '>先寄測試信給我</button>' +
             '<button class="btn primary" data-act="rcfAsk" data-v="1"' + (to.length && !w.busy ? '' : ' disabled') + '>' + (to.length ? '一鍵寄出報名確認信（' + to.length + ' 人）' : '請先在上方勾選報名者') + '</button></div>') +
         '</div>';

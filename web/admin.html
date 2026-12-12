@@ -3034,11 +3034,13 @@ app.addEventListener('click', function (ev) {
       st.svMail = { subject: document.getElementById('sv-mail-sub').value, body: document.getElementById('sv-mail-body').value };
       var picked = Object.keys(st.svPick).filter(function (k) { return st.svPick[k]; });
       if (!picked.length) { toast('請先勾選要提醒的人'); break; }
-      if (!confirm('要寄提醒信給 ' + picked.length + ' 位未填寫者嗎？')) break;
-      setBusy(true);
-      call('api_surveyRemind', getToken(), st.svSid, picked, st.svMail.subject, st.svMail.body).then(function (r) {
-        setBusy(false); toast('已寄出 ' + r.sent + ' 封' + (r.queued > r.sent ? '（' + (r.queued - r.sent) + ' 封稍後寄）' : '')); loadSurvey();
-      }, function (e) { setBusy(false); showError(e); });
+      var svNames = ((st.svMiss && st.svMiss.list) || []).filter(function (x) { return st.svPick[x.reg_id]; }).map(function (x) { return x.name; });
+      wcpAsk({ title: '寄問卷提醒信給 ' + picked.length + ' 位未填寫者？', body: '主旨：' + esc(st.svMail.subject) + '<br>一人一封，寄出後無法收回。', names: svNames, ok: '確定寄出' }, function () {
+        setBusy(true);
+        call('api_surveyRemind', getToken(), st.svSid, picked, st.svMail.subject, st.svMail.body).then(function (r) {
+          setBusy(false); toast('已寄出 ' + r.sent + ' 封' + (r.queued > r.sent ? '（' + (r.queued - r.sent) + ' 封稍後寄）' : '')); loadSurvey();
+        }, function (e) { setBusy(false); showError(e); });
+      });
       break;
     case 'svExportAll':
       st.svHideNames = !!(document.getElementById('sv-hide-names') || {}).checked;
@@ -3074,10 +3076,12 @@ app.addEventListener('click', function (ev) {
     case 'sendThanks':
       var ids = [].filter.call(document.querySelectorAll('.thx'), function (x) { return x.checked; }).map(function (x) { return x.value; });
       if (!ids.length) return toast('請勾選講師');
-      if (!confirm('寄感謝信給 ' + ids.length + ' 位講師？')) return;
-      call('api_sendThanks', getToken(), st.detail.course.course_id, ids).then(function (r) {
-        toast(r.queued ? '已排入 ' + r.queued + ' 封，10 分鐘內寄出' : '這些講師都已寄過'); if (r.no_email.length) alert('以下講師沒有信箱，未寄出：' + r.no_email.join('、'));
-      }, function (e) { toast((e.details && e.details.join('、')) || e.message); });
+      var thxNames = [].filter.call(document.querySelectorAll('.thx'), function (x) { return x.checked; }).map(function (x) { return (x.parentNode.textContent || '').trim(); });
+      wcpAsk({ title: '寄感謝信給 ' + ids.length + ' 位講師？', body: '每位講師一封，附講師頁連結；已寄過的講師不會重複寄。', names: thxNames, ok: '確定寄出' }, function () {
+        call('api_sendThanks', getToken(), st.detail.course.course_id, ids).then(function (r) {
+          toast(r.queued ? '已排入 ' + r.queued + ' 封，10 分鐘內寄出' : '這些講師都已寄過'); if (r.no_email.length) toast('以下講師沒有信箱，未寄出：' + r.no_email.join('、'));
+        }, function (e) { toast((e.details && e.details.join('、')) || e.message); });
+      });
       break;
     case 'closingReport':
       setBusy(true);
@@ -3146,14 +3150,17 @@ app.addEventListener('click', function (ev) {
     case 'regPre': st.regPre = el.dataset.v || ''; renderCourse(); break;
     case 'regNudge':
       var nud = st.regs.filter(function (r) { return st.regSel[r.reg_id] && r.status === 'registered' && !r.pre; }).map(function (r) { return r.reg_id; });
-      if (!nud.length || !confirm('補寄課前確認單給 ' + nud.length + ' 位還沒填的學員？（每人今天最多一封）')) return;
-      setBusy(true);
-      call('api_nudgePreconfirm', getToken(), st.detail.course.course_id, nud).then(function (r) {
-        setBusy(false); st.regSel = {};
-        toast(r.queued ? '已補寄課前確認單 ' + r.sent + ' 封' + (r.left ? '；其餘 ' + r.left + ' 封額度用完，之後自動補寄' : '')
-          : '這些人今天已經補寄過，或已經填好了，沒有再寄');
-        loadRegs();
-      }, function (e) { setBusy(false); showError(e); });
+      if (!nud.length) return;
+      var nudNames = st.regs.filter(function (r) { return nud.indexOf(r.reg_id) >= 0; }).map(function (r) { return r.name; });
+      wcpAsk({ title: '補寄出席確認給 ' + nud.length + ' 位還沒回覆的學員？', body: '每人今天最多一封；已回覆的人不會收到。', names: nudNames, ok: '確定補寄' }, function () {
+        setBusy(true);
+        call('api_nudgePreconfirm', getToken(), st.detail.course.course_id, nud).then(function (r) {
+          setBusy(false); st.regSel = {};
+          toast(r.queued ? '已補寄課前確認單 ' + r.sent + ' 封' + (r.left ? '；其餘 ' + r.left + ' 封額度用完，之後自動補寄' : '')
+            : '這些人今天已經補寄過，或已經填好了，沒有再寄');
+          loadRegs();
+        }, function (e) { setBusy(false); showError(e); });
+      });
       break;
     case 'regApproveSel':
       var pend = st.regs.filter(function (r) { return st.regSel[r.reg_id] && r.status === 'pending'; }).map(function (r) { return r.reg_id; });
@@ -3193,11 +3200,13 @@ app.addEventListener('click', function (ev) {
     case 'ntSend':
       var ns = noticeState(), who = st.regs.filter(function (r) { return st.regSel[r.reg_id] && r.status !== 'cancelled' && r.email; });
       if (!ns.subject.trim() || !ns.body.trim()) { toast('請填寫主旨與內文'); return; }
-      if (!who.length || !confirm('寄出課前確認信給勾選的 ' + who.length + ' 人？')) return;
-      setBusy(true);
-      call('api_regNotice', getToken(), st.detail.course.course_id, who.map(function (r) { return r.reg_id; }), ns.subject, ns.body).then(function (r) {
-        setBusy(false); toast('已寄出 ' + r.sent + ' 封' + (r.queued > r.sent ? '，其餘 ' + (r.queued - r.sent) + ' 封稍後寄出' : '') + (r.noEmail.length ? '；沒有信箱：' + r.noEmail.join('、') : ''));
-      }, function (e) { setBusy(false); showError(e); });
+      if (!who.length) return;
+      wcpAsk({ title: '寄出通知信給勾選的 ' + who.length + ' 人？', body: '主旨：' + esc(ns.subject) + '<br>一人一封，寄出後無法收回。', names: who.map(function (r) { return r.name; }), ok: '確定寄出' }, function () {
+        setBusy(true);
+        call('api_regNotice', getToken(), st.detail.course.course_id, who.map(function (r) { return r.reg_id; }), ns.subject, ns.body).then(function (r) {
+          setBusy(false); toast('已寄出 ' + r.sent + ' 封' + (r.queued > r.sent ? '，其餘 ' + (r.queued - r.sent) + ' 封稍後寄出' : '') + (r.noEmail.length ? '；沒有信箱：' + r.noEmail.join('、') : ''));
+        }, function (e) { setBusy(false); showError(e); });
+      });
       break;
     case 'regCancel':
       if (!confirm('確定取消這筆報名？若有候補，第 1 位會自動遞補並收到通知信。')) return;
@@ -3366,11 +3375,12 @@ render();
 if (st.view === 'list') loadList();
 </script>
 <script src="extras-admin.js?v=8b056ed2"></script>
-<script src="extras-admin-confirm.js?v=e84257c1"></script>
+<script src="extras-admin-ask.js?v=23261b6d"></script>
+<script src="extras-admin-confirm.js?v=bbae1d53"></script>
 <script src="extras-admin-lecprep.js?v=ddd71735"></script>
 <script src="extras-admin-mailbar.js?v=a811e9f3"></script>
 <script src="extras-admin-notify.js?v=f5e506bd"></script>
-<script src="extras-admin-preconfirm.js?v=f281ad06"></script>
+<script src="extras-admin-preconfirm.js?v=93c1bb2f"></script>
 <script src="extras-admin-status.js?v=ec8253ee"></script>
 </body>
 </html>
