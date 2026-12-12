@@ -2043,8 +2043,8 @@ function regForm() {
   function fld(k, label, type) { return '<label class="f"><span>' + label + '</span><input type="' + (type || 'text') + '" id="rf-' + k + '" value="' + esc(r[k] || '') + '"></label>'; }
   return '<div class="card stack"><h2 style="font-size:16px;margin:0">' + (add ? '手動新增報名' : '修改報名 ' + esc(r.reg_id)) + '</h2>' +
     (st.regErr ? '<div class="alert err">' + esc(st.regErr.message) + (st.regErr.details ? '<ul>' + st.regErr.details.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' : '') +
-    (add ? '<p class="small muted" style="margin:0">手動新增不受名額與報名時間限制，一律為正取，並寄出報名成功信。</p>' : '') +
-    '<div class="grid2">' + (add ? fld('emp_id', '員工代號') : '<label class="f"><span>員工代號</span><input type="text" value="' + esc(r.emp_id) + '" disabled></label>') +
+    (add ? '<p class="small muted" style="margin:0">手動新增不受名額與報名時間限制，一律為正取。輸入員工代號後按「從名冊帶入」，系統會比對全院名冊並顯示目前名額。</p>' + regLookupHtml() : '') +
+    '<div class="grid2">' + (add ? '<label class="f"><span>員工代號</span><span class="row" style="gap:8px;flex-wrap:nowrap"><input type="text" id="rf-emp_id" value="' + esc(r.emp_id || '') + '" style="flex:1"><button class="btn sm" data-act="regLookup">從名冊帶入</button></span></label>' : '<label class="f"><span>員工代號</span><input type="text" value="' + esc(r.emp_id) + '" disabled></label>') +
       fld('name', '姓名') + fld('unit', '單位') +
       '<label class="f"><span>職類</span><select id="rf-job_category"><option value="">請選擇</option>' + JOB_CATEGORIES.map(function (j) {
         return '<option' + (r.job_category === j ? ' selected' : '') + '>' + esc(j) + '</option>'; }).join('') + '</select></label>' +
@@ -2052,7 +2052,39 @@ function regForm() {
     (add || st.detail.sessions.length < 2 ? '' : '<div><span class="small muted">報名單元</span><div class="row">' + st.detail.sessions.map(function (s) {
       return '<label class="toggle" style="padding:2px 8px 2px 0"><input type="checkbox" class="rf-sess" value="' + esc(s.session_id) + '"' + (ids.indexOf(s.session_id) >= 0 ? ' checked' : '') + '>第 ' + esc(s.seq) + ' 單元</label>';
     }).join('') + '</div></div>') +
+    (add ? '<label class="toggle" style="font-size:15px"><input type="checkbox" id="rf-mail"' + (e.noMail ? '' : ' checked') + '>新增後寄報名成功信給這位學員</label>' : '') +
     '<div class="row"><button class="btn primary" data-act="regSave">' + (add ? '新增' : '儲存') + '</button><button class="btn" data-act="regFormClose">取消</button></div></div>';
+}
+// 手動新增：名冊比對與名額狀況（防呆③）
+function regLookupHtml() {
+  var L = st.regEdit && st.regEdit.lookup; if (!L) return '';
+  if (L.loading) return '<div class="alert">名冊比對中…</div>';
+  if (L.err) return '<div class="alert err">' + esc(L.err) + '</div>';
+  var out = [];
+  if (!L.found) out.push('<div class="alert err">全院名冊查無員工代號「' + esc(L.emp_id) + '」，請確認是否輸入正確；確定無誤仍可手動填寫後新增。</div>');
+  else out.push('<div class="alert ok">名冊：' + esc(L.name) + '・' + esc(L.unit || '未填單位') + (L.title ? '・' + esc(L.title) : '') + (L.job_category ? '（' + esc(L.job_category) + '）' : '') + '，已帶入下方欄位。</div>');
+  if (L.already) out.push('<div class="alert err">這位學員已在本課程，狀態：' + esc(L.already === 'registered' ? '正取' : L.already === 'waitlisted' ? '候補' : '待審核') + '，不需要再新增。</div>');
+  var cap = Number(L.capacity) || 0, n = Number(L.registered) || 0;
+  if (L.pool && L.pool_cap != null) {
+    var pc = Number(L.pool_cap), pt = Number(L.pool_taken);
+    out.push('<div class="alert' + (pt >= pc ? ' err' : '') + '">' + esc(L.pool_label) + '名額：目前 ' + pt + '／' + pc + (pt >= pc ? '，已額滿，新增後將超收 ' + (pt + 1 - pc) + ' 人' : '，新增後 ' + (pt + 1) + '／' + pc) + '。</div>');
+  } else if (cap) {
+    out.push('<div class="alert' + (n >= cap ? ' err' : '') + '">名額：目前正取 ' + n + '／' + cap + (n >= cap ? '，已額滿，新增後將超收 ' + (n + 1 - cap) + ' 人' : '，新增後 ' + (n + 1) + '／' + cap) + '。</div>');
+  }
+  return out.join('');
+}
+function regLookup() {
+  var e = st.regEdit; if (!e) return;
+  var keep = {}; ['name', 'unit', 'email', 'job_category'].forEach(function (k) { var el = document.getElementById('rf-' + k); if (el) keep[k] = el.value.trim(); });
+  var emp = ((document.getElementById('rf-emp_id') || {}).value || '').trim();
+  e.reg = Object.assign({}, e.reg, keep, { emp_id: emp });
+  if (!emp) { toast('請先輸入員工代號'); return; }
+  e.lookup = { loading: true }; renderCourse();
+  window.WCP_ADMIN.rpc('admin_staff_lookup', { p_emp: emp, p_course: st.detail.course.course_id }).then(function (L) {
+    e.lookup = L;
+    if (L.found) e.reg = Object.assign({}, e.reg, { emp_id: L.emp_id, name: e.reg.name || L.name, unit: e.reg.unit || L.unit, email: e.reg.email || L.email, job_category: e.reg.job_category || L.job_category });
+    renderCourse();
+  }, function (er) { e.lookup = { err: (er && er.message) || '名冊比對失敗' }; renderCourse(); });
 }
 // 全院名冊比對結果（只供審核參考，不會擋報名）
 var STAFF_TAG = { mismatch: ['信箱與名冊不同', 'closed'], not_found: ['不在名冊', 'running'] };
@@ -2204,7 +2236,10 @@ function regSave() {
   var e = st.regEdit, v = function (k) { var el = document.getElementById('rf-' + k); return el ? el.value.trim() : undefined; };
   var input = { name: v('name'), unit: v('unit'), job_category: v('job_category'), email: v('email') };
   var p;
-  if (e.mode === 'add') { input.emp_id = v('emp_id'); p = call('api_addReg', getToken(), st.detail.course.course_id, input); }
+  if (e.mode === 'add') {
+    input.emp_id = v('emp_id'); var mailEl = document.getElementById('rf-mail'); input.mail = mailEl && !mailEl.checked ? 'none' : 'reg_ok'; e.noMail = input.mail === 'none';
+    p = call('api_addReg', getToken(), st.detail.course.course_id, input);
+  }
   else {
     if (v('alt_email') !== undefined) input.alt_email = v('alt_email');
     if (v('group_no') !== undefined) input.group_no = v('group_no');
@@ -2212,7 +2247,8 @@ function regSave() {
     p = call('api_updateReg', getToken(), e.reg.reg_id, input);
   }
   setBusy(true);
-  p.then(function () { setBusy(false); st.regEdit = null; st.regErr = null; toast(e.mode === 'add' ? '已新增報名' : '已儲存'); loadRegs(); },
+  p.then(function (res) { setBusy(false); st.regEdit = null; st.regErr = null;
+    toast(e.mode === 'add' ? '已新增報名' + (res && res.mailed ? '，已排入報名成功信' : '（未寄信）') + (res && res.over ? '；注意：目前正取 ' + res.registered + ' 人，已超過名額 ' + res.capacity : '') : '已儲存'); loadRegs(); },
     function (err) { setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse(); });
 }
 function downloadText(filename, text, type) {
@@ -3124,6 +3160,7 @@ app.addEventListener('click', function (ev) {
       renderCourse(); window.scrollTo(0, 0); break;
     case 'regFormClose': st.regEdit = null; st.regErr = null; renderCourse(); break;
     case 'regSave': regSave(); break;
+    case 'regLookup': regLookup(); break;
     case 'regApproveAll':
       var pall = st.regs.filter(function (r) { return r.status === 'pending'; });
       st.apAsk = { ids: null, n: pall.length, mail: preOn_(st.detail.course) && pall.length > 20 ? 'preconfirm' : 'reg_ok' }; renderCourse(); break;
