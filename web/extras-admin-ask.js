@@ -19,13 +19,13 @@
   function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
   window.wcpAsk = function (o, onOk) {
     close();
-    cur = { onOk: onOk };
+    cur = { onOk: onOk, onAlt: o.alt && o.alt.run };
     var html = '<div class="wa-ov" id="wa-ov" role="dialog" aria-modal="true" aria-labelledby="wa-t"><div class="wa-card">' +
       '<h2 id="wa-t">' + e(o.title || '確定要執行嗎？') + '</h2>' +
       (o.body ? '<p class="wa-body">' + o.body + '</p>' : '') +
       (o.more ? '<div class="wa-more">' + o.more + '</div>' : '') +
       window.wcpNamesHtml(o.names, o.namesLabel) +
-      '<div class="wa-act"><button class="btn" data-wa="no">再看看</button><button class="btn primary' + (o.danger ? ' wa-danger' : '') + '" data-wa="ok">' + e(o.ok || '確定') + '</button></div>' +
+      '<div class="wa-act"><button class="btn" data-wa="no">再看看</button>' + (o.alt ? '<button class="btn" data-wa="alt">' + e(o.alt.label) + '</button>' : '') + '<button class="btn primary' + (o.danger ? ' wa-danger' : '') + '" data-wa="ok">' + e(o.ok || '確定') + '</button></div>' +
       '</div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
     document.addEventListener('keydown', onKey, true);
@@ -37,10 +37,47 @@
     var b = ev.target.closest && ev.target.closest('[data-wa]');
     if (!b) { if (ev.target === ov) { ev.preventDefault(); close(); } return; }
     ev.preventDefault(); ev.stopPropagation();
-    var fn = cur.onOk; var yes = b.getAttribute('data-wa') === 'ok';
+    var which = b.getAttribute('data-wa'), fn = which === 'ok' ? cur.onOk : which === 'alt' ? cur.onAlt : null;
     close();
-    if (yes && fn) fn();
+    if (fn) fn();
   }, true);
+
+  /* 承辦人取消報名（防呆④）：先算出會遞補誰、距離開課多久，再讓承辦人決定
+     done(result)：result = { cancelled, promoted, skipped } */
+  window.wcpCancelFlow = function (regIds, done, reason) {
+    var A = window.WCP_ADMIN; if (!A || !regIds || !regIds.length) return;
+    A.rpc('admin_cancel_preview', { p_regs: regIds }).then(function (P) {
+      var items = P.items || [], pn = P.promote_names || [], n = items.length;
+      if (!n) { window.toast('這些報名都已經取消'); return; }
+      var head = '課程：' + e(P.course_title) + (P.first_txt ? '（' + e(P.first_txt) + ' 開課）' : '') + '<br>被取消的人會收到取消通知信。';
+      function run(promote) {
+        var res = { cancelled: 0, promoted: 0, skipped: 0 };
+        window.setBusy && window.setBusy(true);
+        regIds.reduce(function (p, id) {
+          return p.then(function () {
+            return A.rpc('admin_cancel_registration', { p_reg: id, p_reason: reason || '承辦人取消', p_promote: promote }).then(function (r) {
+              if (r && r.ok === false) return;
+              res.cancelled++; if (r.promoted_reg_id) res.promoted++; if (r.promote_skipped) res.skipped++;
+            });
+          });
+        }, Promise.resolve()).then(function () {
+          window.setBusy && window.setBusy(false);
+          window.toast('已取消 ' + res.cancelled + ' 筆' + (res.promoted ? '，' + res.promoted + ' 位候補已轉正並收到通知' : '') + (res.skipped && !res.promoted ? '，未遞補候補' : ''));
+          if (done) done(res);
+        }, function (er) { window.setBusy && window.setBusy(false); window.showError(er); if (done) done(res); });
+      }
+      var title = '取消 ' + n + ' 筆報名？';
+      if (P.started) {
+        window.wcpAsk({ title: title, body: head, more: '課程已經開始，<b>不會遞補候補</b>。', names: items.map(function (x) { return x.name; }), namesLabel: '顯示要取消的人', ok: '確定取消', danger: true }, function () { run(false); });
+      } else if (!pn.length) {
+        window.wcpAsk({ title: title, body: head, more: P.waitlisted ? '同名額的候補已經沒有人，名額會空出來。' : '目前沒有候補，名額會空出來，報名頁可以再報名。', names: items.map(function (x) { return x.name; }), namesLabel: '顯示要取消的人', ok: '確定取消', danger: true }, function () { run(false); });
+      } else if (P.within48) {
+        window.wcpAsk({ title: title, body: head, more: '距離開課只剩約 <b>' + e(P.hours_left) + ' 小時</b>，臨時遞補的人可能來不及安排。<br>若遞補，會依序轉正：<b>' + pn.map(e).join('、') + '</b>，並寄轉正通知信。', names: items.map(function (x) { return x.name; }), namesLabel: '顯示要取消的人', ok: '取消並遞補 ' + pn.length + ' 位', alt: { label: '只取消、不遞補', run: function () { run(false); } } }, function () { run(true); });
+      } else {
+        window.wcpAsk({ title: title, body: head, more: '會依序遞補：<b>' + pn.map(e).join('、') + '</b>，他們會收到轉正通知信。', names: items.map(function (x) { return x.name; }), namesLabel: '顯示要取消的人', ok: '取消並遞補', danger: true }, function () { run(null); });
+      }
+    }, function (er) { window.showError(er); });
+  };
 
   var css = document.createElement('style');
   css.textContent =

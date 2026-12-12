@@ -51,14 +51,8 @@
     }, function (er) { w.busy = ''; rerender(); window.showError(er); });
   }
   function cancelReg(reg) {
-    var w = S.pcw; if (w.busy) return;
-    w.busy = 'cx:' + reg; rerender();
-    rpc('admin_cancel_registration', { p_reg: reg, p_reason: '課前確認單回覆無法出席' }).then(function (r) {
-      w.busy = ''; w.ask = '';
-      if (!r || r.ok === false) { window.showError({ message: (r && r.message) || '取消失敗' }); rerender(); return; }
-      window.toast(r.promoted_reg_id ? '已取消報名，候補第 1 位已轉正取並會收到通知信' : '已取消報名（目前沒有候補可遞補）');
-      load(); if (window.loadRegs) window.loadRegs();
-    }, function (er) { w.busy = ''; rerender(); window.showError(er); });
+    var w = S.pcw; w.ask = ''; rerender();
+    window.wcpCancelFlow([reg], function () { load(); if (window.loadRegs) window.loadRegs(); }, '課前確認單回覆無法出席');
   }
   function keep(reg, on) {
     var w = S.pcw;
@@ -170,7 +164,7 @@
       return '<div class="pcw-row' + (r.kept ? ' kept' : '') + '"><b>' + e(r.name) + '</b><span class="u">' + e(r.unit) + '</span><span class="t">' + e(r.at) + ' 回覆無法出席' + (r.kept ? '・已先保留' : '') + '</span>' +
         (asking ? '<span class="pcw-ask in">取消 <b>' + e(r.name) + '</b> 的報名？候補第 1 位會自動轉正取並收到通知信。' +
             '<button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>' + (w.busy === 'cx:' + r.reg_id ? '處理中…' : '確定取消並遞補') + '</button></span>'
-          : '<button class="btn sm primary" data-act="pcwAsk" data-v="cx:' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>取消並遞補候補</button>' +
+          : '<button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>取消並遞補候補</button>' +
             '<button class="btn sm" data-act="pcwKeep" data-v="' + e(r.reg_id) + '" data-on="' + (r.kept ? '0' : '1') + '">' + (r.kept ? '取消保留' : '先保留') + '</button>') + '</div>';
     }).join('');
     var reply = '<div class="pcw-rep"><div class="pcw-reph"><b>回覆狀況</b><span class="small muted">正取 ' + n + ' 位</span><span style="flex:1"></span>' +

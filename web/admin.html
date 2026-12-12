@@ -3206,11 +3206,8 @@ app.addEventListener('click', function (ev) {
       break;
     case 'regCancelSel':
       var cids = st.regs.filter(function (r) { return st.regSel[r.reg_id] && r.status !== 'cancelled'; }).map(function (r) { return r.reg_id; });
-      if (!cids.length || !confirm('確定取消勾選的 ' + cids.length + ' 筆報名？若有候補，會依序自動遞補並收到通知信。')) return;
-      setBusy(true);
-      call('api_cancelRegs', getToken(), cids).then(function (r) {
-        setBusy(false); toast('已取消 ' + r.cancelled + ' 筆' + (r.promoted ? '，' + r.promoted + ' 位候補已遞補' : '')); st.regSel = {}; loadRegs();
-      }, function (e) { setBusy(false); showError(e); });
+      if (!cids.length) return;
+      wcpCancelFlow(cids, function () { st.regSel = {}; loadRegs(); });
       break;
     case 'regSelClear': st.regSel = {}; renderCourse(); break;
     case 'regImport': st.regImport = st.regImport ? null : { text: '', parsed: null, fill: true }; renderCourse(); if (st.regImport) { var rt = document.getElementById('ri-text'); if (rt) rt.focus(); } break;
@@ -3246,10 +3243,7 @@ app.addEventListener('click', function (ev) {
       });
       break;
     case 'regCancel':
-      if (!confirm('確定取消這筆報名？若有候補，第 1 位會自動遞補並收到通知信。')) return;
-      call('api_cancelReg', getToken(), el.dataset.id).then(function (r) {
-        toast(r.promoted_reg_id ? '已取消，候補者已遞補' : '已取消'); loadRegs();
-      }, showError);
+      wcpCancelFlow([el.dataset.id], function () { loadRegs(); });
       break;
     case 'regExport':
       call('api_exportRegs', getToken(), st.detail.course.course_id).then(function (r) { downloadText(r.filename, r.csv, 'text/csv;charset=utf-8'); }, showError);
@@ -3412,12 +3406,12 @@ render();
 if (st.view === 'list') loadList();
 </script>
 <script src="extras-admin.js?v=8b056ed2"></script>
-<script src="extras-admin-ask.js?v=23261b6d"></script>
+<script src="extras-admin-ask.js?v=80fce4fd"></script>
 <script src="extras-admin-confirm.js?v=bbae1d53"></script>
 <script src="extras-admin-lecprep.js?v=ddd71735"></script>
 <script src="extras-admin-mailbar.js?v=a811e9f3"></script>
 <script src="extras-admin-notify.js?v=f5e506bd"></script>
-<script src="extras-admin-preconfirm.js?v=93c1bb2f"></script>
+<script src="extras-admin-preconfirm.js?v=62a8aeec"></script>
 <script src="extras-admin-status.js?v=ec8253ee"></script>
 </body>
 </html>
