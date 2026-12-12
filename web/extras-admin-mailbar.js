@@ -1,0 +1,82 @@
+// 總控台首頁頂端的「寄信狀態列」：一眼看到寄信是否正常、是否暫停、有沒有失敗，並可直接暫停或恢復寄信（防呆盤點 12/18 前第 ① 項）
+// - 寄信暫停時，新的通知信會記為「暫停中」保留，不會遺失；恢復後可在通知中心補寄
+// - 暫停／恢復都先出現畫面內的兩段式確認（內建瀏覽器會自動取消 confirm()）
+(function () {
+  'use strict';
+  var A = window.WCP_ADMIN;
+  if (!A || !window.st) return;
+  var S = window.st;
+  function e(s) { return window.esc(s); }
+  var M = { o: null, at: 0, busy: false, ask: '', err: '' };
+
+  function load(force) {
+    if (!force && M.o && Date.now() - M.at < 60000) return;
+    M.at = Date.now();
+    A.rpc('admin_nc_overview').then(function (o) { M.o = o; M.err = ''; paint(); }, function (er) { M.err = (er && er.message) || '讀取失敗'; paint(); });
+  }
+  function n(v) { return Number(v) || 0; }
+  function html() {
+    var o = M.o;
+    if (M.err) return '<div class="mb2 bad"><b>寄信狀態讀取失敗</b><span>' + e(M.err) + '</span><span class="sp"></span><button class="mb2-b" data-act="mbReload">重新讀取</button></div>';
+    if (!o) return '<div class="mb2"><span>寄信狀態讀取中…</span></div>';
+    var held = n(o.held), failed = n(o.failed), queued = n(o.queued);
+    var open = '<button class="mb2-b" data-act="mbOpen">前往通知中心</button>';
+    var rows = [];
+    if (!o.linked) rows.push(['bad', '還沒連結院內信箱', '所有通知信都不會寄出。', open]);
+    else if (o.token_error) rows.push(['bad', '院內信箱授權失效', '通知信暫時寄不出去，請到通知中心「寄件設定」重新連結。', open]);
+    else if (!o.enabled) rows.push(['warn', '寄信已暫停', '新的通知信會記為「暫停中」保留，不會遺失' + (held ? '；目前保留 ' + held + ' 封' : '') + '。恢復後可在通知中心補寄。',
+      '<button class="mb2-b main" data-act="mbAsk" data-v="on"' + (M.busy ? ' disabled' : '') + '>恢復寄送</button>' + open]);
+    if (failed) rows.push(['bad', failed + ' 封信寄送失敗', '請到通知中心查看原因並重寄。', open]);
+    if (!rows.length) rows.push(['ok', '寄信正常', '今天已寄 ' + n(o.sent_today) + ' 封' + (queued ? '・排隊中 ' + queued + ' 封' : '') + (held ? '・暫停中 ' + held + ' 封' : '') + '。',
+      '<button class="mb2-b" data-act="mbAsk" data-v="off"' + (M.busy ? ' disabled' : '') + '>暫停所有寄信</button>']);
+    var out = rows.map(function (r) {
+      return '<div class="mb2 ' + r[0] + '"><b>' + (r[0] === 'ok' ? '✓ ' : r[0] === 'warn' ? '⏸ ' : '⚠ ') + e(r[1]) + '</b><span>' + e(r[2]) + '</span><span class="sp"></span>' + r[3] + '</div>';
+    }).join('');
+    if (M.ask === 'off') out += '<div class="mb2-ask">確定暫停所有寄信？暫停後，報名確認、候補、上課提醒、課前確認單等所有通知信都會先保留不寄，直到你按「恢復寄送」。已經寄出的信不受影響。' +
+      '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="mbAsk" data-v="">再看看</button><button class="btn sm primary" data-act="mbSet" data-v="off">確定暫停</button></div></div>';
+    if (M.ask === 'on') out += '<div class="mb2-ask">確定恢復寄送？之後的新通知信會正常寄出；暫停期間保留的 ' + held + ' 封不會自動寄出，請到通知中心確認後補寄。' +
+      '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="mbAsk" data-v="">再看看</button><button class="btn sm primary" data-act="mbSet" data-v="on">確定恢復</button></div></div>';
+    return '<div class="mb2-wrap" id="mb2">' + out + '</div>';
+  }
+  function paint() {
+    if (S.view !== 'list') return;
+    var pg = document.querySelector('#app .pg2'); if (!pg) return;
+    var old = document.getElementById('mb2');
+    if (old) old.outerHTML = html(); else pg.insertAdjacentHTML('afterbegin', html());
+  }
+  var renderList0 = window.renderList;
+  window.renderList = function () { var r = renderList0.apply(this, arguments); paint(); load(false); return r; };
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act^="mb"]'); if (!b || b.disabled) return;
+    var act = b.getAttribute('data-act');
+    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet'].indexOf(act) < 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (act === 'mbReload') { load(true); return; }
+    if (act === 'mbAsk') { M.ask = b.getAttribute('data-v') || ''; paint(); return; }
+    if (act === 'mbOpen') {
+      S.showMail = true; S.ncTab = M.o && (!M.o.linked || M.o.token_error) ? 'cfg' : 'ov';
+      window.renderList();
+      setTimeout(function () { var el = document.getElementById('wcp-mail'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      return;
+    }
+    if (act === 'mbSet') {
+      var on = b.getAttribute('data-v') === 'on';
+      M.busy = true; paint();
+      A.rpc('admin_mail_enable', { p_on: on }).then(function () {
+        M.busy = false; M.ask = ''; window.toast(on ? '已恢復寄送通知信' : '已暫停所有寄信，新的通知信會先保留');
+        load(true); if (window.loadMailCfg) try { window.loadMailCfg(); } catch (er) { /* 通知中心沒開時略過 */ }
+      }, function (er) { M.busy = false; paint(); window.showError(er); });
+    }
+  }, true);
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.mb2-wrap{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}' +
+    '.mb2{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;font-size:15px;line-height:1.6;background:#eaf3de;color:#27500a}' +
+    '.mb2 b{font-size:16px}.mb2 .sp{flex:1}.mb2.warn{background:#fff6e0;color:#7a4a00;box-shadow:inset 0 0 0 1.5px #f0b45a}.mb2.bad{background:#fcebeb;color:#a32d2d;box-shadow:inset 0 0 0 1.5px #e7a3a3}' +
+    '.mb2-b{min-height:36px;padding:0 14px;border-radius:999px;border:0;background:#fff;color:inherit;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:inset 0 0 0 1px currentColor}' +
+    '.mb2-b.main{background:#7a4a00;color:#fff;box-shadow:none}.mb2-b:disabled{opacity:.5;cursor:default}' +
+    '.mb2-ask{font-size:15px;line-height:1.7;background:#fff6e0;border-radius:12px;padding:10px 14px;box-shadow:inset 0 0 0 1.5px #f0861a}';
+  document.head.appendChild(css);
+})();
