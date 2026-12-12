@@ -1,4 +1,4 @@
-// 學員課前確認單（出席確認）設定面板（12/11 設計稿）：放在「學員報名」分頁，取代原本的課前確認單卡片
+// 學員出席確認設定面板（12/11 設計稿）：放在「學員報名」分頁，取代原本的出席確認卡片
 // - 最上方：自動寄送開關、預覽信件、先寄測試信給我、立即寄出（還沒寄過的正取學員）
 // - 時間軸：寄出 → 回覆期限 → 寄提醒 → 最後期限 → 上課（設定一改就跟著變）
 // - 四格設定：①寄出時間（自動／開課前 7、5、3 天 09:00）②回覆期限 ③逾期提醒（隔日 17:00，只寄一次）④無法出席時自動候補
@@ -46,13 +46,13 @@
     rpc('admin_pre_send', { p_course: w.cid, p_test: !!test }).then(function (r) {
       w.busy = '';
       if (test) w.msg = '✓ 測試信已寄到 ' + e(r.to) + (r.cc ? '、' + e(r.cc.split(',').join('、')) : '') + '，約 1 分鐘內收到（主旨開頭為【測試】）。';
-      else window.toast('已排入 ' + r.queued + ' 封課前確認單，約 1 分鐘內寄出');
+      else window.toast('已排入 ' + r.queued + ' 封出席確認，約 1 分鐘內寄出');
       load();
     }, function (er) { w.busy = ''; rerender(); window.showError(er); });
   }
   function cancelReg(reg) {
     var w = S.pcw; w.ask = ''; rerender();
-    window.wcpCancelFlow([reg], function () { load(); if (window.loadRegs) window.loadRegs(); }, '課前確認單回覆無法出席');
+    window.wcpCancelFlow([reg], function () { load(); if (window.loadRegs) window.loadRegs(); }, '出席確認回覆無法出席');
   }
   function keep(reg, on) {
     var w = S.pcw;
@@ -71,22 +71,22 @@
   }
   function offHtml() {
     var w = S.pcw;
-    return '<div class="card pcw pcw-off"><div class="pcw-head"><h2>學員課前確認單（出席確認）</h2><span class="pcw-chip">尚未開啟</span><span style="flex:1"></span>' +
-      '<button class="btn primary" data-act="pcwOn"' + (w.busy ? ' disabled' : '') + '>開啟課前確認單</button></div>' +
+    return '<div class="card pcw pcw-off"><div class="pcw-head"><h2>學員出席確認</h2><span class="pcw-chip">尚未開啟</span><span style="flex:1"></span>' +
+      '<button class="btn primary" data-act="pcwOn"' + (w.busy ? ' disabled' : '') + '>開啟出席確認</button></div>' +
       '<p class="pcw-note">開啟後會先設為「手動寄出」，不會馬上寄信；確認設定、看過測試信後，再按「立即寄出」或打開自動寄出。</p></div>';
   }
 
   window.pcwPanel = function (c) {
     if (!S.detail) return '';
     var w = state(), I = w.info;
-    if (w.err) return '<div class="card pcw"><div class="pcw-note" style="color:#a32d2d">課前確認單設定載入失敗：' + e(w.err) + '</div></div>';
-    if (!I) return '<div class="card pcw"><div class="pcw-note">課前確認單設定載入中…</div></div>';
+    if (w.err) return '<div class="card pcw"><div class="pcw-note" style="color:#a32d2d">出席確認設定載入失敗：' + e(w.err) + '</div></div>';
+    if (!I) return '<div class="card pcw"><div class="pcw-note">出席確認設定載入中…</div></div>';
     var g = I.cfg, st = I.stats || {};
     if (!g.on) return offHtml();
     if (isFolded()) {
       var n0 = Number(st.reg) || 0, ans = (Number(st.yes) || 0) + (Number(st.no) || 0);
       var pend0 = (I.no_list || []).filter(function (r) { return !r.kept; }).length;
-      return '<div class="card pcw pcw-fold"><div class="pcw-head"><h2>學員課前確認單（出席確認）</h2>' +
+      return '<div class="card pcw pcw-fold"><div class="pcw-head"><h2>學員出席確認</h2>' +
         '<span class="pcw-chip' + (g.auto ? ' ok' : '') + '">' + (g.auto ? '自動寄送：' + e(g.send_txt) : '手動寄出') + '</span>' +
         '<span class="pcw-chip">回覆期限 ' + e(g.due_txt) + '</span>' +
         '<span class="pcw-chip">已回覆 ' + ans + '／' + n0 + '</span>' +
@@ -96,7 +96,7 @@
     }
     var busy = !!w.busy, unsent = Number(st.unsent) || 0;
     // 頂列
-    var head = '<div class="pcw-head"><h2>學員課前確認單（出席確認）</h2>' +
+    var head = '<div class="pcw-head"><h2>學員出席確認</h2>' +
       '<button class="pcw-auto' + (g.auto ? ' on' : '') + '" role="switch" aria-checked="' + g.auto + '" data-act="pcwAuto"' + (busy || g.started ? ' disabled' : '') + '>' +
         (g.auto ? '自動寄送：開啟' : '自動寄送：關閉（手動）') + '<span class="trk"><i></i></span></button>' +
       '<span style="flex:1"></span>' +
@@ -106,7 +106,7 @@
       '<button class="btn primary pcw-go" data-act="pcwAsk" data-v="send"' + (busy || !unsent || g.started || !I.mail_ready ? ' disabled' : '') + '>' +
         (w.busy === 'send' ? '排入中…' : unsent ? '立即寄出（' + unsent + ' 位未寄）' : '立即寄出（都已寄出）') + '</button></div>';
     var asks = '';
-    if (w.ask === 'send') asks = '<div class="pcw-ask">確定現在寄出課前確認單給 <b>' + unsent + '</b> 位還沒寄過、還沒回覆的正取學員？一人一封，信裡有「我會出席／無法出席」按鈕。' + (window.wcpNamesHtml ? window.wcpNamesHtml((S.regs || []).filter(function (r) { return r.status === 'registered' && r.email && !r.pre && !(r.mails || []).some(function (m) { return m.kind === 'preconfirm'; }); }).map(function (r) { return r.name; }), '顯示收件人（約略）') : '') +
+    if (w.ask === 'send') asks = '<div class="pcw-ask">確定現在寄出出席確認給 <b>' + unsent + '</b> 位還沒寄過、還沒回覆的正取學員？一人一封，信裡有「我會出席／無法出席」按鈕。' + (window.wcpNamesHtml ? window.wcpNamesHtml((S.regs || []).filter(function (r) { return r.status === 'registered' && r.email && !r.pre && !(r.mails || []).some(function (m) { return m.kind === 'preconfirm'; }); }).map(function (r) { return r.name; }), '顯示收件人（約略）') : '') +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwSend">確定寄出</button></div></div>';
     if (w.ask === 'auto') asks = '<div class="pcw-ask">預定寄出時間 ' + e(g.send_txt) + ' 已經過了，打開自動寄出後，<b>下一次排程（每小時 17 分）就會寄給 ' + unsent + ' 位</b>還沒寄過的正取學員。確定打開？' +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwAutoOk">確定打開自動寄出</button></div></div>';
@@ -114,7 +114,7 @@
     if (w.msg) asks += '<div class="pcw-msg">' + w.msg + '</div>';
     // 時間軸
     var steps = [
-      { when: g.auto ? g.send_txt : '手動寄出', what: g.auto ? '自動寄出課前確認單' : '按「立即寄出」', on: true },
+      { when: g.auto ? g.send_txt : '手動寄出', what: g.auto ? '自動寄出出席確認' : '按「立即寄出」', on: true },
       { when: g.due_txt, what: '回覆期限', on: true },
       { when: g.remind ? g.due_txt + ' 後' : '—', what: g.remind ? '寄提醒給未回覆者' : '不自動提醒', on: g.remind },
       { when: g.remind ? g.due2_txt : '—', what: '最後回覆期限', on: g.remind },
@@ -151,7 +151,7 @@
         '<button class="btn sm' + (w.pvKind === 'remind' ? ' on' : '') + '" data-act="pcwPvK" data-v="remind">逾期提醒信</button>' +
         (P.subject ? '<span class="small muted">主旨：' + e(P.subject) + '</span>' : '') + '<span style="flex:1"></span><button class="btn sm" data-act="pcwPvX">收起</button></div>' +
         (P.loading ? '<div class="pcw-note">預覽載入中…</div>' : P.err ? '<div class="pcw-note" style="color:#a32d2d">' + e(P.err) + '</div>'
-          : '<iframe class="pcw-frame" sandbox="" title="課前確認單信件預覽" srcdoc="' + e(P.html) + '"></iframe>') +
+          : '<iframe class="pcw-frame" sandbox="" title="出席確認信件預覽" srcdoc="' + e(P.html) + '"></iframe>') +
         '<div class="pcw-sub" style="padding:8px 14px">姓名以 ○○○ 代替；配色、報到時間、上課前提醒、LINE 群組沿用「報名確認信」的設定。實際信件的按鈕會帶每位學員自己的免登入連結。</div></div>';
     }
     // 回覆狀況
@@ -171,10 +171,10 @@
         chip('yes', 'yes', '會出席 ' + yes) + chip('no', 'no', '無法出席 ' + no + (pend ? '・待處理 ' + pend : '')) + chip('none', 'none', '未回覆 ' + none) + '</div>' +
       '<div class="pcw-bar"><i class="y" style="width:' + pct(yes) + '"></i><i class="n" style="width:' + pct(no) + '"></i></div>' +
       (list ? '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div>' : '') +
-      '<div class="pcw-foot"><span class="pcw-sub">點上方數字可在下方報名名單篩選；勾選未回覆的人也能用「補寄課前確認單」。</span><span style="flex:1"></span>' +
+      '<div class="pcw-foot"><span class="pcw-sub">點上方數字可在下方報名名單篩選；勾選未回覆的人也能用「補寄出席確認」。</span><span style="flex:1"></span>' +
         (S.detail.links && S.detail.links.preconfirm ? '<button class="btn sm ghost" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') +
-        '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉課前確認單</button></div></div>';
-    if (w.ask === 'off') reply += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填課前確認單」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
+        '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉出席確認</button></div></div>';
+    if (w.ask === 'off') reply += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填出席確認」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
     return '<div class="card pcw">' + head + asks + tl + grid + pv + '</div><div class="card pcw">' + reply + '</div>';
   };
 
@@ -210,20 +210,20 @@
     var to = picked.filter(function (r) { return !r.pre; }), done = picked.length - to.length;
     var on = !!(g && g.on), P = w.pv;
     var left = '<div class="stack rcf-l">' +
-      '<div class="rcf-tip">出席確認信：請學員按「我會出席／無法出席」回覆，回覆會記到上方「學員課前確認單」的回覆狀況。' +
+      '<div class="rcf-tip">出席確認信：請學員按「我會出席／無法出席」回覆，回覆會記到上方「學員出席確認」的回覆狀況。' +
         (g ? '回覆期限 <b>' + e(g.due_txt) + '</b>' + (g.remind ? '，逾期會再提醒一次（最後期限 ' + e(g.due2_txt) + '）' : '') + '。' : '') +
-        '<br>報到時間、上課前提醒、LINE 群組和配色與範例二共用。</div>' +
+        '<br>報到時間、上課前提醒、LINE 群組和配色與上課通知信共用。</div>' +
       (P && P.subject ? '<div class="small"><span class="muted">主旨</span>　<b>' + e(P.subject) + '</b></div>' : '') +
       '<div class="small muted">測試信寄給：你' + (S.rcfCc ? '、' + e(S.rcfCc.split(',').join('、')) : '') + '</div>' +
       (w.msg ? '<div class="rcf-msg">' + w.msg + '</div>' : '') +
-      (!on ? '<div class="rcf-ask">這門課還沒開啟課前確認單，學員的回覆無法記錄。請先開啟（會設為手動寄出，不會自動寄信）。<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="pcwOn">開啟課前確認單</button></div></div>'
+      (!on ? '<div class="rcf-ask">這門課還沒開啟出席確認，學員的回覆無法記錄。請先開啟（會設為手動寄出，不會自動寄信）。<div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="pcwOn">開啟出席確認</button></div></div>'
         : w.ask ? '<div class="rcf-ask">確定寄出出席確認信給勾選的 <b>' + to.length + '</b> 人？一人一封。' + (done ? '（已回覆的 ' + done + ' 人不寄）' : '') + (window.wcpNamesHtml ? window.wcpNamesHtml(to.map(function (r) { return r.name; })) : '') +
             '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAtAsk" data-v="0">再看看</button><button class="btn sm primary" data-act="pcwAtSend"' + (w.busy ? ' disabled' : '') + '>' + (w.busy ? '排入中…' : '確定寄出') + '</button></div></div>'
         : '<div class="row"><button class="btn" data-act="pcwAtTest"' + (w.busy ? ' disabled' : '') + '>先寄測試信給我</button>' +
             '<button class="btn primary" data-act="pcwAtAsk" data-v="1"' + (to.length && !w.busy ? '' : ' disabled') + '>' +
               (to.length ? '一鍵寄出出席確認信（' + to.length + ' 人）' : picked.length ? '勾選的人都已回覆' : '請先在上方勾選報名者') + '</button></div>' +
             (done && to.length ? '<div class="small muted">勾選中已回覆的 ' + done + ' 人不會再寄。</div>' : '')) +
-      '<button class="btn sm ghost" data-act="ntEx" data-ex="2" style="align-self:flex-start">到範例二修改報到時間等共用內容 ›</button></div>';
+      '<button class="btn sm ghost" data-act="ntEx" data-ex="2" style="align-self:flex-start">到上課通知信修改報到時間等共用內容 ›</button></div>';
     var right = '<div class="rcf-pv"><div class="rcf-pv-h"><b>信件預覽</b>' +
       '<button class="btn sm' + (w.kind === 'first' ? ' on' : '') + '" data-act="pcwAtKind" data-v="first">出席確認信</button>' +
       '<button class="btn sm' + (w.kind === 'remind' ? ' on' : '') + '" data-act="pcwAtKind" data-v="remind">逾期提醒信</button>' +
@@ -232,7 +232,7 @@
         : '<iframe class="rcf-frame" sandbox="" title="出席確認信預覽" srcdoc="' + e(P.html) + '"></iframe>') +
       '<div class="rcf-pv-f">預覽中的按鈕不會動作；實際信件的「我會出席／無法出席」會帶每位學員自己的免登入連結。</div></div>';
     return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">課前確認信<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
-      '<div class="row">' + ex('1', '範例一') + ex('2', '範例二・報名確認信') + ex('3', '範例三・出席確認信') + '</div></div><div class="rcf-cols">' + left + right + '</div></div>';
+      '<div class="row">' + ex('1', '自訂通知') + ex('2', '上課通知信') + ex('3', '出席確認信') + '</div></div><div class="rcf-cols">' + left + right + '</div></div>';
   }
   var noticeCard0 = window.noticeCard;
   window.noticeCard = function (selRows) {
@@ -259,9 +259,9 @@
     var w = S.pcw; if (!w && act.indexOf('pcwAt') !== 0) return;
     var g = w && w.info && w.info.cfg;
     switch (act) {
-      case 'pcwOn': save({ on: true, auto: false }, '已開啟課前確認單（手動寄出）'); break;
+      case 'pcwOn': save({ on: true, auto: false }, '已開啟出席確認（手動寄出）'); break;
       case 'pcwOff': w.ask = 'off'; rerender(); break;
-      case 'pcwOffOk': save({ on: false }, '已關閉課前確認單'); break;
+      case 'pcwOffOk': save({ on: false }, '已關閉出席確認'); break;
       case 'pcwAuto':
         if (g.auto) save({ auto: false }, '已關閉自動寄出，改為手動');
         else if (g.send_past && (w.info.stats.unsent || 0) > 0) { w.ask = 'auto'; rerender(); }

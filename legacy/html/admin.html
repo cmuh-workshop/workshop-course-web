@@ -46,7 +46,7 @@ function certPreview(f) {
   var h = Number(f.cert_hours) > 0 ? Number(f.cert_hours) : f.sessions.reduce(function (t, s) { return t + (Number(s.hours) || 0); }, 0);
   return CERT[f.cert_category].label + (h ? ' ' + h + ' 小時' : '') + '－' + f.cert_item;
 }
-var TABS = [['overview', '總覽'], ['reg', '學員報名'], ['attend', '學員出席'], ['survey', '學員問卷'], ['lecturer', '講師資訊'], ['export', '匯出']];
+var TABS = [['overview', '概況'], ['reg', '學員報名'], ['attend', '學員出席'], ['survey', '學員問卷'], ['lecturer', '講師資訊'], ['export', '匯出']];
 
 var st = {
   view: getToken() ? 'list' : 'login',
@@ -319,7 +319,7 @@ function renderForm() {
       '<div class="row"><button class="btn" data-act="cancelForm">取消</button>' +
       (published(f) ? '<button class="btn primary" data-act="saveDraft">儲存修改</button>'
         : '<button class="btn" data-act="saveDraft">儲存草稿</button><button class="btn primary" data-act="publish">發布</button>') + '</div></div>' +
-    (published(f) ? '<div class="alert warn">這門課已發布。修改後報名頁立即更新；已有報名或簽到的單元不能刪除，已報名的學員不會另外收到通知。</div>' : '') +
+    (published(f) ? '<div class="alert warn">這門課已發布。修改後報名頁立即更新；已有報名或簽到的單元不能刪除，正取的學員不會另外收到通知。</div>' : '') +
     '<div class="stack">' + errs +
       '<div class="card stack"><h2 style="font-size:16px;margin:0">課程基本資訊</h2>' +
         '<label class="f"><span>課程名稱</span><input type="text" data-c="title" value="' + esc(f.title) + '"></label>' +
@@ -347,8 +347,8 @@ function renderForm() {
       '</div>' + toggle('waitlist_on', '開放候補', '額滿後可登記候補，有人取消時依序遞補') + '</div>' +
       certCard(f) +
       '<div class="card stack"><h2 style="font-size:16px;margin:0">功能</h2>' +
-        toggle('preconfirm_on', '課前確認單', '報名後請學員確認出席與注意事項') +
-        toggle('presurvey_on', '課前調查', '與課前確認單同一頁填寫，最多 10 題；統計結果顯示在講師頁') +
+        toggle('preconfirm_on', '出席確認', '報名後請學員確認出席與注意事項') +
+        toggle('presurvey_on', '課前調查', '與出席確認同一頁填寫，最多 10 題；統計結果顯示在講師頁') +
         (f.presurvey_on ? presurveyEditor(f) : '') +
         toggle('cert_on', '研習證明', '單元出席達標且填寫該單元問卷後寄送') +
         '<div class="toggle"><input type="checkbox" checked disabled><span><strong>課後問卷</strong><br><span class="small muted">固定啟用．每個單元一份，自動帶入原系統問卷題目</span></span></div>' +
@@ -723,14 +723,14 @@ function loadLecturerTab() {
 // 學員報名分頁最上方：學員會用到的連結與宣傳素材
 function regLinksCard(d) {
   var c = d.course, open = !!st.regLinksOpen;
-  var head = '<div class="fold-head"><div><strong>報名連結與宣傳</strong> <span class="small muted">報名頁、課程頁' + (d.links.preconfirm ? '、課前確認單' : '') + '、QR code、課程卡片</span></div>' +
+  var head = '<div class="fold-head"><div><strong>報名連結與宣傳</strong> <span class="small muted">報名頁、課程頁' + (d.links.preconfirm ? '、出席確認' : '') + '、QR code、課程卡片</span></div>' +
     '<div class="row"><button class="btn sm" data-copy="' + esc(shortOf(d.links.register) || d.links.register) + '">複製報名連結</button>' +
     '<button class="btn sm" data-act="regLinksToggle">' + (open ? '收合 ▴' : '展開 ▾') + '</button></div></div>';
   if (!open) return '<div class="card fold rl2">' + head + '</div>';
   var src = c.status === 'draft' ? '' : qrDataUrl(d.links.register);
   return '<div class="card fold stack rl2">' + head +
     (c.status === 'draft' ? '<p class="small muted" style="margin:0">課程發布後，學員才能開啟這些頁面。</p>' : '') +
-    '<div class="links">' + linkRow('報名頁', d.links.register) + linkRow('課程頁', d.links.course) + (d.links.preconfirm ? linkRow('課前確認單', d.links.preconfirm) : '') + '</div>' +
+    '<div class="links">' + linkRow('報名頁', d.links.register) + linkRow('課程頁', d.links.course) + (d.links.preconfirm ? linkRow('出席確認', d.links.preconfirm) : '') + '</div>' +
     (c.status === 'draft' ? '' : '<div class="qr">' +
       (src ? '<img id="reg-qr" src="' + src + '" alt="報名頁 QR code">' : '<span class="small muted">QR code 載入失敗，請重新整理</span>') +
       '<div class="stack"><div class="small muted">報名頁 QR code，可放在海報或簡報；課程卡片是一段純文字（課名、各單元時間、講師、名額、報名連結），可貼到 Google Site、LINE 或信件。</div>' +
@@ -748,7 +748,7 @@ function overviewGuide(d) {
       '<strong class="ov-v">' + (extra || '—') + '</strong><span class="ov-d">' + desc + '</span></button>';
   };
   return '<div class="ov-grid">' +
-    tile('reg', '✎', '學員報名', '報名連結、QR、審核、名單、課前確認信', li.registered != null ? '已報名 ' + li.registered + ' / ' + (d.course.capacity || '—') + (li.pending ? '．待審核 ' + li.pending : '') : '') +
+    tile('reg', '✎', '學員報名', '報名連結、QR、審核、名單、課前確認信', li.registered != null ? '正取 ' + li.registered + ' / ' + (d.course.capacity || '—') + (li.pending ? '．待審核 ' + li.pending : '') : '') +
     tile('attend', '✓', '學員出席', '簽到／簽退 QR、出席勾選、Teams 匯入', d.sessions.length ? d.sessions.length + ' 個單元' : '') +
     tile('survey', '☰', '學員問卷', '問卷連結、回收統計、題目編輯', '每單元一份課後問卷') +
     tile('lecturer', '👤', '講師資訊', '課前確認、講義、專屬連結、感謝信', lecs.length ? '課前確認 ' + done + '／' + lecs.length + '．講義 ' + mats + ' 份' : '尚未指定講師') +
@@ -796,7 +796,7 @@ function loadMailCfg(quiet) {
     if (r.configured && !r.linked && !st.msUrl) return call('api_msAuthUrl', getToken()).then(function (u) { st.msUrl = u.url; renderList(); });
   }, function (e) { st.mailCfg = { err: e.message || String(e) }; renderList(); });
 }
-var MAIL_TYPE = { preconfirm: '課前確認單', d1: '上課提醒', d3: '上課提醒', survey: '課後問卷', survey_nag: '問卷催填', survey_manual: '問卷提醒', reg_ok: '報名成功',
+var MAIL_TYPE = { preconfirm: '出席確認', d1: '上課提醒', d3: '上課提醒', survey: '課後問卷', survey_nag: '問卷催填', survey_manual: '問卷提醒', reg_ok: '報名成功',
   waitlist: '候補通知', promoted: '遞補成功', notice_manual: '課程通知', materials_due: '講義繳交提醒', thanks: '感謝信', starting_soon: '即將開始' };
 function mailWhen(at, rel) {
   var d = String(at || '').slice(0, 10), t = String(at || '').slice(11, 16);
@@ -912,10 +912,10 @@ function recordCard() {
 
 /* ---------- 報名分頁 ---------- */
 var JOB_CATEGORIES = ['醫師', '護理', '醫事職類（含醫技、藥師、治療師等）', '行政', '其他'];
-var REG_STATUS = { pending: '待審核', registered: '已報名', waitlisted: '候補中', cancelled: '已取消' };
-// 核准時要寄哪一種信：開課前大量核准時，改寄課前確認單可以省下一半寄信額度（之後的上課提醒會附完整資訊）
+var REG_STATUS = { pending: '待審核', registered: '正取', waitlisted: '候補中', cancelled: '已取消' };
+// 核准時要寄哪一種信：開課前大量核准時，改寄出席確認可以省下一半寄信額度（之後的上課提醒會附完整資訊）
 function preOn_(c) { return c.preconfirm_on === true || String(c.preconfirm_on).toUpperCase() === 'TRUE'; }
-// 學員課前確認單：這門課有沒有開、每筆報名的填寫狀態
+// 學員出席確認：這門課有沒有開、每筆報名的填寫狀態
 function preNeeded_(c) { return preOn_(c) || (Array.isArray(c.presurvey_questions) && c.presurvey_questions.length > 0); }
 var PRE_FILTER = { none: '未填', yes: '會出席', no: '無法出席' };
 function preCell(r) {
@@ -934,9 +934,9 @@ function approveAskHtml(c) {
   };
   return '<div class="ap-ask"><div class="ap-h"><strong>核准 ' + a.n + ' 筆待審核報名</strong><span class="small muted">核准後要寄哪一種信？</span></div>' +
     '<div class="ap-opts">' +
-      (pre ? opt('preconfirm', '寄課前確認單', '不寄報名成功信，直接請他們填確認單（按鈕免登入）；之後照常收到上課提醒', a.n > 20) : '') +
+      (pre ? opt('preconfirm', '寄出席確認', '不寄報名成功信，直接請他們填確認單（按鈕免登入）；之後照常收到上課提醒', a.n > 20) : '') +
       opt('reg_ok', '寄報名成功通知', '每人一封報名成功信（含上課時間與查看連結）', !pre || a.n <= 20) +
-      opt('none', '不寄信', '只改成已報名；之後照常收到課前確認單與上課提醒', false) +
+      opt('none', '不寄信', '只改成正取；之後照常收到出席確認與上課提醒', false) +
     '</div><div class="small muted">每天約可寄 80 封（一般 Gmail 帳號的上限）；超過的會留在佇列，額度恢復後自動補寄。</div>' +
     '<div class="row"><button class="btn primary" data-act="apGo">確定核准</button><button class="btn" data-act="apCancel">取消</button></div></div>';
 }
@@ -1001,7 +1001,7 @@ function regLookup() {
 // 全院名冊比對結果（只供審核參考，不會擋報名）
 var STAFF_TAG = { mismatch: ['信箱與名冊不同', 'closed'], not_found: ['不在名冊', 'running'] };
 function staffTag(r) { var t = STAFF_TAG[r.staff_check]; return t ? '<div><span class="badge ' + t[1] + '">' + t[0] + '</span></div>' : ''; }
-// 課前確認單數據卡：左邊是填寫率，右邊是分段長條（會出席／無法出席／未填），圖例可點來篩選
+// 出席確認數據卡：左邊是填寫率，右邊是分段長條（會出席／無法出席／未填），圖例可點來篩選
 function preStrip(all, on) {
   if (!on) return '';
   var reg = all.filter(function (r) { return r.status === 'registered'; }), n = reg.length;
@@ -1014,12 +1014,12 @@ function preStrip(all, on) {
       '<span class="dot"></span><span class="lb">' + label + '</span><b>' + x + '</b>' + (extra || '') + '</button>';
   };
   return '<div class="pc-card">' +
-    '<div class="pc-kpi"><span class="pc-h">學員課前確認單</span><span class="pc-big">' + pct + '<small>%</small></span><span class="pc-sub">' + (yes + no) + ' / ' + n + ' 人已填</span></div>' +
+    '<div class="pc-kpi"><span class="pc-h">學員出席確認</span><span class="pc-big">' + pct + '<small>%</small></span><span class="pc-sub">' + (yes + no) + ' / ' + n + ' 人已填</span></div>' +
     '<div class="pc-viz"><div class="pc-stack">' + seg('s-yes', yes) + seg('s-no', no) + seg('s-none', none) + '</div>' +
       '<div class="pc-legs">' + leg('yes', 'pc-yes', '會出席', yes) + leg('no', 'pc-no', '無法出席', no, no ? '<span class="pc-flag">待處理</span>' : '') + leg('none', 'pc-none', '未填', none) + '</div></div>' +
   '</div>' +
   // 只在需要動作時出現一行提示
-  (fp === 'none' && none && !Object.keys(st.regSel || {}).some(function (k) { return st.regSel[k]; }) ? '<div class="pc-hint">勾選表頭全選，再按「補寄課前確認單」提醒這 ' + none + ' 人</div>' : '') +
+  (fp === 'none' && none && !Object.keys(st.regSel || {}).some(function (k) { return st.regSel[k]; }) ? '<div class="pc-hint">勾選表頭全選，再按「補寄出席確認」提醒這 ' + none + ' 人</div>' : '') +
   (fp === 'no' && no ? '<div class="pc-hint is-no">確定不來的人可按該列「取消」，名額會自動遞補給候補者</div>' : '');
 }
 function regTab() {
@@ -1041,16 +1041,16 @@ function regTab() {
   var selNudge = preOn ? selRows.filter(function (r) { return r.status === 'registered' && !r.pre; }).length : 0;
   var bar = selRows.length ? '<div class="reg-bulk"><strong>已勾選 ' + selRows.length + ' 筆</strong>' +
     (selPending ? '<button class="btn sm primary" data-act="regApproveSel">核准勾選（' + selPending + '）</button>' : '') +
-    (selNudge ? '<button class="btn sm pc-btn" data-act="regNudge" title="寄免登入的課前確認單給勾選中還沒填的人；每人每天最多一封">補寄課前確認單（' + selNudge + '）</button>' : '') +
+    (selNudge ? '<button class="btn sm pc-btn" data-act="regNudge" title="寄免登入的出席確認給勾選中還沒填的人；每人每天最多一封">補寄出席確認（' + selNudge + '）</button>' : '') +
     '<button class="btn sm" data-act="ntJump">自訂通知信</button>' +
     '<button class="btn sm danger" data-act="regCancelSel">取消勾選的報名</button>' +
     '<button class="btn sm" data-act="regSelClear">清除勾選</button></div>' : '';
   bar = approveAskHtml(c) + bar;
   var kp = function (tone, label, v, unit, act, on) { return '<button class="kp2 sm' + (on ? ' on' : '') + '" style="color:' + tone + '" data-act="regStQuick" data-v="' + act + '"><span class="l">' + label + '</span><b>' + v + '</b><span class="u">' + unit + '</span></button>'; };
   return regForm() + importCard() +
-    '<div class="kp2s four">' + kp('#0c447c', '已報名', n('registered'), '/ ' + esc(c.capacity || '—'), 'registered', fs === 'registered') + kp('#8a4d00', '待審核', n('pending'), '人', 'pending', fs === 'pending') +
+    '<div class="kp2s four">' + kp('#0c447c', '正取', n('registered'), '/ ' + esc(c.capacity || '—'), 'registered', fs === 'registered') + kp('#8a4d00', '待審核', n('pending'), '人', 'pending', fs === 'pending') +
       kp('#5c4a3a', '候補', n('waitlisted'), '人', 'waitlisted', fs === 'waitlisted') + kp('#6b6257', '已取消', n('cancelled'), '人', 'cancelled', fs === 'cancelled') + '</div>' +
-    (preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>課前確認單</h2><span class="small muted">開課前 3 天 09:00 自動寄出</span></div>' + preStrip(all, preOn) + '</div>' : '') +
+    (preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>出席確認</h2><span class="small muted">開課前 3 天 09:00 自動寄出</span></div>' + preStrip(all, preOn) + '</div>' : '') +
     '<div class="card stack"><div class="row" style="justify-content:space-between">' +
       '<h2>報名名單</h2>' +
       '<div class="row">' + (n('pending') ? '<button class="btn sm primary" data-act="regApproveAll">核准全部待審核（' + n('pending') + '）</button>' : '') +
@@ -1135,8 +1135,8 @@ function noticeCard(selRows) {
   var n = noticeState(), to = selRows.filter(function (r) { return r.email; });
   var ex = function (k, label) { return '<button class="btn sm' + (n.ex === k ? ' on' : '') + '" data-act="ntEx" data-ex="' + k + '">' + label + '</button>'; };
   return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">課前確認信<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
-      '<div class="row">' + ex('1', '範例一') + ex('2', '範例二・報名確認信') + ex('3', '範例三・出席確認信') + '<button class="btn sm" data-act="ntReset">還原範例</button></div></div>' +
-    (n.ex === '2' && !n.subject && !n.body ? '<div class="alert warn">範例二的內容尚未提供，提供後會放進這裡；目前可先直接在下方輸入。</div>' : '') +
+      '<div class="row">' + ex('1', '自訂通知') + ex('2', '上課通知信') + ex('3', '出席確認信') + '<button class="btn sm" data-act="ntReset">還原範例</button></div></div>' +
+    (n.ex === '2' && !n.subject && !n.body ? '<div class="alert warn">上課通知信的內容尚未提供，提供後會放進這裡；目前可先直接在下方輸入。</div>' : '') +
     '<div class="nt-grid"><div class="stack">' +
     '<label class="f"><span>主旨</span><input type="text" id="nt-subject" value="' + esc(n.subject) + '"></label>' +
     '<label class="f"><span>內文</span><textarea id="nt-body" rows="16">' + esc(n.body) + '</textarea></label>' +
@@ -1170,8 +1170,8 @@ function downloadText(filename, text, type) {
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-// 講師課前確認的回覆：預設收合，點開依段落列出題目與答案。
-// 講師課前確認回覆：依段落分組，題目與回答分開排版，一目了然
+// 講師準備問卷的回覆：預設收合，點開依段落列出題目與答案。
+// 講師準備問卷回覆：依段落分組，題目與回答分開排版，一目了然
 function prepAnswersPanel(r) {
   var list = r.prep_answers || [], groups = [], cur = null;
   list.forEach(function (x) {
@@ -1239,7 +1239,7 @@ app.addEventListener('submit', function (ev) {
   }, function (e) { st.matErr = e; renderCourse(); });
 }, true);
 
-// 講師準備儀表板：每位講師的課前確認、講義與專屬連結；右上可編輯本課程的講師課前確認題目。
+// 講師準備儀表板：每位講師準備問卷、講義與專屬連結；右上可編輯本課程的講師準備問卷題目。
 function lecturerPrepCard() {
   var rows = st.lecDash || [];
   if (!rows.length) return '';
@@ -1270,7 +1270,7 @@ function lecturerPrepCard() {
     '<p class="small muted" style="margin:0">連結內含講師專屬金鑰，請只寄給該講師本人。</p></div>';
 }
 
-/* ---------- 講師課前確認題目編輯 ---------- */
+/* ---------- 講師準備問卷題目編輯 ---------- */
 var PREP_TYPES = [['single', '單選'], ['multi', '複選'], ['text', '簡答'], ['scale', '程度 1–5']];
 function prepSections() {
   var out = [];
@@ -1507,7 +1507,7 @@ function ovTodo(d) {
     var no = reg.filter(function (r) { return r.pre === 'no'; }).length, none = reg.filter(function (r) { return !r.pre; }).length;
     var sent = dates[0] && today >= addDays(dates[0], -3);
     if (no) out.reg.push({ t: '無法出席 ' + no + ' 人', s: '需聯繫學員，或取消後由候補遞補', b: '查看名單', a: 'data-act="ovGo" data-tab2="reg" data-pre="no"' });
-    if (none && sent) out.reg.push({ t: '課前確認單未填 ' + none + ' 人', s: '已寄出，尚未回覆', b: '前往補寄', a: 'data-act="ovGo" data-tab2="reg" data-pre="none"', solid: true });
+    if (none && sent) out.reg.push({ t: '出席確認未填 ' + none + ' 人', s: '已寄出，尚未回覆', b: '前往補寄', a: 'data-act="ovGo" data-tab2="reg" data-pre="none"', solid: true });
   }
   if (!over) (st.lecDash || []).forEach(function (l) {
     if (!l.prep_done) out.lecturer.push({ t: l.name + (l.title ? '（' + l.title + '）' : '') + ' 未填課前確認', s: '負責' + (l.units || (l.sessions || []).map(function (n) { return '第 ' + n + ' 單元'; })).join('、'), b: '複製專屬連結', a: 'data-copy="' + esc(l.link) + '"', solid: true });
@@ -1529,7 +1529,7 @@ function overviewBody(d) {
   var li = (st.courses || []).filter(function (x) { return x.course_id === c.course_id; })[0] || {};
   var regN = st.regs ? st.regs.filter(function (r) { return r.status === 'registered'; }).length : li.registered;
   var close = String(c.reg_close_at || '').slice(0, 10), left = close ? daysTo(close) : null;
-  var regFoot = '已報名 ' + esc(regN != null ? regN : '—') + ' / ' + esc(c.capacity || '—') + (close ? '．報名截止 ' + esc(mdShort(close)) + (left > 0 ? '（還有 ' + left + ' 天）' : left === 0 ? '（今天）' : '（已截止）') : '');
+  var regFoot = '正取 ' + esc(regN != null ? regN : '—') + ' / ' + esc(c.capacity || '—') + (close ? '．報名截止 ' + esc(mdShort(close)) + (left > 0 ? '（還有 ' + left + ' 天）' : left === 0 ? '（今天）' : '（已截止）') : '');
   var lecs = st.lecDash || [], mats = lecs.reduce(function (n, l) { return n + (l.materials || 0); }, 0);
   var lecFoot = lecs.length ? '課前確認 ' + lecs.filter(function (l) { return l.prep_done; }).length + ' / ' + lecs.length + ' 位．講義 ' + mats + ' 份' : '尚未指定講師';
   var sorted = s.slice().sort(function (a, b) { return String(a.date + a.start_time) < String(b.date + b.start_time) ? -1 : 1; });
@@ -1725,7 +1725,7 @@ function importCard() {
   }
   return '<div class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="font-size:16px;margin:0">匯入既有報名名單</h2>' +
       '<button class="btn sm" data-act="regImportClose">關閉</button></div>' +
-    '<p class="small muted" style="margin:0">從 Excel 或 Google 試算表選取整個表格（含標題列）複製後貼在下方，或選擇 CSV 檔。至少要有「員工代號」與「姓名」欄；匯入的人一律為已報名，不會寄報名確認信；已在名單中的人會略過。</p>' +
+    '<p class="small muted" style="margin:0">從 Excel 或 Google 試算表選取整個表格（含標題列）複製後貼在下方，或選擇 CSV 檔。至少要有「員工代號」與「姓名」欄；匯入的人一律為正取，不會寄報名確認信；已在名單中的人會略過。</p>' +
     '<textarea id="ri-text" rows="6" placeholder="員工代號	姓名	單位	信箱&#10;D12345	王小明	教學部	123450@tool.caaumed.org.tw">' + esc(im.text || '') + '</textarea>' +
     '<div class="row"><button class="btn sm" data-act="regImportRead">讀取貼上的內容</button>' +
       '<label class="btn sm" style="cursor:pointer">選擇 CSV 檔<input type="file" accept=".csv,.txt" id="ri-file" hidden></label></div>' + body + '</div>';
@@ -2084,7 +2084,7 @@ app.addEventListener('click', function (ev) {
       call('api_approveRegs', getToken(), st.detail.course.course_id, ask.ids, ask.mail).then(function (r) {
         setBusy(false); st.apAsk = null; st.regSel = {};
         toast('已核准 ' + r.approved + ' 筆' + (r.mail === 'none' ? '，未寄信' : r.mail === 'preconfirm'
-          ? '，課前確認單已寄出 ' + (r.sent || 0) + ' 封' + (r.left ? '；其餘 ' + r.left + ' 封額度用完，之後自動補寄' : '')
+          ? '，出席確認已寄出 ' + (r.sent || 0) + ' 封' + (r.left ? '；其餘 ' + r.left + ' 封額度用完，之後自動補寄' : '')
           : '，報名確認信已寄出'));
         loadRegs();
       }, function (e) { setBusy(false); showError(e); });
@@ -2105,7 +2105,7 @@ app.addEventListener('click', function (ev) {
         setBusy(true);
         call('api_nudgePreconfirm', getToken(), st.detail.course.course_id, nud).then(function (r) {
           setBusy(false); st.regSel = {};
-          toast(r.queued ? '已補寄課前確認單 ' + r.sent + ' 封' + (r.left ? '；其餘 ' + r.left + ' 封額度用完，之後自動補寄' : '')
+          toast(r.queued ? '已補寄出席確認 ' + r.sent + ' 封' + (r.left ? '；其餘 ' + r.left + ' 封額度用完，之後自動補寄' : '')
             : '這些人今天已經補寄過，或已經填好了，沒有再寄');
           loadRegs();
         }, function (e) { setBusy(false); showError(e); });

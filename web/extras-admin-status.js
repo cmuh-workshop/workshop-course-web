@@ -1,7 +1,7 @@
 // 課程報名狀態控制（設計稿「課程報名狀態控制」12/11，配色沿用總控台現有狀態色）
 // - 課程頁：課名旁的狀態標籤可點開選單（只列現在能做的事），工具列只放一顆隨狀態改變的主要按鈕
 //   草稿→開放報名、報名中→停止報名、截止→重新開放報名、進行中（或截止）→結案；取消課程收在選單裡
-// - 按下不會馬上生效：標題下方先出現說明（學員端影響、已報名／通知、可否復原、風險），再按一次確定
+// - 按下不會馬上生效：標題下方先出現說明（學員端影響、正取／通知、可否復原、風險），再按一次確定
 // - 總覽分頁最下方：狀態變更紀錄（誰、何時、原狀態 → 新狀態；依時間自動切換的不列）
 // - 課程列表卡片：右側「⋯」快速操作，確認也在卡片內完成
 // - 依時間自動切換不變：過了報名截止時間＝截止，第一個單元當天起＝進行中
@@ -38,11 +38,11 @@
   var PRIMARY = { draft: 'publish', open: 'stop', closed: 'reopen', running: 'finish' };
   var ACT = {
     publish: { label: '開放報名', desc: '學員端立即出現，可開始報名', tone: 'open', risk: '一般', solid: true },
-    stop: { label: '停止報名', desc: '提前截止，已報名的人不受影響', tone: 'open', risk: '中' },
+    stop: { label: '停止報名', desc: '提前截止，正取的人不受影響', tone: 'open', risk: '中' },
     extend: { label: '延長截止時間', desc: '維持報名中，只改截止時間', tone: 'open', risk: '一般', date: true },
     reopen: { label: '重新開放報名', desc: '截止後再收報名', tone: 'open', risk: '中', solid: true, date: true },
     finish: { label: '結案', desc: '課程結束後鎖定，只能查閱', tone: 'done', risk: '高' },
-    cancel: { label: '取消課程', desc: '停課並通知已報名的人', tone: 'cancelled', risk: '高', danger: true }
+    cancel: { label: '取消課程', desc: '停課並通知正取的人', tone: 'cancelled', risk: '高', danger: true }
   };
   function needsDate(k, c) {
     if (k === 'extend') return true;
@@ -55,11 +55,11 @@
     var invite = I ? '已收到開課通知的 ' + num(I) + ' 人' : '開課通知信';
     switch (k) {
       case 'publish': return { t: '確定開放報名？', who: '學員端會立即出現這門課，可開始報名；過了截止時間自動截止。', ppl: '開課通知要另外到「通知中心」寄出。', undo: '可以，之後可停止報名' };
-      case 'stop': return { t: '確定停止報名？', who: '學員端立即顯示「報名已截止」，不能再報名。', ppl: '已報名 ' + R + ' 人、候補 ' + W + ' 人不受影響；' + invite + '裡的報名按鈕會顯示已截止，不另寄信。', undo: '可以，隨時可重新開放' };
+      case 'stop': return { t: '確定停止報名？', who: '學員端立即顯示「報名已截止」，不能再報名。', ppl: '正取 ' + R + ' 人、候補 ' + W + ' 人不受影響；' + invite + '裡的報名按鈕會顯示已截止，不另寄信。', undo: '可以，隨時可重新開放' };
       case 'extend': return { t: '延長報名截止時間', who: '維持報名中，只改截止時間。', ppl: '不另寄信；' + invite + '裡的報名按鈕跟著延到新的截止時間。', undo: '可以，隨時可再修改' };
-      case 'reopen': return { t: '重新開放報名', who: needsDate(k, c) ? '原截止時間已過，請設定新的截止時間；學員可以再報名。' : '學員可以再報名，截止時間維持 ' + mdw(c.reg_close_at) + '。', ppl: '已報名 ' + R + ' 人不受影響；' + invite + '的報名按鈕恢復有效。要不要寄提醒，可到通知中心決定。', undo: '可以，可再停止報名' };
+      case 'reopen': return { t: '重新開放報名', who: needsDate(k, c) ? '原截止時間已過，請設定新的截止時間；學員可以再報名。' : '學員可以再報名，截止時間維持 ' + mdw(c.reg_close_at) + '。', ppl: '正取 ' + R + ' 人不受影響；' + invite + '的報名按鈕恢復有效。要不要寄提醒，可到通知中心決定。', undo: '可以，可再停止報名' };
       case 'finish': return { t: '確定結案？', who: '結案後不能再修改報名、簽到或問卷，紀錄仍可查閱與匯出。', ppl: '不寄信；請先確認簽到、問卷、時數都已完成。', undo: '不可自行復原' };
-      case 'cancel': return { t: '確定取消課程？', who: '學員端顯示停課，課程從列表移除。', ppl: '已報名 ' + R + ' 人、候補 ' + W + ' 人。確定後會開啟「寫一封通知」寄給已報名的人：先看預覽與收件人，由你決定寄出。', undo: '不可復原' };
+      case 'cancel': return { t: '確定取消課程？', who: '學員端顯示停課，課程從列表移除。', ppl: '正取 ' + R + ' 人、候補 ' + W + ' 人。確定後會開啟「寫一封通知」寄給正取的人：先看預覽與收件人，由你決定寄出。', undo: '不可復原' };
     }
     return { t: '', who: '', ppl: '', undo: '' };
   }
@@ -78,7 +78,7 @@
       ? '<label class="cs-date">新的截止時間 <input type="datetime-local" id="cs-close-' + (where === 'c' ? 'c' : 'l') + '" value="' + e(defaultClose(c, first)) + '"' + (first ? ' max="' + e(first) + 'T00:00"' : '') + '></label>' : '';
     return '<div class="cs-cf" style="--fg:' + fg + ';--bg:' + bg + '" role="alertdialog" aria-label="' + e(x.t) + '">' +
       '<div class="cs-cf-h"><b>' + e(x.t) + '</b><span class="cs-risk">風險：' + e(a.risk) + '</span></div>' +
-      '<dl class="cs-cf-g"><dt>學員端</dt><dd>' + e(x.who) + '</dd><dt>已報名／通知</dt><dd>' + e(x.ppl) + '</dd>' +
+      '<dl class="cs-cf-g"><dt>學員端</dt><dd>' + e(x.who) + '</dd><dt>正取／通知</dt><dd>' + e(x.ppl) + '</dd>' +
         '<dt>可否復原</dt><dd style="font-weight:700;color:' + (undoBad ? '#a32d2d' : '#27500a') + '">' + e(x.undo) + '</dd></dl>' + date +
       '<div class="cs-cf-b"><button class="btn" data-act="csNo">先不要</button><button class="btn primary cs-ok" data-act="csGo" data-k="' + k + '" data-w="' + where + '">' +
         e(k === 'cancel' ? '確定取消課程' : k === 'finish' ? '確定結案' : k === 'stop' ? '確定停止' : k === 'publish' ? '確定開放' : k === 'extend' ? '儲存' : '確定重新開放') + '</button></div></div>';
@@ -229,7 +229,7 @@
       openNotice(c, w);
     }, fail);
   }
-  // 取消後開「寫一封通知」寄給已報名的人（通知中心的寫信視窗，先預覽再寄）
+  // 取消後開「寫一封通知」寄給正取的人（通知中心的寫信視窗，先預覽再寄）
   function openNotice(c, w) {
     var fire = function () {
       var b = document.createElement('button');

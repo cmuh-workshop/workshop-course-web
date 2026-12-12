@@ -7,7 +7,7 @@
   var TYPES = { lecture: '面授課程', online: '線上課程', workshop: '工作坊' };
   var MODES = { onsite: '實體', online: '線上直播', async: '線上自學', hybrid: '混合' };
   var STATUS = { draft: '草稿', open: '報名中', closed: '已截止', running: '進行中', done: '已結束', cancelled: '已取消' };
-  var REG_STATUS = { registered: '已報名', waitlisted: '候補中', pending: '待審核', cancelled: '已取消' };
+  var REG_STATUS = { registered: '正取', waitlisted: '候補中', pending: '待審核', cancelled: '已取消' };
   var CERT_ITEMS = { teaching: ['教學技巧(基礎)', '課程設計(基礎)', '輔導技巧', 'AI應用類課程', '教學技巧', '教學能力提升-其他'],
     general: ['01.病人安全', '02.醫療品質', '04.醫學倫理', '05.醫事法規', '06.感染管制', '09.資訊素養', '10.因應醫療環境變化概念課程'] };
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
@@ -260,7 +260,7 @@
       '<button type="button" class="btn ghost" data-act="ask-copy">複製成新課程</button>';
     var ask = '';
     if (st.ask && st.ask.indexOf('status:') === 0) {
-      var v = st.ask.slice(7), txt = { open: '發布後學員就能在報名頁看到並報名。確定發布？', closed: '停止後學員不能再報名，已報名的不受影響。確定停止？',
+      var v = st.ask.slice(7), txt = { open: '發布後學員就能在報名頁看到並報名。確定發布？', closed: '停止後學員不能再報名，正取的不受影響。確定停止？',
         running: '標示為進行中後不會再開放報名。確定？', done: '結案後課程列為已結束。確定結案？', draft: '改回草稿後報名頁不再顯示這門課（已有人報名時不能改）。確定？' }[v];
       ask = '<div class="ask" role="alert">' + esc(txt) + '<span class="sp"></span><button type="button" class="btn" data-act="no">取消</button>' +
         '<button type="button" class="btn primary" data-act="do-status" data-v="' + v + '">確定</button></div>';
@@ -382,7 +382,7 @@
       return !q || [r.name, r.emp_id, r.unit, r.email].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     var sname = {}; (c.sessions || []).forEach(function (s, i) { sname[s.session_id] = (c.sessions.length > 1 ? '第' + (i + 1) + '次' : ''); });
-    var F = [['active', '有效', by('registered') + by('waitlisted') + by('pending')], ['registered', '已報名', by('registered')], ['waitlisted', '候補', by('waitlisted')], ['cancelled', '已取消', by('cancelled')]];
+    var F = [['active', '有效', by('registered') + by('waitlisted') + by('pending')], ['registered', '正取', by('registered')], ['waitlisted', '候補', by('waitlisted')], ['cancelled', '已取消', by('cancelled')]];
     var sel = Object.keys(st.sel).filter(function (id) { return st.sel[id] && all.some(function (r) { return r.reg_id === id; }); });
     var selAct = sel.filter(function (id) { return all.some(function (r) { return r.reg_id === id && r.status !== 'cancelled'; }); });
     var allOn = rows.length && rows.every(function (r) { return st.sel[r.reg_id]; });
@@ -460,7 +460,7 @@
       '<label>開放報名<small>空白＝發布後立即開放</small><input name="reg_open_at" type="datetime-local" value="' + (ro ? ro.local : '') + '"></label>' +
       '<label>報名截止<input name="reg_close_at" type="datetime-local" value="' + (rc ? rc.local : '') + '"></label>' +
       '<label class="wide">地點<small>各場次沒填地點時用這裡</small><input name="venue" maxlength="120" value="' + esc(c.venue || '') + '"></label>' +
-      '<label class="wide">線上會議連結<small>只給已報名者，不會出現在公開報名頁</small><input name="online_url" maxlength="500" value="' + esc(c.online_url || '') + '"></label>' +
+      '<label class="wide">線上會議連結<small>只給正取者，不會出現在公開報名頁</small><input name="online_url" maxlength="500" value="' + esc(c.online_url || '') + '"></label>' +
       '<label class="wide">課程說明<textarea name="description" rows="3" maxlength="2000">' + esc(c.description || '') + '</textarea></label>' +
       '<label>認證類別<select name="cert_category"><option value="">未設定</option>' + opt({ teaching: '教學能力提升', general: '一般醫學' }, c.cert_category) + '</select></label>' +
       '<label>認證項目<small>與教學系統的課程類別名稱一致</small><input name="cert_item" list="certItems" maxlength="60" value="' + esc(c.cert_item || '') + '"><datalist id="certItems">' + items + '</datalist></label>' +
@@ -578,7 +578,7 @@
       '<div class="adm-head"><h1 class="hc-title">寄信設定</h1>' + health + '</div>' +
       (mail.note ? '<div class="' + (mail.noteErr ? 'err' : 'okmsg') + '" role="status">' + esc(mail.note) + '</div>' : '') +
       '<section class="panel mset"><div class="mstate">' + state + '</div><ol class="msteps">' + s1 + s2 + s3 + '</ol></section>' +
-      '<section class="panel"><h2 class="sec-t">上課提醒</h2><p class="muted">開課前自動寄提醒信給已報名的學員（台灣時間早上 9 點左右寄出）。候補中、已取消的人不會收到。</p>' +
+      '<section class="panel"><h2 class="sec-t">上課提醒</h2><p class="muted">開課前自動寄提醒信給正取的學員（台灣時間早上 9 點左右寄出）。候補中、已取消的人不會收到。</p>' +
         '<div class="rmrow"><label class="sw"><input type="checkbox" data-rm="remind_d3"' + (o.remind_d3 ? ' checked' : '') + '> 課前 3 天提醒</label>' +
         '<label class="sw"><input type="checkbox" data-rm="remind_d1"' + (o.remind_d1 ? ' checked' : '') + '> 課前 1 天提醒</label></div>' +
         (o.enabled ? '' : '<p class="muted small" style="margin-top:8px">需要先「開始寄送通知信」，提醒才會寄出。</p>') +

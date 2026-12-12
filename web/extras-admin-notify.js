@@ -4,7 +4,7 @@
 // - 每月彙整：下個月的一般課程（師培修課對象名單到位後開放寄送）
 // - 寄件設定：原本的寄信設定（365 連結、測試信、開始／暫停寄送、上課提醒）
 // - 「＋ 寫一封通知」：開課通知、報名提醒、課前通知共用，四步驟＋右側即時預覽
-// - 課程頁「通知」摘要：上課族群、已通知、已報名／名額；提醒未報名、匯出給 CFD、寫通知
+// - 課程頁「通知」摘要：上課族群、已通知、正取／名額；提醒未報名、匯出給 CFD、寫通知
 (function () {
   'use strict';
   var A = window.WCP_ADMIN;
@@ -120,7 +120,7 @@
   document.head.appendChild(css);
 
   var KIND = { invite: '開課通知', notice: '課前通知', reg_ok: '報名確認（自動）', waitlist: '候補通知（自動）', promoted: '候補轉正取（自動）',
-    cancelled: '取消通知（自動）', reminder: '上課提醒（自動）', survey: '課後問卷（自動）', survey_nag: '問卷提醒（自動）', thanks: '感謝講師（自動）', preconfirm: '課前確認單', lec_prep: '講師課前確認', reg_confirm: '報名確認信' };
+    cancelled: '取消通知（自動）', reminder: '上課提醒（自動）', survey: '課後問卷（自動）', survey_nag: '問卷提醒（自動）', thanks: '感謝講師（自動）', preconfirm: '出席確認', lec_prep: '講師準備問卷', reg_confirm: '報名確認信' };
   function kindText(r) {
     if (r.kind === 'invite') return r.remind ? '報名提醒' : '開課通知';
     if (r.kind === 'notice') return r.batch_id ? '課前通知' : '課程公告';
@@ -147,7 +147,7 @@
     var st = !o ? '' : !o.linked ? '<span class="nc-st bad">尚未連結院內信箱</span>'
       : o.token_error ? '<span class="nc-st bad">院內信箱授權失效</span>'
       : !o.enabled ? '<span class="nc-st warn">院內 365 信箱暫停寄送</span>' : '<span class="nc-st">院內 365 信箱正常</span>';
-    var tabs = [['ov', '總覽'], ['log', '寄出紀錄'], ['digest', '每月彙整'], ['cfg', '寄件設定']].map(function (t) {
+    var tabs = [['ov', '寄信狀況'], ['log', '寄出紀錄'], ['digest', '每月彙整'], ['cfg', '寄件設定']].map(function (t) {
       return '<button class="' + (tab === t[0] ? 'on' : '') + '" data-act="ncTab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     var body = tab === 'log' ? logTab() : tab === 'digest' ? digestTab() : tab === 'cfg' ? cfgTab() : ovTab();
     return '<div class="nc" id="wcp-mail"><div class="nc-h"><h2>' + ic('mail') + '通知中心</h2>' + st + '<span class="nc-sp"></span>' +
@@ -157,7 +157,7 @@
   };
   function cfgTab() {
     return mailCardCfg().replace(' id="wcp-mail"', '').replace(/<button class="btn sm ghost" data-act="wcpPanelClose"[^>]*>[^<]*<\/button>/, '')
-      .replace('<h2>寄信設定</h2>', '<h2>寄件設定</h2>').replace('臨時異動請到課程頁按「寄公告信」。', '臨時異動請按上方「＋ 寫一封通知」寄課前通知給已報名者。');
+      .replace('<h2>寄信設定</h2>', '<h2>寄件設定</h2>').replace('臨時異動請到課程頁按「寄公告信」。', '臨時異動請按上方「＋ 寫一封通知」寄課前通知給正取者。');
   }
   function kcard(cls, icon, label, n, sub) {
     return '<div class="nc-k ' + cls + '"><div class="bub">' + ic(icon) + '</div><div><div class="l">' + label + '</div><b>' + n + '</b><small>' + sub + '</small></div></div>';
@@ -192,7 +192,7 @@
     var runs = (o.batches || []).map(runRow).join('');
     var sec2 = '<div class="nc-sec"><h3><span class="nc-no">2</span>寄送中</h3>' + (runs || '<div class="nc-empty">目前沒有正在寄的整批通知。按右上「＋ 寫一封通知」開始。</div>') + '</div>';
     // ③ 自動寄送
-    var autos = [['報名確認', true], ['候補通知', true], ['上課提醒（課前 3 天）09:00', o.remind_d3], ['上課提醒（課前 1 天）09:00', o.remind_d1], ['課後問卷', true], ['課前確認單', true]]
+    var autos = [['報名確認', true], ['候補通知', true], ['上課提醒（課前 3 天）09:00', o.remind_d3], ['上課提醒（課前 1 天）09:00', o.remind_d1], ['課後問卷', true], ['出席確認', true]]
       .map(function (a) { return '<span class="' + (a[1] ? '' : 'off') + '" title="' + (a[1] ? '自動寄送中' : '已關閉，可到寄件設定開啟') + '">' + e(a[0]) + '</span>'; }).join('');
     var sec3 = '<div class="nc-sec" style="margin:0"><h3><span class="nc-no">3</span>' + ic('gear') + '自動寄送（不用手動）</h3><div class="nc-autos">' + autos + '</div>' +
       '<div class="ncw-hint">報名、候補、取消時自動寄給本人；上課提醒的開關在「寄件設定」。</div></div>';
@@ -219,7 +219,7 @@
     if (S.ncLog === undefined) { setTimeout(loadLog, 0); return '<p class="muted">讀取中…</p>'; }
     var cs = (S.courses || []).map(function (c) { return '<option value="' + e(c.course_id) + '"' + (S.ncLogC === c.course_id ? ' selected' : '') + '>' + e(c.course_id + ' ' + c.title) + '</option>'; }).join('');
     var ks = [['', '所有種類'], ['invite', '開課通知／報名提醒'], ['notice', '課前通知／公告'], ['reg_ok', '報名確認'], ['waitlist', '候補通知'], ['promoted', '候補轉正取'],
-      ['cancelled', '取消通知'], ['reminder', '上課提醒'], ['survey', '課後問卷'], ['preconfirm', '課前確認單']]
+      ['cancelled', '取消通知'], ['reminder', '上課提醒'], ['survey', '課後問卷'], ['preconfirm', '出席確認']]
       .map(function (k) { return '<option value="' + k[0] + '"' + ((S.ncLogK || '') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('');
     var filt = '<div class="nc-filt"><select id="nc-log-c" aria-label="課程"><option value="">所有課程</option>' + cs + '</select><select id="nc-log-k" aria-label="種類">' + ks + '</select></div>';
     if (!S.ncLog) return filt + '<p class="muted">讀取中…</p>';
@@ -305,13 +305,13 @@
     var s2 = '<div class="ncw-step"><b><span class="nc-no">2</span>寄給誰？</b><div class="ncw-ops">' +
       '<button class="ncw-op' + (w.seg === 'todo' ? ' on' : '') + '" data-act="ncwSeg" data-v="todo"' + (label ? '' : ' disabled title="這門課沒有設定上課族群（限定名單或醫師／醫事分流），可改用＋群組"') + '>' +
         (label ? e(label.length > 16 ? '上課族群' : label) : '上課族群') + '・還沒報名 <small>' + (label ? a('todo') : '未設定') + '</small></button>' +
-      '<button class="ncw-op' + (w.seg === 'registered' ? ' on' : '') + '" data-act="ncwSeg" data-v="registered">已報名 <small>' + a('registered') + '</small></button>' +
+      '<button class="ncw-op' + (w.seg === 'registered' ? ' on' : '') + '" data-act="ncwSeg" data-v="registered">正取 <small>' + a('registered') + '</small></button>' +
       '<button class="ncw-op' + (w.seg === 'waitlisted' ? ' on' : '') + '" data-act="ncwSeg" data-v="waitlisted">候補 <small>' + a('waitlisted') + '</small></button>' +
       '<button class="ncw-op" disabled title="等認證系統提供線上課程（course125）學習狀態後開放">線上課程未通過 <small>待 API</small></button>' +
       '<button class="ncw-op' + (w.seg === 'group' ? ' on' : '') + '" data-act="ncwSeg" data-v="group">＋ 群組' + (w.seg === 'group' && w.aud.group ? ' <small>' + num(w.aud.group.count) + '</small>' : '') + '</button></div>' +
       (w.seg === 'group' ? '<div class="ncw-lists">' + (lists || '<span class="muted">還沒有名單，可到課程的「報名資格」上傳</span>') + '</div>' : '') +
-      '<div class="ncw-hint">選了對象自動換範本：還沒報名 → ' + (remind ? '<b>報名提醒</b>（已寄過開課通知 ' + num(w.aud.todo.invited) + ' 人）' : '開課通知') + '；已報名／候補 → 課前通知。' +
-      (inv ? '已報名、不符合報名資格、名冊沒有信箱的人會自動略過。' : '') + '</div></div>';
+      '<div class="ncw-hint">選了對象自動換範本：還沒報名 → ' + (remind ? '<b>報名提醒</b>（已寄過開課通知 ' + num(w.aud.todo.invited) + ' 人）' : '開課通知') + '；正取／候補 → 課前通知。' +
+      (inv ? '正取、不符合報名資格、名冊沒有信箱的人會自動略過。' : '') + '</div></div>';
     var s3 = '<div class="ncw-step"><b><span class="nc-no">3</span>' + (inv ? '想補充的話（可空白）' : '主旨與內容') + '</b>' +
       (!inv ? '<input type="text" id="ncw-sub" maxlength="80" placeholder="主旨，例：上課前通知、教室異動" value="' + e(w.subject) + '" style="margin-bottom:8px">' : '') +
       (!w.full ? '<textarea id="ncw-msg" maxlength="2000" placeholder="' + (inv ? '例：本工作坊需先完成線上課程（1/25 前）' : '例：請攜帶筆電，12:00 前完成報到') + '">' + e(w.msg) + '</textarea>' : '') +
@@ -475,11 +475,11 @@
     var inv = x.course_type === 'workshop' || x.label;
     var t = '<b>上課族群：</b>' + (x.label ? e(x.label) + '（' + num(x.base) + ' 人）' : '<span class="muted">未設定（寫通知時可選＋群組）</span>') +
       (inv ? '　・　已通知 <b>' + num(x.invited) + '</b>' + (x.invite_waiting ? '（寄送中 ' + num(x.invite_waiting) + '）' : '') : '') +
-      '　→　已報名 <b>' + num(x.registered) + ' / ' + num(x.capacity) + '</b>';
+      '　→　正取 <b>' + num(x.registered) + ' / ' + num(x.capacity) + '</b>';
     var cfd = S.ncCfdAsk
       ? '<div class="nc-ask" style="width:100%">匯出給 CFD（CBME 匯入格式：CSV、只有「帳號」一欄）：<span class="nc-sp"></span>' +
         (x.cfd_new ? '<button class="nc-pill" data-act="ncCfd" data-v="new">只匯出新報名（' + num(x.cfd_new) + ' 人）</button>' : '') +
-        '<button class="btn sm" data-act="ncCfd" data-v="all">匯出全部已報名（' + num(x.registered) + ' 人）</button><button class="btn sm ghost" data-act="ncCfdAsk" data-v="0">取消</button>' +
+        '<button class="btn sm" data-act="ncCfd" data-v="all">匯出全部正取（' + num(x.registered) + ' 人）</button><button class="btn sm ghost" data-act="ncCfdAsk" data-v="0">取消</button>' +
         (x.cfd_last ? '<span class="small muted" style="width:100%">上次匯出 ' + e(when(x.cfd_last)) + '，共匯出過 ' + num(x.cfd_total) + ' 人</span>' : '') + '</div>' : '';
     var cb = '';
     if (x.cbme_course) {
@@ -491,7 +491,7 @@
     }
     return '<div class="ncs" id="ncs">' + '<span class="lab">' + ic('bell') + '通知</span><span class="t">' + t + '</span>' +
       '<span class="menu">' + (inv && x.status === 'open' ? '<button class="nc-pill lt" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="todo">' + (x.invited ? '提醒未報名' : '寄開課通知') + '</button>' : '') +
-      '<button class="nc-pill lt" data-act="ncCfdAsk" data-v="1"' + (x.registered ? '' : ' disabled style="opacity:.5;cursor:not-allowed" title="還沒有已報名的人"') + '>' + ic('down') + ' 匯出給 CFD' + (x.cfd_new ? ' <span class="nc-chip">' + num(x.cfd_new) + ' 新</span>' : '') + '</button>' +
+      '<button class="nc-pill lt" data-act="ncCfdAsk" data-v="1"' + (x.registered ? '' : ' disabled style="opacity:.5;cursor:not-allowed" title="還沒有正取的人"') + '>' + ic('down') + ' 匯出給 CFD' + (x.cfd_new ? ' <span class="nc-chip">' + num(x.cfd_new) + ' 新</span>' : '') + '</button>' +
       '<button class="nc-pill" data-act="ncWrite" data-c="' + e(S.detail.course.course_id) + '" data-s="' + (x.status === 'open' && inv && !x.invited ? 'todo' : 'registered') + '">寫通知</button></span>' + cb + cfd + '</div>';
   }
   // ---------- CBME 一鍵匯入書籤（不存任何院內帳密） ----------

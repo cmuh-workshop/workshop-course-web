@@ -227,7 +227,7 @@
     if (/^[=+\-@]/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
-  var ST_TEXT = { registered: '已報名', waitlisted: '候補中', pending: '待審核', cancelled: '已取消' };
+  var ST_TEXT = { registered: '正取', waitlisted: '候補中', pending: '待審核', cancelled: '已取消' };
   API.api_exportRegs = function (t, id) {
     return Promise.all([API.api_getCourse(t, id), API.api_listRegs(t, id)]).then(function (r) {
       var seqOf = {}; r[0].sessions.forEach(function (s) { seqOf[s.session_id] = Number(s.seq); });
@@ -245,7 +245,7 @@
   };
   API.api_learningRecord = function (t, emp) { return rpc('admin_lg_learner', { p_emp: emp }); };
 
-  /* ---------- 講師資訊：講師課前確認、講義、專屬連結、感謝信 ---------- */
+  /* ---------- 講師資訊：講師準備問卷、講義、專屬連結、感謝信 ---------- */
   function lecLink(id, key) { return new URL(window.wcpPageUrl('lecturer', { cid: id, key: key }), location.href).href; }
   API.api_lecturerDashboard = function (t, id) {
     return rpc('admin_lg_lec_dash', { p_course: id }).then(function (rows) {

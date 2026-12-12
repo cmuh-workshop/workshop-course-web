@@ -130,7 +130,7 @@
     if (!m) return '<div class="card stack mail2">' + head() + '<p class="muted">讀取中…</p></div>';
     if (m.err) return '<div class="card stack mail2">' + head() + '<p class="error-text">' + e(m.err) + '</p></div>';
     var rem = '<div class="card stack mail2" style="margin-top:12px"><h3 style="margin:0">上課提醒</h3>' +
-      '<div class="small muted">開課前自動寄提醒信給已報名的學員（台灣時間 09:00 左右）。臨時異動請到課程頁按「寄公告信」。</div>' +
+      '<div class="small muted">開課前自動寄提醒信給正取的學員（台灣時間 09:00 左右）。臨時異動請到課程頁按「寄公告信」。</div>' +
       '<div class="wm-rem"><label><input type="checkbox" class="wcp-rem" data-d="3"' + (m.remind_d3 ? ' checked' : '') + '>課前 3 天提醒</label>' +
       '<label><input type="checkbox" class="wcp-rem" data-d="1"' + (m.remind_d1 ? ' checked' : '') + '>課前 1 天提醒</label></div></div>';
     if (!m.linked) {
@@ -231,7 +231,7 @@
     if (!mailOv || !mailOv.linked || !mailOv.enabled) return '<div class="ov-line info">✉ 上課提醒：院內信箱尚未開始寄送，提醒信暫不寄出</div>';
     var days = []; if (mailOv.remind_d3) days.push(window.addDays(next, -3)); if (mailOv.remind_d1) days.push(window.addDays(next, -1));
     days = days.filter(function (x) { return x >= today; });
-    return days.length ? '<div class="ov-line info">✉ 上課提醒：' + days.map(window.mdShort).join('、') + ' 09:00 自動寄給已報名者</div>' : '';
+    return days.length ? '<div class="ov-line info">✉ 上課提醒：' + days.map(window.mdShort).join('、') + ' 09:00 自動寄給正取者</div>' : '';
   }
   var ovCalm0 = window.ovCalm, ovCard0 = window.ovCard;
   window.ovCard = function (mod, title, items, foot) {
@@ -308,7 +308,7 @@
     var live = S.wcpNew ? '↻ 即時更新・剛有新報名（' + e(S.wcpNew.name) + '，' + ago(S.wcpNew.at) + '）'
       : '↻ 即時更新・' + (last ? '最近一筆報名 ' + e(ago(last.created_at)) : '尚無報名');
     return '<div class="rg2-now"><div class="h">目前報名人數<span class="sp"></span><span class="rg2-tag">即時更新</span></div>' +
-      '<div class="rg2-big"><b>' + reg + '</b><span>/ ' + e(cap || '—') + '</span><span class="pct">已報名 ' + pct + '%</span></div>' +
+      '<div class="rg2-big"><b>' + reg + '</b><span>/ ' + e(cap || '—') + '</span><span class="pct">佔名額 ' + pct + '%</span></div>' +
       '<div class="rg2-bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="rg2-left"><span>👥 尚餘 ' + left + ' 個名額</span>' + stTag + '</div>' +
       '<div class="rg2-live' + (S.wcpFlash ? ' flash' : '') + '" id="rg2-live">' + live + '</div></div>';
@@ -351,7 +351,7 @@
         if (!part.length) return '';
         var reg = part.filter(function (r) { return r.status === 'registered' || r.status === 'pending'; }).length, wl = part.filter(function (r) { return r.status === 'waitlisted'; }).length;
         var cap = g[0] && quota ? Number(quota[g[0]]) || 0 : 0;
-        var sum = (g[0] ? '已報名 ' + reg + (cap ? ' / 名額 ' + cap : '') : '名冊判斷不出職類，請點「修改」選好職類') + (wl ? '・候補 ' + wl : '');
+        var sum = (g[0] ? '正取 ' + reg + (cap ? ' / 名額 ' + cap : '') : '名冊判斷不出職類，請點「修改」選好職類') + (wl ? '・候補 ' + wl : '');
         var k = 0;
         return '<tr class="rg2-grp ' + (g[0] || 'un') + '"><td colspan="' + cols + '"><b>' + g[1] + '</b><span>' + part.length + ' 人</span><span class="s">' + sum + '</span><span class="s">依報名先後排序</span></td></tr>' +
           part.map(function (r) { return row(r, r.status === 'cancelled' ? 0 : ++k); }).join('');
@@ -359,7 +359,7 @@
     };
     return window.regForm() + window.importCard() +
       '<div class="rg2-top">' + nowCard(c, all) + kp('待審核', n('pending'), 'pending') + kp('候補', n('waitlisted'), 'waitlisted') + kp('已取消', n('cancelled'), 'cancelled') + '</div>' +
-      (window.pcwPanel ? window.pcwPanel(c, all) : preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>課前確認單</h2>' + (S.detail.links.preconfirm ? '<button class="btn sm" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') + '</div>' + window.preStrip(all, preOn) + '</div>' : '') +
+      (window.pcwPanel ? window.pcwPanel(c, all) : preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>出席確認</h2>' + (S.detail.links.preconfirm ? '<button class="btn sm" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') + '</div>' + window.preStrip(all, preOn) + '</div>' : '') +
       '<div class="card stack"><div class="row" style="justify-content:space-between">' +
         '<h2>報名名單</h2>' +
         '<div class="row">' + (n('pending') ? '<button class="btn sm primary" data-act="regApproveAll">核准全部待審核（' + n('pending') + '）</button>' : '') +
@@ -1340,7 +1340,7 @@
   var LEGACY_SHEETS = { lecturers: 'Lecturers', courses: 'Courses', sessions: 'Sessions', registrations: 'Registrations', attendance: 'Attendance',
     survey_responses: 'SurveyResponses', pre_confirms: 'PreConfirms', lecturer_prep: 'LecturerPrep', materials: 'Materials', lecturer_replies: 'LecturerReplies' };
   var LEGACY_TEXT = { lecturers: '講師', courses: '課程', sessions: '單元', registrations: '報名', attendance: '出席', survey_responses: '課後問卷',
-    pre_confirms: '課前確認單', lecturer_prep: '講師課前確認', materials: '講義', lecturer_replies: '講師回覆' };
+    pre_confirms: '出席確認', lecturer_prep: '講師準備問卷', materials: '講義', lecturer_replies: '講師回覆' };
   window.wcpLoadXlsx = function () { return loadXlsx(); };
   function loadXlsx() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -1392,8 +1392,8 @@
     else if (L.result) {
       var r = L.result;
       body = '<div class="alert ok" role="status">匯入完成：新課程 ' + r.courses + ' 門（' + e((r.new_courses || []).join('、') || '無') + '）、單元 ' + r.sessions + '、新講師 ' + r.lecturers +
-        '、報名新增 ' + r.registrations + ' 筆（更新 ' + r.registrations_updated + ' 筆）、出席 ' + r.attendance + '、課後問卷 ' + r.survey_responses + '、課前確認單 ' + r.pre_confirms +
-        '、講師課前確認 ' + r.lecturer_prep + '、講義 ' + r.materials + '</div>' +
+        '、報名新增 ' + r.registrations + ' 筆（更新 ' + r.registrations_updated + ' 筆）、出席 ' + r.attendance + '、課後問卷 ' + r.survey_responses + '、出席確認 ' + r.pre_confirms +
+        '、講師準備問卷 ' + r.lecturer_prep + '、講義 ' + r.materials + '</div>' +
         ((r.skipped || []).length ? '<ul class="small">' + r.skipped.map(function (x) { return '<li>' + e(x.course_id + ' ' + x.title) + '：' + e(x.reason) + '</li>'; }).join('') + '</ul>' : '');
     } else if (L.data) {
       var d = L.data;

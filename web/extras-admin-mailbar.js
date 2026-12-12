@@ -32,7 +32,7 @@
     var out = rows.map(function (r) {
       return '<div class="mb2 ' + r[0] + '"><b>' + (r[0] === 'ok' ? '✓ ' : r[0] === 'warn' ? '⏸ ' : '⚠ ') + e(r[1]) + '</b><span>' + e(r[2]) + '</span><span class="sp"></span>' + r[3] + '</div>';
     }).join('');
-    if (M.ask === 'off') out += '<div class="mb2-ask">確定暫停所有寄信？暫停後，報名確認、候補、上課提醒、課前確認單等所有通知信都會先保留不寄，直到你按「恢復寄送」。已經寄出的信不受影響。' +
+    if (M.ask === 'off') out += '<div class="mb2-ask">確定暫停所有寄信？暫停後，報名確認、候補、上課提醒、出席確認等所有通知信都會先保留不寄，直到你按「恢復寄送」。已經寄出的信不受影響。' +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="mbAsk" data-v="">再看看</button><button class="btn sm primary" data-act="mbSet" data-v="off">確定暫停</button></div></div>';
     if (M.ask === 'on') out += '<div class="mb2-ask">確定恢復寄送？之後的新通知信會正常寄出；暫停期間保留的 ' + held + ' 封不會自動寄出，請到通知中心確認後補寄。' +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="mbAsk" data-v="">再看看</button><button class="btn sm primary" data-act="mbSet" data-v="on">確定恢復</button></div></div>';
