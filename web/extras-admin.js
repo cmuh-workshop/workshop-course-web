@@ -61,6 +61,7 @@
     '.mc.q{background:#e6f1fb;color:#0c447c}.mc.h{background:#f2f0ec;color:#6b6257}.mc.f{background:#fdecea;color:#b3261e}.mc.n{background:#efeaf9;color:#5b3fa8}',
     '.rg2 tr.mfail td{background:#fff5f4}',
     '.rg2 tr.rg2-grp td{background:#f3efe8;padding:10px 14px;border-top:2px solid #e2d5c2}.rg2 tr.rg2-grp.doctor td{background:#e8f0fa}.rg2 tr.rg2-grp.medical td{background:#eaf4e4}.rg2 tr.rg2-grp.un td{background:#fbf0de}' +
+    '.rg2 tr.rg2-grp .rg2-pzw{float:right;margin:-4px 0;display:inline-flex;gap:8px;align-items:center}.rg2 tr.rg2-grp .rg2-pz{color:#86560a;font-weight:700;font-size:14px;margin:0}' +
     '.rg2 tr.rg2-grp b{font-size:15px;margin-right:10px}.rg2 tr.rg2-grp span{margin-right:14px;font-size:13px}.rg2 tr.rg2-grp .s{color:#6b6257}' +
     '.rg2 .rg2-no{display:inline-block;min-width:20px;height:20px;line-height:20px;text-align:center;margin-right:6px;border-radius:999px;background:#efe9e1;font-style:normal;font-size:11px;font-weight:700;color:#5c4a3a;vertical-align:2px}',
     '.rg2 .acts{white-space:nowrap;text-align:right}.rg2 .acts .btn{background:#fff;border:1px solid var(--line)}',
@@ -353,7 +354,10 @@
         var cap = g[0] && quota ? Number(quota[g[0]]) || 0 : 0;
         var sum = (g[0] ? '正取 ' + reg + (cap ? ' / 名額 ' + cap : '') : '名冊判斷不出職類，請點「修改」選好職類') + (wl ? '・候補 ' + wl : '');
         var k = 0;
-        return '<tr class="rg2-grp ' + (g[0] || 'un') + '"><td colspan="' + cols + '"><b>' + g[1] + '</b><span>' + part.length + ' 人</span><span class="s">' + sum + '</span><span class="s">依報名先後排序</span></td></tr>' +
+        var paused = g[0] && ((c.audience_rule && c.audience_rule.paused) || []).indexOf(g[0]) >= 0;
+        var pz = g[0] ? (paused ? '<span class="rg2-pz">⏸ 暫停受理報名</span><button class="btn sm" data-act="wcpPool" data-v="' + g[0] + ':0">恢復受理</button>'
+                                : '<button class="btn sm ghost" data-act="wcpPool" data-v="' + g[0] + ':1">暫停受理' + g[1] + '報名</button>') : '';
+        return '<tr class="rg2-grp ' + (g[0] || 'un') + '"><td colspan="' + cols + '"><b>' + g[1] + '</b><span>' + part.length + ' 人</span><span class="s">' + sum + '</span><span class="s">依報名先後排序</span>' + (pz ? '<span class="rg2-pzw">' + pz + '</span>' : '') + '</td></tr>' +
           part.map(function (r) { return row(r, r.status === 'cancelled' ? 0 : ++k); }).join('');
       }).join('');
     };
@@ -1685,6 +1689,18 @@
       return;
     }
     if (act === 'wcpShowCx') { S.regShowCx = !S.regShowCx; window.renderCourse(); return; }
+    if (act === 'wcpPool') {
+      var pv = (el.getAttribute('data-v') || '').split(':'), pool = pv[0], on = pv[1] === '1', pl = pool === 'doctor' ? '醫師' : '醫事', cc = S.detail.course;
+      window.wcpAsk(on ? { title: '暫停受理' + pl + '報名？', body: '課程：' + window.esc(cc.title),
+          more: pl + '職類的人到報名頁會看到「' + pl + '名額已滿，目前暫停受理報名」，<b>不能報名，也不能登記候補</b>。<br>現有的正取與候補都不受影響，空出名額時仍會依序遞補。另一個職類照常開放。', ok: '確定暫停' }
+        : { title: '恢復受理' + pl + '報名？', body: '課程：' + window.esc(cc.title), more: pl + '職類可以再報名；名額已滿時會登記為候補。', ok: '確定恢復' }, function () {
+        A.rpc('admin_pool_pause', { p_course: cc.course_id, p_pool: pool, p_on: on }).then(function (r) {
+          cc.audience_rule = Object.assign({}, cc.audience_rule || {}, { paused: r.paused || [] });
+          window.toast(on ? '已暫停受理' + pl + '報名' : '已恢復受理' + pl + '報名'); window.renderCourse();
+        }, window.showError);
+      });
+      return;
+    }
     if (act === 'wcpByPool') { S.regByPool = S.regByPool === false; window.renderCourse(); return; }
     if (act === 'wcpCsvSel') {
       API.api_exportRegs('', S.detail.course.course_id).then(function (r) {

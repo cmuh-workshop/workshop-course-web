@@ -59,7 +59,7 @@ var app = document.getElementById('app');
 
 window.onSignedOut = function (msg) { st.view = 'login'; st.loginMsg = msg || ''; render(); };
 
-function showError(err) { toast((err && err.message) || '系統發生錯誤，請稍後再試'); }
+function showError(err) { toast('⚠ ' + ((err && err.message) || '系統發生錯誤，請稍後再試'), 7000); }
 function setBusy(b) { st.busy = b; app.querySelectorAll('button').forEach(function (x) { x.disabled = b; }); }
 function dtIn(s) { return s ? String(s).replace(' ', 'T') : ''; }   // 'yyyy-MM-dd HH:mm' → input 值
 function dtOut(s) { return s ? String(s).replace('T', ' ').slice(0, 16) : ''; }
@@ -1161,7 +1161,17 @@ function regSave() {
   setBusy(true);
   p.then(function (res) { setBusy(false); st.regEdit = null; st.regErr = null;
     toast(e.mode === 'add' ? '已新增報名' + (res && res.mailed ? '，已排入報名成功信' : '（未寄信）') + (res && res.over ? '；注意：目前正取 ' + res.registered + ' 人，已超過名額 ' + res.capacity : '') : '已儲存'); loadRegs(); },
-    function (err) { setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse(); });
+    function (err) {
+      // 連線中斷時先查一次：手動新增其實可能已經建立
+      if (err && err.code === 'NETWORK_UNSURE' && e.mode === 'add' && window.WCP_ADMIN) {
+        return WCP_ADMIN.rpc('admin_staff_lookup', { p_emp: input.emp_id, p_course: st.detail.course.course_id }).then(function (x) {
+          setBusy(false);
+          if (x && x.already) { st.regEdit = null; st.regErr = null; toast('連線曾中斷，但這筆報名其實已經建立，名單已更新', 6000); loadRegs(); return; }
+          st.regErr = { message: '連線中斷，這筆報名沒有建立。請再按一次「儲存」。' }; e.reg = Object.assign({}, e.reg, input); renderCourse();
+        }, function () { setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse(); });
+      }
+      setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse();
+    });
 }
 function downloadText(filename, text, type) {
   var a = document.createElement('a');

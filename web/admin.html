@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=6a9ace5c"></script><script src="legacy-admin-api.js?v=c4f72459"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=6a9ace5c"></script><script src="legacy-admin-api.js?v=8b9e2a6e"></script>
   <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -690,10 +690,10 @@ function getToken() { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } ca
 function setToken(t) { try { sessionStorage.setItem(TOKEN_KEY, t); } catch (e) { window.__wcpToken = t; } }
 function clearToken() { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { window.__wcpToken = ''; } }
 
-function toast(msg) {
+function toast(msg, ms) {
   var el = document.getElementById('toast');
   el.textContent = msg; el.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(function () { el.hidden = true; }, 2800);
+  clearTimeout(toast._t); toast._t = setTimeout(function () { el.hidden = true; }, ms || Math.max(2800, String(msg).length * 120));
 }
 
 // 呼叫後端 api_*。{ok:false} 變成 reject(錯誤物件)；UNAUTHENTICATED 時清權杖回登入。
@@ -1147,7 +1147,7 @@ var app = document.getElementById('app');
 
 window.onSignedOut = function (msg) { st.view = 'login'; st.loginMsg = msg || ''; render(); };
 
-function showError(err) { toast((err && err.message) || '系統發生錯誤，請稍後再試'); }
+function showError(err) { toast('⚠ ' + ((err && err.message) || '系統發生錯誤，請稍後再試'), 7000); }
 function setBusy(b) { st.busy = b; app.querySelectorAll('button').forEach(function (x) { x.disabled = b; }); }
 function dtIn(s) { return s ? String(s).replace(' ', 'T') : ''; }   // 'yyyy-MM-dd HH:mm' → input 值
 function dtOut(s) { return s ? String(s).replace('T', ' ').slice(0, 16) : ''; }
@@ -2249,7 +2249,17 @@ function regSave() {
   setBusy(true);
   p.then(function (res) { setBusy(false); st.regEdit = null; st.regErr = null;
     toast(e.mode === 'add' ? '已新增報名' + (res && res.mailed ? '，已排入報名成功信' : '（未寄信）') + (res && res.over ? '；注意：目前正取 ' + res.registered + ' 人，已超過名額 ' + res.capacity : '') : '已儲存'); loadRegs(); },
-    function (err) { setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse(); });
+    function (err) {
+      // 連線中斷時先查一次：手動新增其實可能已經建立
+      if (err && err.code === 'NETWORK_UNSURE' && e.mode === 'add' && window.WCP_ADMIN) {
+        return WCP_ADMIN.rpc('admin_staff_lookup', { p_emp: input.emp_id, p_course: st.detail.course.course_id }).then(function (x) {
+          setBusy(false);
+          if (x && x.already) { st.regEdit = null; st.regErr = null; toast('連線曾中斷，但這筆報名其實已經建立，名單已更新', 6000); loadRegs(); return; }
+          st.regErr = { message: '連線中斷，這筆報名沒有建立。請再按一次「儲存」。' }; e.reg = Object.assign({}, e.reg, input); renderCourse();
+        }, function () { setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse(); });
+      }
+      setBusy(false); st.regErr = err; e.reg = Object.assign({}, e.reg, input); renderCourse();
+    });
 }
 function downloadText(filename, text, type) {
   var a = document.createElement('a');
@@ -3405,7 +3415,7 @@ app.addEventListener('submit', function (ev) {
 render();
 if (st.view === 'list') loadList();
 </script>
-<script src="extras-admin.js?v=7d6a4a82"></script>
+<script src="extras-admin.js?v=77a9b100"></script>
 <script src="extras-admin-ask.js?v=80fce4fd"></script>
 <script src="extras-admin-confirm.js?v=43fad56b"></script>
 <script src="extras-admin-lecprep.js?v=ddd71735"></script>

@@ -33,24 +33,48 @@
       .then(function (d) { keep(d); return d.access_token; }, function () { saveSession(null); throw err('UNAUTHENTICATED', '登入已逾時，請重新登入'); });
   }
   // 資料庫錯誤訊息「標題：項目一；項目二」→ 舊頁面的 {message, details}
-  function dbErr(msg) {
-    msg = String(msg || '系統發生錯誤，請稍後再試');
+  function dbErr(msg, status) {
+    msg = String(msg || '');
     if (/沒有權限/.test(msg)) return err('UNAUTHENTICATED', '請用承辦人帳號重新登入');
+    if (/JWT expired|invalid JWT/i.test(msg)) return err('UNAUTHENTICATED', '登入已逾時，請重新登入');
+    // 系統層的英文錯誤改成白話（中文訊息是後台寫好的說明，照原樣顯示）
+    if (/duplicate key|already exists/i.test(msg)) return err('ERROR', '這筆資料已經存在，請重新整理畫面確認');
+    if (/violates not-null|null value in column/i.test(msg)) return err('VALIDATION', '有必填的欄位沒有填，請檢查後再送出');
+    if (/violates check constraint|invalid input syntax|out of range/i.test(msg)) return err('VALIDATION', '有欄位的格式不正確，請檢查後再送出');
+    if (/statement timeout|canceling statement|deadlock|could not serialize/i.test(msg)) return err('BUSY', '系統忙碌，這次沒有完成，請稍後再按一次');
+    if (/Could not find the function|schema cache/i.test(msg)) return err('ERROR', '系統正在更新，請等 1 分鐘後重新整理畫面');
+    if (!msg) return err('ERROR', status >= 500 ? '伺服器暫時沒有回應，這次沒有完成，請稍後再試' : '系統發生錯誤，請稍後再試');
     var m = /^([^：]{1,20})：(.+)$/.exec(msg);
     if (m && /有誤|還不能發布|請檢查以下題目|請選擇這門課的講師/.test(m[1])) return err('VALIDATION', m[1], m[2].split('；'));
     return err('ERROR', msg);
   }
+  // 只讀取資料的函式：連線中斷時自動再試一次（不會重複寫入）
+  var READ_ONLY = /^admin_lg_(course|courses|regs|cfd_sync_status)$|_(info|overview|preview|lookup|log|list|status|vacancies|content|get|dash|stats|summary)$|^admin_(require|me)$/;
+  function once(fn, args, t) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}) });
+  }
   function rpc(fn, args) {
+    var ro = READ_ONLY.test(fn);
     return token().then(function (t) {
-      return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-        body: JSON.stringify(args || {}) });
+      return once(fn, args, t).then(function (r) {
+        if (ro && r.status >= 502 && r.status <= 504) return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return once(fn, args, t); });
+        return r;
+      }, function (e) {
+        if (ro) return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return once(fn, args, t); });
+        throw e;
+      });
     }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (d) {
         if (r.status === 401) { saveSession(null); throw err('UNAUTHENTICATED', '登入已逾時，請重新登入'); }
-        if (!r.ok) throw dbErr(d && d.message);
+        if (!r.ok) throw dbErr(d && d.message, r.status);
         return d;
       });
-    }, function (e) { throw e && e.ok === false ? e : err('NETWORK', '連線失敗，請檢查網路後再試'); });
+    }, function (e) {
+      if (e && e.ok === false) throw e;
+      throw ro ? err('NETWORK', '連線不穩，已自動重試一次仍失敗。請檢查網路後重新整理畫面')
+               : err('NETWORK_UNSURE', '連線中斷，系統無法確定這次操作有沒有完成。請先重新整理畫面確認結果，再決定要不要重做');
+    });
   }
   function mailFn(body) {
     return token().then(function (t) {

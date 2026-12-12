@@ -1064,10 +1064,10 @@ function getToken() { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } ca
 function setToken(t) { try { sessionStorage.setItem(TOKEN_KEY, t); } catch (e) { window.__wcpToken = t; } }
 function clearToken() { try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) { window.__wcpToken = ''; } }
 
-function toast(msg) {
+function toast(msg, ms) {
   var el = document.getElementById('toast');
   el.textContent = msg; el.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(function () { el.hidden = true; }, 2800);
+  clearTimeout(toast._t); toast._t = setTimeout(function () { el.hidden = true; }, ms || Math.max(2800, String(msg).length * 120));
 }
 
 // 呼叫後端 api_*。{ok:false} 變成 reject(錯誤物件)；UNAUTHENTICATED 時清權杖回登入。

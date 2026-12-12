@@ -27,7 +27,14 @@
   }
   function seatsHtml() {
     var c = info.course;
-    if (c.quota) return '醫師 ' + esc(c.quota.doctor.left) + ' <small>/ ' + esc(c.quota.doctor.cap) + '</small>　醫事 ' + esc(c.quota.medical.left) + ' <small>/ ' + esc(c.quota.medical.cap) + '</small><span class="rg-live">即時</span>' +
+    // 依名額池顯示：剩幾位／已滿（可候補）／暫停受理
+    var pool = function (q, l) {
+      if (!q) return '';
+      if (q.paused) return l + ' <small style="color:#a33a3a;font-weight:700">已滿・暫停受理</small>';
+      if (Number(q.left) > 0) return l + ' ' + esc(q.left) + ' <small>/ ' + esc(q.cap) + '</small>';
+      return l + ' <small style="color:#86560a;font-weight:700">已滿' + (c.waitlist_on ? '・可登記候補' : '') + '</small>';
+    };
+    if (c.quota) return pool(c.quota.doctor, '醫師') + '　' + pool(c.quota.medical, '醫事') + '<span class="rg-live">即時</span>' +
       (hot ? '<span class="rg-hot">' + esc(hot) + '</span>' : '');
     return esc(Math.max(0, c.seats_left)) + ' <small>/ ' + esc(c.capacity) + '</small><span class="rg-live">即時</span>' +
       (hot ? '<span class="rg-hot">' + esc(hot) + '</span>' : '');
