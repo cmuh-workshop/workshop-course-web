@@ -251,7 +251,7 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     const tok = randomToken();
     await d.db('wcp_login_link_new', [await sha256hex(tok), m.reg_id]);
     links.my = d.env.site + 'my.html?tok=' + tok;
-    if (m.kind === 'preconfirm') {
+    if (m.kind === 'preconfirm' || (m.kind === 'promoted' && m.course?.pre?.on && !m.course?.pre?.started)) {
       const t2 = randomToken();
       await d.db('wcp_login_link_new', [await sha256hex(t2), m.reg_id]);
       links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(m.course.course_id) + '&tok=' + t2;

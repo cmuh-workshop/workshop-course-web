@@ -1150,7 +1150,7 @@ function formHtml(err) {
     '<form id="pc" class="lw-card" novalidate>' + (err ? errorHtml(err) : '') +
     (form.preconfirm_on ? '<h2><span class="lw-h2n" style="--c:#1f6b33">1</span>您會出席這門課嗎？<span class="req">必填</span></h2>' + (form.due_txt && !form.submitted_at ? '<p class="muted" style="margin:-4px 0 10px">請在 <b>' + esc(form.due_txt) + '</b> 前回覆</p>' : '') + '<div class="att">' +
       '<label class="yes"><input type="radio" name="attend" value="yes"' + (attend === true ? ' checked' : '') + '><span><div class="t">會出席</div><div class="s">我會準時到場上課</div></span></label>' +
-      '<label class="no"><input type="radio" name="attend" value="no"' + (attend === false ? ' checked' : '') + '><span><div class="t">無法出席</div><div class="s">' + (form.auto_wl ? '送出後系統會取消您的報名，名額自動轉給候補同仁' : '承辦人會協助取消報名，並把名額通知候補同仁') + '</div></span></label></div>' : '') +
+      '<label class="no"><input type="radio" name="attend" value="no"' + (attend === false ? ' checked' : '') + '><span><div class="t">無法出席</div><div class="s">' + (form.auto_wl ? '送出後會取消您的報名，名額讓給候補同仁；之後想參加需重新報名，額滿時只能排候補' : '承辦人會協助取消報名，並把名額通知候補同仁') + '</div></span></label></div>' : '') +
     (showQs && qs.length ? '<h2><span class="lw-h2n" style="--c:#5b3fa8">' + (form.preconfirm_on ? 2 : 1) + '</span>課前調查</h2>' +
       '<div class="blk t-purple"><div class="blk-h"><span>讓講師先了解您的需求</span><small>' + qs.length + ' 題</small></div>' + qs.map(qHtml).join('') + '</div>' : '') +
     '<div class="pc-bar"><div class="pc-prog"><span id="pc-txt"></span><span class="trk"><i id="pc-fill"></i></span></div>' +
@@ -1174,7 +1174,7 @@ function doneHtml() {
   var qs = form.questions || [], showQs = !form.preconfirm_on || attend !== false;
   return bar() + heroHtml() +
     '<section class="lw-card done-hero"><span class="mark">' + CHECK + '</span><h1 style="font-size:24px">已送出，謝謝您</h1>' +
-      '<p class="muted" style="margin:0">' + (form.preconfirm_on ? (attend !== false ? '已登記您會出席，講師會依您的回覆準備課程。' : (form.auto_cancelled ? '已登記您這次無法出席，報名已取消，名額會轉給候補同仁。' : form.auto_wl ? '已登記您這次無法出席。' : '已登記您這次無法出席，承辦人會協助取消報名並通知候補同仁。')) : '講師會依您的回覆準備課程。') + '</p></section>' +
+      '<p class="muted" style="margin:0">' + (form.preconfirm_on ? (attend !== false ? '已登記您會出席，講師會依您的回覆準備課程。' : (form.auto_cancelled ? '已登記您這次無法出席，報名已取消，名額會讓給候補同仁。之後若想參加，請重新報名。' : form.auto_wl ? '已登記您這次無法出席。' : '已登記您這次無法出席，承辦人會協助取消報名並通知候補同仁。')) : '講師會依您的回覆準備課程。') + '</p></section>' +
     '<section class="lw-card"><h2><span class="lw-h2n" style="--c:#5b3fa8">✓</span>您的回覆</h2><div class="ans">' +
       (form.preconfirm_on ? '<div class="row2"><span class="k">是否出席</span><span class="v">' + (attend !== false ? '會出席' : '無法出席') + '</span></div>' : '') +
       (showQs ? qs.map(function (q) { return '<div class="row2"><span class="k">' + esc(q.text) + '</span><span class="v">' + ansText(q, form.answers[q.id]) + '</span></div>'; }).join('') : '') +

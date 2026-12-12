@@ -7,11 +7,12 @@
   if (!A || !window.st) return;
   var S = window.st;
   function e(s) { return window.esc(s); }
-  var M = { o: null, at: 0, busy: false, ask: '', err: '' };
+  var M = { o: null, at: 0, busy: false, ask: '', err: '', vac: [] };
 
   function load(force) {
     if (!force && M.o && Date.now() - M.at < 60000) return;
     M.at = Date.now();
+    A.rpc('admin_vacancies').then(function (v) { M.vac = v || []; paint(); }, function () { M.vac = []; });
     A.rpc('admin_nc_overview').then(function (o) { M.o = o; M.err = ''; paint(); }, function (er) { M.err = (er && er.message) || '讀取失敗'; paint(); });
   }
   function n(v) { return Number(v) || 0; }
@@ -29,6 +30,12 @@
     if (failed) rows.push(['bad', failed + ' 封信寄送失敗', '請到通知中心查看原因並重寄。', open]);
     if (!rows.length) rows.push(['ok', '寄信正常', '今天已寄 ' + n(o.sent_today) + ' 封' + (queued ? '・排隊中 ' + queued + ' 封' : '') + (held ? '・暫停中 ' + held + ' 封' : '') + '。',
       '<button class="mb2-b" data-act="mbAsk" data-v="off"' + (M.busy ? ' disabled' : '') + '>暫停所有寄信</button>']);
+    // 有空位又有候補的課：開課前 48 小時內系統不自動遞補，由承辦人決定
+    (M.vac || []).forEach(function (v) {
+      rows.push(['warn', '「' + v.title + '」有 ' + v.n + ' 個空位可遞補',
+        (v.within48 ? '距離開課約 ' + v.hours_left + ' 小時（' + v.first_txt + '），系統不自動遞補。' : '有空位也有候補（' + v.first_txt + ' 開課）。') + '要遞補的話按右側按鈕。',
+        '<button class="mb2-b main" data-act="mbFill" data-v="' + e(v.course_id) + '"' + (M.busy ? ' disabled' : '') + '>遞補候補…</button>']);
+    });
     var out = rows.map(function (r) {
       return '<div class="mb2 ' + r[0] + '"><b>' + (r[0] === 'ok' ? '✓ ' : r[0] === 'warn' ? '⏸ ' : '⚠ ') + e(r[1]) + '</b><span>' + e(r[2]) + '</span><span class="sp"></span>' + r[3] + '</div>';
     }).join('');
@@ -50,7 +57,7 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="mb"]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act');
-    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet'].indexOf(act) < 0) return;
+    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet', 'mbFill'].indexOf(act) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
     if (act === 'mbReload') { load(true); return; }
     if (act === 'mbAsk') { M.ask = b.getAttribute('data-v') || ''; paint(); return; }
@@ -58,6 +65,17 @@
       S.showMail = true; S.ncTab = M.o && (!M.o.linked || M.o.token_error) ? 'cfg' : 'ov';
       window.renderList();
       setTimeout(function () { var el = document.getElementById('wcp-mail'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      return;
+    }
+    if (act === 'mbFill') {
+      var cid = b.getAttribute('data-v'), v = (M.vac || []).filter(function (x) { return x.course_id === cid; })[0]; if (!v) return;
+      window.wcpAsk({ title: '遞補 ' + v.n + ' 位候補？', body: '課程：' + e(v.title) + '（' + e(v.first_txt) + ' 開課，約 ' + e(v.hours_left) + ' 小時後）',
+        more: '會依序轉正，並寄轉正通知信' + '：<b>' + (v.names || []).map(e).join('、') + '</b>', ok: '確定遞補' }, function () {
+        M.busy = true; paint();
+        A.rpc('admin_fill_vacancy', { p_course: cid }).then(function (r) {
+          M.busy = false; window.toast('已遞補 ' + ((r && r.promoted) || 0) + ' 位，轉正通知信已排入寄送'); load(true);
+        }, function (er) { M.busy = false; paint(); window.showError(er); });
+      });
       return;
     }
     if (act === 'mbSet') {

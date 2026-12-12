@@ -487,9 +487,19 @@ export function render(d: MailData, links: Links, opts: { test?: boolean; editab
     case 'promoted':
       lead = `有名額釋出，您已由候補<b>轉為正取</b>${t}，上課資訊如下：`;
       lead += regNote(d);
-      btns.push(button(links.my, '查看或取消報名', true));
-      if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
-      note = '若無法參加，請盡早取消，讓下一位候補同仁遞補。';
+      if (links.preconfirm) {
+        // 開啟出席確認的課程：轉正信直接請學員回覆是否出席（與出席確認信同一份表單）
+        const j = links.preconfirm.includes('?') ? '&' : '?';
+        lead += '<br><br><b>請按下方按鈕回覆是否出席</b>，方便講師準備課程。';
+        btns.push(button(links.preconfirm + j + 'a=yes', '✅ 我會出席', true));
+        btns.push(button(links.preconfirm + j + 'a=no', '無法出席', false));
+        if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
+        note = '若無法出席，請按「無法出席」，報名會取消並把名額讓給下一位候補同仁；之後想參加需要重新報名。';
+      } else {
+        btns.push(button(links.my, '查看或取消報名', true));
+        if (links.ics) btns.push(button(links.ics, '加入行事曆', false));
+        note = '若無法參加，請盡早取消，讓下一位候補同仁遞補。';
+      }
       break;
     case 'cancelled':
       if (d.by_admin) {
