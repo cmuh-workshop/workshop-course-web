@@ -113,11 +113,27 @@
     }
     var body = document.querySelector('.mod-body'); if (!body) return;
     var old = document.getElementById('nx2-wrap'); if (old) old.remove();
+    if (S.tab !== 'reg') return;  // 概況：併入「現在要處理」的學員報名卡（見下方 ovTodo）
     var h = nxCard(S.detail.course); if (!h) return;
     var panel = body.querySelector(':scope > .wcp-panel');
     (panel || body).insertAdjacentHTML(panel ? 'afterend' : 'afterbegin', '<div id="nx2-wrap">' + h + '</div>');
   };
 
+  // 概況「現在要處理」：把下一步的其他待辦併進「學員報名」卡，不再另外放一塊
+  if (typeof window.ovTodo === 'function') {
+    var ovTodo0 = window.ovTodo;
+    window.ovTodo = function (d) {
+      var out = ovTodo0.apply(this, arguments);
+      if (!S.regs || !d || !d.course) return out;
+      nxLoad(d.course.course_id);
+      var have = out.reg.map(function (x) { return x.t; }).join('|');
+      nxItems(d.course).forEach(function (x) {
+        if (x[3] === 'nxPend' || x[3] === 'nxNo' || x[3] === 'nxPre') return;  // 原本卡片已經有待審核、無法出席、未回覆
+        out.reg.push({ t: x[1], s: x[2], b: x[4], a: 'data-act="' + x[3] + '"', solid: x[0] !== 'info' });
+      });
+      return out;
+    };
+  }
   function goReg(area, after) {
     S.regArea = area; S.regEdit = null; S.regImport = null;
     if (S.tab !== 'reg') { var t = document.querySelector('[data-tab=reg]'); if (t) { t.click(); if (after) setTimeout(after, 50); return; } }
