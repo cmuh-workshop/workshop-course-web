@@ -88,7 +88,7 @@
   function cardHtml(selRows) {
     var w = state(), to = selRows.filter(function (r) { return r.email && r.status !== 'cancelled'; }), n = window.noticeState();
     var ex = function (k, label) { return '<button class="btn sm' + (n.ex === k ? ' on' : '') + '" data-act="ntEx" data-ex="' + k + '">' + label + '</button>'; };
-    var head = '<div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">課前確認信<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
+    var head = '<div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">寄信給報名者<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
       '<div class="row">' + ex('1', '自訂通知') + ex('2', '上課通知信') + ex('3', '出席確認信') + '</div></div>';
     var left, right;
     if (w.edit) {

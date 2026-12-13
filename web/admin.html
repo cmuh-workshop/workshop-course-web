@@ -2222,7 +2222,7 @@ function noticePreview(n, who) {
 function noticeCard(selRows) {
   var n = noticeState(), to = selRows.filter(function (r) { return r.email; });
   var ex = function (k, label) { return '<button class="btn sm' + (n.ex === k ? ' on' : '') + '" data-act="ntEx" data-ex="' + k + '">' + label + '</button>'; };
-  return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">課前確認信<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
+  return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">寄信給報名者<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
       '<div class="row">' + ex('1', '自訂通知') + ex('2', '上課通知信') + ex('3', '出席確認信') + '<button class="btn sm" data-act="ntReset">還原範例</button></div></div>' +
     (n.ex === '2' && !n.subject && !n.body ? '<div class="alert warn">上課通知信的內容尚未提供，提供後會放進這裡；目前可先直接在下方輸入。</div>' : '') +
     '<div class="nt-grid"><div class="stack">' +
@@ -3424,15 +3424,16 @@ app.addEventListener('submit', function (ev) {
 render();
 if (st.view === 'list') loadList();
 </script>
-<script src="extras-admin.js?v=0614d244"></script>
+<script src="extras-admin.js?v=513a714d"></script>
 <script src="extras-admin-ask.js?v=cba3b708"></script>
-<script src="extras-admin-confirm.js?v=43fad56b"></script>
+<script src="extras-admin-confirm.js?v=02b4e543"></script>
 <script src="extras-admin-lecprep.js?v=ddd71735"></script>
 <script src="extras-admin-mailbar.js?v=75adb6bd"></script>
 <script src="extras-admin-notify.js?v=fffbe9be"></script>
-<script src="extras-admin-preconfirm.js?v=42cae848"></script>
+<script src="extras-admin-preconfirm.js?v=b3233cd2"></script>
 <script src="extras-admin-prereq.js?v=1fe132c9"></script>
 <script src="extras-admin-status.js?v=30e3307f"></script>
-<script src="extras-admin-updates.js?v=af7d1147"></script>
+<script src="extras-admin-updates.js?v=91ae6f18"></script>
+<script src="extras-admin-zarea.js?v=9e769ece"></script>
 </body>
 </html>

@@ -52,6 +52,7 @@
       Math.ceil(left / 60000) + ' 分鐘內可以復原。</span><span class="sp"></span><button class="btn sm" data-act="evUndo">復原取消</button><button class="btn sm ghost" data-act="evUndoX">不用了</button></div>';
   }
   var pcw0 = window.pcwPanel;
+  window.wcpUndoBar = undoBar;
   window.pcwPanel = function (c, all) { return undoBar(c) + (pcw0 ? pcw0.apply(this, arguments) : ''); };
 
   document.addEventListener('click', function (ev) {

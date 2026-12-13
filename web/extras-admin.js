@@ -333,7 +333,7 @@
     var selPending = selRows.filter(function (r) { return r.status === 'pending'; }).length;
     var bar = selRows.length ? '<div class="reg-bulk"><strong>已勾選 ' + selRows.length + ' 筆</strong>' +
       (selPending ? '<button class="btn sm primary" data-act="regApproveSel">核准勾選（' + selPending + '）</button>' : '') +
-      '<button class="btn sm" data-act="ntJump">寄課前確認信</button>' +
+      '<button class="btn sm" data-act="ntJump">寄信給勾選的人</button>' +
       '<button class="btn sm" data-act="wcpCsvSel">匯出勾選 CSV</button>' +
       '<button class="btn sm danger" data-act="regCancelSel">取消勾選的報名</button>' +
       '<button class="btn sm" data-act="regSelClear">清除勾選</button></div>' : '';

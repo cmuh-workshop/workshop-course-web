@@ -231,7 +231,7 @@
       (!P ? '<div class="rcf-empty">預覽載入中…</div>' : P.err ? '<div class="rcf-empty" style="color:#a32d2d">' + e(P.err) + '</div>'
         : '<iframe class="rcf-frame" sandbox="" title="出席確認信預覽" srcdoc="' + e(P.html) + '"></iframe>') +
       '<div class="rcf-pv-f">預覽中的按鈕不會動作；實際信件的「我會出席／無法出席」會帶每位學員自己的免登入連結。</div></div>';
-    return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">課前確認信<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
+    return '<div class="card stack" id="nt-card"><div class="row" style="justify-content:space-between"><h2 style="font-size:16px;margin:0">寄信給報名者<span class="small muted" style="font-weight:400">（寄給上方勾選的報名者）</span></h2>' +
       '<div class="row">' + ex('1', '自訂通知') + ex('2', '上課通知信') + ex('3', '出席確認信') + '</div></div><div class="rcf-cols">' + left + right + '</div></div>';
   }
   var noticeCard0 = window.noticeCard;
