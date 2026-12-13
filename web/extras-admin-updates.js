@@ -94,6 +94,39 @@
     }
   }, true);
 
+  // 學員紀錄側欄：點名單上的姓名，滑出這位學員在這門課的完整時間軸
+  var RH = { open: false, d: null, err: '' };
+  var TONE = { reg: '#1f5b55', event: '#a33a3a', audit: '#5e5750', mail: '#0c447c', pre: '#86560a', att: '#2f6b3a' };
+  var TYPE = { reg: '報名', event: '異動', audit: '承辦人', mail: '寄信', pre: '出席確認', att: '簽到' };
+  var ST = { registered: '正取', pending: '待審核', waitlisted: '候補', cancelled: '已取消', rejected: '未通過' };
+  function rhPaint() {
+    var ov = document.getElementById('rh-ov');
+    if (!RH.open) { if (ov) ov.remove(); return; }
+    if (!ov) { ov = document.createElement('div'); ov.id = 'rh-ov'; document.body.appendChild(ov); }
+    var d = RH.d, h;
+    if (RH.err) h = '<div class="alert err">' + e(RH.err) + '</div>';
+    else if (!d) h = '<div class="muted">載入中…</div>';
+    else {
+      var stx = (ST[d.status] || d.status) + (d.status === 'waitlisted' && d.waitlist_no ? ' 第 ' + d.waitlist_no + ' 位' : '');
+      h = '<div class="rh-who"><b>' + e(d.name) + '</b><span>' + e([d.emp_id, d.unit, d.job].filter(Boolean).join('．')) + '</span></div>' +
+        '<div class="rh-kv"><span>報名狀態</span><b>' + e(stx) + '</b>' + (d.cancel_reason && d.status === 'cancelled' ? '<span>取消原因</span><b>' + e(d.cancel_reason) + '</b>' : '') +
+        '<span>信箱</span><b>' + (d.email ? e(d.email) : '<i style="color:#a33a3a">沒有信箱，收不到通知</i>') + (d.alt_email ? '<br><small>副本：' + e(d.alt_email) + '</small>' : '') + '</b></div>' +
+        '<h3>時間軸</h3>' + (d.items.length ? '<ol class="rh-tl">' + d.items.slice().reverse().map(function (x) {
+          return '<li><i style="background:' + (TONE[x.type] || '#5e5750') + '"></i><div><span class="t">' + e(x.at) + '．' + (TYPE[x.type] || '') + '</span><div>' + e(x.text) + (x.by ? '<small>（' + e(x.by) + '）</small>' : '') + '</div></div></li>';
+        }).join('') + '</ol>' : '<div class="muted">沒有紀錄</div>');
+    }
+    ov.innerHTML = '<div class="rh-bg" data-act="rhClose"></div><aside class="rh-p" role="dialog" aria-modal="true" aria-label="學員紀錄"><div class="rh-h"><b>學員紀錄</b><button class="btn sm ghost" data-act="rhClose" aria-label="關閉">✕ 關閉</button></div>' + h + '</aside>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act="rhOpen"],[data-act="rhClose"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (b.getAttribute('data-act') === 'rhClose') { RH.open = false; rhPaint(); return; }
+    RH = { open: true, d: null, err: '' }; rhPaint();
+    A.rpc('admin_reg_history', { p_reg: b.getAttribute('data-v') }).then(function (d) { if (RH.open) { RH.d = d; rhPaint(); } },
+      function (er) { RH.err = (er && er.message) || '讀取失敗'; rhPaint(); });
+  }, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && RH.open) { RH.open = false; rhPaint(); } });
+
   var css = document.createElement('style');
   css.textContent =
     '.ev2{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #e3ece8}' +
@@ -104,5 +137,14 @@
     '.ev2-r .k{font-weight:700}.ev2-r .k.bad{color:#a33a3a}.ev2-r .k.warn{color:#86560a}.ev2-r .k.ok{color:#2f6b3a}.ev2-r .r{color:#6b6257;font-size:14px}' +
     '.ev2-x{margin-left:auto;border:0;background:#e3ece8;color:#1f5b55;border-radius:999px;width:30px;height:30px;cursor:pointer;font-weight:700}' +
     '.ev2-undo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#fff6e0;color:#7a4a00;font-size:15px;margin:0 0 12px;box-shadow:inset 0 0 0 1.5px #f0b45a}.ev2-undo .sp{flex:1}';
+  css.textContent +=
+    '.rg2-nm{all:unset;cursor:pointer;color:inherit;font-weight:700;border-bottom:1.5px dotted #9fbdb6}.rg2-nm:hover,.rg2-nm:focus-visible{color:#1f5b55;border-bottom-style:solid}' +
+    '#rh-ov{position:fixed;inset:0;z-index:60}.rh-bg{position:absolute;inset:0;background:rgba(30,27,24,.28)}' +
+    '.rh-p{position:absolute;top:0;right:0;bottom:0;width:min(460px,100vw);background:#fff;box-shadow:-8px 0 24px rgba(0,0,0,.12);padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:12px;animation:rhIn .18s ease-out}' +
+    '@keyframes rhIn{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}' +
+    '.rh-h{display:flex;align-items:center;justify-content:space-between;font-size:17px}.rh-who b{display:block;font-size:22px;color:#1e1b18}.rh-who span{font-size:15px;color:#5e5750}' +
+    '.rh-kv{display:grid;grid-template-columns:84px 1fr;gap:6px 10px;font-size:15px;background:#faf8f5;border-radius:12px;padding:12px 14px}.rh-kv span{color:#5e5750}.rh-kv small{color:#5e5750;font-weight:400}' +
+    '.rh-p h3{margin:6px 0 0;font-size:17px}.rh-tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}' +
+    '.rh-tl li{display:flex;gap:10px;font-size:15px}.rh-tl i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px}.rh-tl .t{font-size:13px;color:#5e5750}.rh-tl small{color:#5e5750;margin-left:4px}';
   document.head.appendChild(css);
 })();

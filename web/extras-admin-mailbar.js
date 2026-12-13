@@ -7,11 +7,12 @@
   if (!A || !window.st) return;
   var S = window.st;
   function e(s) { return window.esc(s); }
-  var M = { o: null, at: 0, busy: false, ask: '', err: '', vac: [] };
+  var M = { o: null, at: 0, busy: false, ask: '', err: '', vac: [], noe: [] };
 
   function load(force) {
     if (!force && M.o && Date.now() - M.at < 60000) return;
     M.at = Date.now();
+    A.rpc('admin_noemail').then(function (v) { M.noe = v || []; paint(); }, function () { M.noe = []; });
     A.rpc('admin_vacancies').then(function (v) { M.vac = v || []; paint(); }, function () { M.vac = []; });
     A.rpc('admin_nc_overview').then(function (o) { M.o = o; M.err = ''; paint(); }, function (er) { M.err = (er && er.message) || '讀取失敗'; paint(); });
   }
@@ -36,6 +37,12 @@
         (v.within48 ? '距離開課約 ' + v.hours_left + ' 小時（' + v.first_txt + '），系統不自動遞補。' : '有空位也有候補（' + v.first_txt + ' 開課）。') + '要遞補的話按右側按鈕。',
         '<button class="mb2-b main" data-act="mbFill" data-v="' + e(v.course_id) + '"' + (M.busy ? ' disabled' : '') + '>遞補候補…</button>']);
     });
+    // 沒有信箱的報名者：收不到任何通知
+    (M.noe || []).forEach(function (v) {
+      var nm = (v.names || []).slice(0, 6).map(e).join('、') + ((v.names || []).length > 6 ? ' 等' : '');
+      rows.push(['warn', '「' + v.title + '」有 ' + v.n + ' 位報名者沒有信箱', nm + '：收不到任何通知信。' + (v.fillable ? '其中 ' + v.fillable + ' 位可以從全院名冊補上。' : '全院名冊也沒有他們的信箱，請個別聯絡或在名單裡手動填寫。'),
+        v.fillable ? '<button class="mb2-b main" data-act="mbMail" data-v="' + e(v.course_id) + '"' + (M.busy ? ' disabled' : '') + '>從名冊補上信箱</button>' : '<button class="mb2-b" data-act="mbOpenC" data-v="' + e(v.course_id) + '">開啟名單</button>']);
+    });
     var out = rows.map(function (r) {
       return '<div class="mb2 ' + r[0] + '"><b>' + (r[0] === 'ok' ? '✓ ' : r[0] === 'warn' ? '⏸ ' : '⚠ ') + e(r[1]) + '</b><span>' + e(r[2]) + '</span><span class="sp"></span>' + r[3] + '</div>';
     }).join('');
@@ -57,7 +64,7 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="mb"]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act');
-    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet', 'mbFill'].indexOf(act) < 0) return;
+    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet', 'mbFill', 'mbMail', 'mbOpenC'].indexOf(act) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
     if (act === 'mbReload') { load(true); return; }
     if (act === 'mbAsk') { M.ask = b.getAttribute('data-v') || ''; paint(); return; }
@@ -65,6 +72,16 @@
       S.showMail = true; S.ncTab = M.o && (!M.o.linked || M.o.token_error) ? 'cfg' : 'ov';
       window.renderList();
       setTimeout(function () { var el = document.getElementById('wcp-mail'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      return;
+    }
+    if (act === 'mbOpenC') { window.openCourse(b.getAttribute('data-v')); setTimeout(function () { var t = document.querySelector('[data-tab=reg]'); if (t) t.click(); }, 1500); return; }
+    if (act === 'mbMail') {
+      var mc = b.getAttribute('data-v'); M.busy = true; paint();
+      A.rpc('admin_fill_blank_emails', { p_course: mc }).then(function (r) {
+        M.busy = false;
+        window.toast('已補上 ' + (r.filled || 0) + ' 位的院內信箱' + ((r.left || []).length ? '；還有 ' + r.left.length + ' 位名冊也沒有信箱：' + r.left.join('、') : ''), 8000);
+        load(true);
+      }, function (er) { M.busy = false; paint(); window.showError(er); });
       return;
     }
     if (act === 'mbFill') {

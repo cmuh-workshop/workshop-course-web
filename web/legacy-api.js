@@ -84,7 +84,7 @@
       return { emp_id: r.emp_id, name: r.name, email: r.email || '', unit: r.unit || '', title: r.title || '', job: r.job || '', verified: !!r.verified, token: r.token };
     });
   };
-  // 信件按鈕的一鍵登入（3 天內有效、只能用一次）：換回身分與學員權杖
+  // 信件按鈕的一鍵登入（3 天內有效）：換回身分與學員權杖
   API.pub_tokenMe = function (t) {
     return learner('link', { k: t }).then(function (r) {
       return { emp_id: r.emp_id, name: r.name, email: r.email || '', token: r.token, unit: r.unit || '', title: r.title || '', job: r.job || '', verified: !!r.verified };

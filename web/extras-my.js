@@ -1,7 +1,7 @@
 // 我的學習專區（舊系統版面）加上的新功能：
 //  ⑥ 下一堂課：「加入行事曆」按鈕
 //  ⑧ 即將上課每一筆：簡短進度（報名 › 確認信 › 上課提醒 › 上課 › 時數）
-//  ⑨ 從通知信按鈕登入（網址帶 tok，3 天內有效、只能用一次）時顯示提示
+//  ⑨ 從通知信按鈕登入（網址帶 tok，3 天內有效）時顯示提示
 (function () {
   'use strict';
   var css = document.createElement('style');
@@ -47,7 +47,7 @@
     var flag = ''; try { flag = sessionStorage.getItem('wcp-linked') || ''; } catch (e) { /* 忽略 */ }
     if (flag && d && st.tab === 'home') {
       var bb = app.querySelector('.brandbar');
-      if (bb && !app.querySelector('.my-linked')) bb.insertAdjacentHTML('afterend', '<div class="my-linked" role="status">✓ 已從通知信的按鈕登入（3 天內有效、只能用一次）</div>');
+      if (bb && !app.querySelector('.my-linked')) bb.insertAdjacentHTML('afterend', '<div class="my-linked" role="status">✓ 已從通知信的按鈕登入（3 天內有效）</div>');
     }
   };
   app.addEventListener('click', function (ev) {
@@ -70,7 +70,7 @@
       me = getMe(); load();
     }, function (e) {
       if (loggedIn() && getMe().ltoken) { toast('信件連結已失效，沿用目前的登入'); me = getMe(); load(); }
-      else showLogin({ message: (e && e.message) || '登入連結已失效（超過 3 天或已使用過），請用員工代號與姓名登入' });
+      else showLogin({ message: (e && e.message) || '登入連結已失效（超過 3 天），請用員工代號與姓名登入' });
     });
   }
 })();

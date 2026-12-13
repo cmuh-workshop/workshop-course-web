@@ -378,13 +378,13 @@
         '</div>' + bar +
       (rows.length ? '<div class="table-wrap"><table class="reg-table rg2"><thead><tr>' +
         '<th class="ck"><input type="checkbox" id="reg-all" aria-label="全選"' + (allOn ? ' checked' : '') + (pickable.length ? '' : ' disabled') + '></th>' +
-        '<th>姓名</th><th>單位・職類</th><th>信箱</th>' + (showUnit ? '<th>單元</th>' : '') + (showGroup ? '<th>組別</th>' : '') + '<th>報名狀態</th>' + (preOn ? '<th>課前確認</th>' : '') + '<th>通知信</th><th>報名時間</th><th></th></tr></thead><tbody>' +
+        '<th>姓名</th><th>單位・職類</th><th>信箱</th>' + (showUnit ? '<th>單元</th>' : '') + (showGroup ? '<th>組別</th>' : '') + '<th>報名狀態</th>' + (preOn ? '<th>出席確認</th>' : '') + '<th>通知信</th><th>報名時間</th><th></th></tr></thead><tbody>' +
         grouped(rows, function (r, no) {
           var off = r.status === 'cancelled', stx = r.status === 'waitlisted' ? '候補 ' + r.waitlist_no : window.REG_STATUS[r.status] || r.status;
           var cls = off ? 'muted' : sel[r.reg_id] ? 'on' : failed(r) ? 'mfail' : '';
           return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' +
             '<td class="ck">' + (off ? '' : '<input type="checkbox" class="reg-ck" value="' + e(r.reg_id) + '" aria-label="勾選 ' + e(r.name) + '"' + (sel[r.reg_id] ? ' checked' : '') + '>') + '</td>' +
-            '<td class="who nw"><b>' + (no ? '<i class="rg2-no" title="報名順序">' + no + '</i>' : '') + e(r.name) + '</b><span>' + e(r.emp_id) + '</span></td>' +
+            '<td class="who nw"><b>' + (no ? '<i class="rg2-no" title="報名順序">' + no + '</i>' : '') + '<button type="button" class="rg2-nm" data-act="rhOpen" data-v="' + e(r.reg_id) + '" title="看這位學員的完整紀錄">' + e(r.name) + '</button></b><span>' + e(r.emp_id) + '</span></td>' +
             '<td class="uj"><b>' + e(r.unit || '—') + '</b><span>' + e(String(r.job_category || '').replace(/（.*）$/, '')) + '</span></td>' +
             '<td class="em">' + e(r.email) + window.staffTag(r) + (r.alt_email ? '<div class="small muted">個人：' + e(r.alt_email) + '</div>' : '') + '</td>' +
             (showUnit ? '<td class="nw">' + e(window.regUnits(r)) + '</td>' : '') + (showGroup ? '<td class="nw">' + e(r.group_no || '—') + '</td>' : '') +
