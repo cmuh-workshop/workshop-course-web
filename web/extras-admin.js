@@ -221,8 +221,8 @@
   function regMailLine() {
     if (!S.regs) return '';
     var sent = 0, fail = 0;
-    S.regs.forEach(function (r) { (r.mails || []).forEach(function (m) { if (m.kind === 'reg_ok' || m.kind === 'promoted') { if (m.status === 'sent') sent++; else if (m.status === 'failed') fail++; } }); });
-    return '<div class="ov-line ' + (fail ? 'bad' : 'ok') + '">✉ 通知信：報名成功 ' + sent + ' 封已寄出・' + fail + ' 封失敗</div>';
+    S.regs.forEach(function (r) { if (r.status === 'cancelled') return; (r.mails || []).forEach(function (m) { if (m.kind === 'test') return; if (m.status === 'sent') sent++; else if (m.status === 'failed') fail++; }); });
+    return '<div class="ov-line ' + (fail ? 'bad' : 'ok') + '">✉ 寄給報名者的信：已寄出 ' + sent + ' 封・失敗 ' + fail + ' 封</div>';
   }
   function remindLine() {
     loadMailOv();

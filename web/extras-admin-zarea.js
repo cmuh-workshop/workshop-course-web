@@ -113,7 +113,11 @@
     }
     var body = document.querySelector('.mod-body'); if (!body) return;
     var old = document.getElementById('nx2-wrap'); if (old) old.remove();
-    if (S.tab !== 'reg') return;  // 概況：併入「現在要處理」的學員報名卡（見下方 ovTodo）
+    if (S.tab === 'overview') {  // 概況：「現在要處理」放最上面，「通知」列移到頁底
+      var nc = document.getElementById('ncs'), box = nc && (nc.closest('.card') || nc);
+      if (box && box.parentNode === body && body.lastElementChild !== box) body.appendChild(box);
+      return;
+    }
     var h = nxCard(S.detail.course); if (!h) return;
     var panel = body.querySelector(':scope > .wcp-panel');
     (panel || body).insertAdjacentHTML(panel ? 'afterend' : 'afterbegin', '<div id="nx2-wrap">' + h + '</div>');
@@ -129,11 +133,22 @@
       var have = out.reg.map(function (x) { return x.t; }).join('|');
       nxItems(d.course).forEach(function (x) {
         if (x[3] === 'nxPend' || x[3] === 'nxNo' || x[3] === 'nxPre') return;  // 原本卡片已經有待審核、無法出席、未回覆
+        if (x[3] === 'nxSeen') return;  // 報名異動是「知道就好」，不算待辦件數，改放在卡片底部（見 evLine）
         out.reg.push({ t: x[1], s: x[2], b: x[4], a: 'data-act="' + x[3] + '"', solid: x[0] !== 'info' });
       });
       return out;
     };
   }
+  // 學員報名卡底部：最近異動（不算進待辦件數）
+  function evLine() {
+    var ev = NX.ev || []; if (!ev.length) return '';
+    var K = { self_cancel: '自行取消', pre_no_cancel: '回無法出席已取消', pre_no: '回無法出席', promoted: '候補轉正' };
+    return '<div class="ov2-ev"><span>📣 最近異動 <b>' + ev.length + '</b> 則：' + e(ev.slice(0, 3).map(function (x) { return (x.name || '') + ' ' + (K[x.kind] || x.kind); }).join('、')) + (ev.length > 3 ? ' 等' : '') + '</span>' +
+      '<button class="btn sm ghost" data-act="nxSeen">知道了</button></div>';
+  }
+  var ovCard1 = window.ovCard, ovCalm1 = window.ovCalm;
+  if (ovCard1) window.ovCard = function (mod, title, items, foot) { return ovCard1.call(this, mod, title, items, mod === 'reg' ? (foot || '') + evLine() : foot); };
+  if (ovCalm1) window.ovCalm = function (mod, title, msg, detail, actions, foot) { return ovCalm1.call(this, mod, title, msg, detail, actions, mod === 'reg' ? (foot || '') + evLine() : foot); };
   function goReg(area, after) {
     S.regArea = area; S.regEdit = null; S.regImport = null;
     if (S.tab !== 'reg') { var t = document.querySelector('[data-tab=reg]'); if (t) { t.click(); if (after) setTimeout(after, 50); return; } }
@@ -185,6 +200,7 @@
     '.ra2{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;border-bottom:2px solid #e3ece8;padding-bottom:0}' +
     '.ra2 button{border:0;background:none;font:inherit;font-size:16px;font-weight:700;color:#5e5750;padding:10px 16px;border-radius:10px 10px 0 0;cursor:pointer;margin-bottom:-2px;border-bottom:3px solid transparent}' +
     '.ra2 button.on{color:#1f5b55;border-bottom-color:#1f5b55;background:#f3f7f5}.ra2 button small{margin-left:6px;font-size:13px;font-weight:700;background:#e3ece8;color:#1f5b55;border-radius:999px;padding:1px 8px}' +
+    '.ov2-ev{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,0,0,.12);font-size:14px}.ov2-ev span{flex:1;min-width:200px}' +
     '.ra2-tip{background:#f3f7f5;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:15px}.ra2-add p{margin:4px 0 12px}';
   document.head.appendChild(css);
 })();

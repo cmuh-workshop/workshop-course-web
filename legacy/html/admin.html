@@ -751,7 +751,7 @@ function overviewGuide(d) {
     tile('reg', '✎', '學員報名', '報名連結、QR、審核、名單、課前確認信', li.registered != null ? '正取 ' + li.registered + ' / ' + (d.course.capacity || '—') + (li.pending ? '．待審核 ' + li.pending : '') : '') +
     tile('attend', '✓', '學員出席', '簽到／簽退 QR、出席勾選、Teams 匯入', d.sessions.length ? d.sessions.length + ' 個單元' : '') +
     tile('survey', '☰', '學員問卷', '問卷連結、回收統計、題目編輯', '每單元一份課後問卷') +
-    tile('lecturer', '👤', '講師資訊', '課前確認、講義、專屬連結、感謝信', lecs.length ? '課前確認 ' + done + '／' + lecs.length + '．講義 ' + mats + ' 份' : '尚未指定講師') +
+    tile('lecturer', '👤', '講師資訊', '講師準備問卷、講義、專屬連結、感謝信', lecs.length ? '講師準備問卷 ' + done + '／' + lecs.length + '．講義 ' + mats + ' 份' : '尚未指定講師') +
     '</div>';
 }
 function exportTab() {
@@ -1520,7 +1520,7 @@ function ovTodo(d) {
     if (none && sent) out.reg.push({ t: '出席確認未填 ' + none + ' 人', s: '已寄出，尚未回覆', b: '前往補寄', a: 'data-act="ovGo" data-tab2="reg" data-pre="none"', solid: true });
   }
   if (!over) (st.lecDash || []).forEach(function (l) {
-    if (!l.prep_done) out.lecturer.push({ t: l.name + (l.title ? '（' + l.title + '）' : '') + ' 未填課前確認', s: '負責' + (l.units || (l.sessions || []).map(function (n) { return '第 ' + n + ' 單元'; })).join('、'), b: '複製專屬連結', a: 'data-copy="' + esc(l.link) + '"', solid: true });
+    if (!l.prep_done) out.lecturer.push({ t: l.name + (l.title ? '（' + l.title + '）' : '') + ' 未填講師準備問卷', s: '負責' + (l.units || (l.sessions || []).map(function (n) { return '第 ' + n + ' 單元'; })).join('、'), b: '複製專屬連結', a: 'data-copy="' + esc(l.link) + '"', solid: true });
   });
   return out;
 }
@@ -1541,7 +1541,7 @@ function overviewBody(d) {
   var close = String(c.reg_close_at || '').slice(0, 10), left = close ? daysTo(close) : null;
   var regFoot = '正取 ' + esc(regN != null ? regN : '—') + ' / ' + esc(c.capacity || '—') + (close ? '．報名截止 ' + esc(mdShort(close)) + (left > 0 ? '（還有 ' + left + ' 天）' : left === 0 ? '（今天）' : '（已截止）') : '');
   var lecs = st.lecDash || [], mats = lecs.reduce(function (n, l) { return n + (l.materials || 0); }, 0);
-  var lecFoot = lecs.length ? '課前確認 ' + lecs.filter(function (l) { return l.prep_done; }).length + ' / ' + lecs.length + ' 位．講義 ' + mats + ' 份' : '尚未指定講師';
+  var lecFoot = lecs.length ? '講師準備問卷 ' + lecs.filter(function (l) { return l.prep_done; }).length + ' / ' + lecs.length + ' 位．講義 ' + mats + ' 份' : '尚未指定講師';
   var sorted = s.slice().sort(function (a, b) { return String(a.date + a.start_time) < String(b.date + b.start_time) ? -1 : 1; });
   var next = sorted.filter(function (x) { return x.date && x.date >= today; })[0];
   var cards = [];
