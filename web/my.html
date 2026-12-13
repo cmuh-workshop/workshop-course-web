@@ -991,7 +991,7 @@ function errorHtml(e) {
   .lr-row2 { grid-template-columns: 1fr; }
   .lr-cards { grid-template-columns: 1fr; }
   .wrap.learn { padding-bottom: 80px; }
-  .lr-bnav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--md-outline-variant); z-index: 10; padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); }
+  .lr-bnav { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--md-outline-variant); z-index: 10; padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); }
   .lr-bnav button { border: 0; background: none; font: inherit; font-size: 11px; color: var(--md-on-surface-variant); display: grid; justify-items: center; gap: 2px; cursor: pointer; position: relative; }
   .lr-bnav button .ic { font-size: 19px; line-height: 1; }
   .lr-bnav button.on { color: var(--md-on-surface); font-weight: 600; }
@@ -1119,6 +1119,18 @@ function errorHtml(e) {
 .cd-mat { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #f6f2fb; color: #45358a; font-size: 15px; font-weight: 600; text-decoration: none; }
 .cd-mat span { font-size: 13px; font-weight: 500; white-space: nowrap; }
 .cd-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hm-cnt { margin-left: 10px; background: #a65f00; color: #fff; font-size: 14px; padding: 2px 10px; border-radius: 999px; vertical-align: middle; }
+.hm-sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 15px; color: #6b6257; padding: 4px 6px 12px; } .hm-sum b { color: #27500a; font-size: 17px; }
+.mc-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+.mc-seg { display: flex; background: #efe9df; border-radius: 999px; padding: 4px; } .mc-seg button, .mc-flt button { border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: none; color: #6b6257; }
+.mc-seg button.on { background: #fff; color: #2b2622; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.mc-flt { display: flex; gap: 8px; flex-wrap: wrap; } .mc-flt button { background: #e6eef7; color: #0c447c; } .mc-flt button.on { background: #0c447c; color: #fff; }
+.mc-card { display: flex; gap: 18px; background: #fff; border: 1px solid #eadfce; border-radius: 18px; padding: 18px 20px; margin-bottom: 14px; } .mc-card.off { opacity: .7; }
+.mc-bd { flex: 1; min-width: 0; } .mc-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 2px; }
+.mc-title { all: unset; cursor: pointer; font-size: 19px; font-weight: 700; color: #2b2622; } .mc-title:hover { text-decoration: underline; }
+.mc-task { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px dashed #eadfce; margin-top: 8px; font-size: 15px; }
+.mc-task .k { width: 84px; font-weight: 700; color: #6b6257; } .mc-task .v { flex: 1; min-width: 180px; } .mc-task .v.ok { color: #27500a; } .mc-task .v.warn { color: #a65f00; font-weight: 700; }
+@media (max-width: 560px) { .mc-card { flex-direction: column; gap: 10px; } }
 .mx-btn.soft.g { color: #27500a; box-shadow: inset 0 0 0 1px #cfe3c0; }
 .tk-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
 .tk-kpi { background: #fff; border-radius: 18px; box-shadow: inset 0 0 0 1px #eadfce; padding: 16px 20px; display: flex; align-items: baseline; gap: 12px; }
@@ -1336,15 +1348,16 @@ function readMatForm(f, done, fail) {
 <script>
 var app = document.getElementById('app');
 var me = getMe(), d = null;
-var st = { tab: 'home', filter: 'all', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} };
-// 頁籤：每頁一個色系（首頁 咖啡、課程管理 藍、任務管理 琥珀、時數與歷程 綠）；認證時數與學習歷程已合併
-var TABS = [['home', '首頁', '⌂', 'n', '首頁'], ['courses', '課程管理', '▤', 'b', '課程'], ['tasks', '任務管理', '☑', 'a', '任務'], ['hours', '時數與歷程', '★', 'g', '時數']];
+var st = { tab: 'home', filter: 'up', cview: 'list', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} };
+// 頁籤（2026-12-13 整併）：首頁＝現在要做什麼、我的課程＝我報了哪些課、時數與歷程＝我累積了多少
+// 原「任務管理」的待完成併入首頁，即將開放／已完成改掛在各課程卡；舊網址或按鈕的 tasks 會轉到首頁
+var TABS = [['home', '首頁', '⌂', 'n', '首頁'], ['courses', '我的課程', '▤', 'b', '課程'], ['hours', '時數與歷程', '★', 'g', '時數']];
 
 function bar() { return '<div class="brandbar"><a href="' + esc(pageUrl('home')) + '">← 所有課程</a><span class="name">我的學習專區</span></div>'; }
 
 /* ---------- 登入：與首頁、報名頁共用「報名者登入」（員工代號＋姓名＋驗證碼） ---------- */
 function showLogin(err) { d = null; app.innerHTML = bar() + loginFormHtml(err); bindLogin(function () { me = getMe(); load(); }, showLogin); }
-function signOut() { logout(); me = getMe(); st = { tab: 'home', filter: 'all', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} }; showLogin(); }
+function signOut() { logout(); me = getMe(); st = { tab: 'home', filter: 'up', cview: 'list', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} }; showLogin(); }
 
 function load(keepTab) {
   if (!d) app.innerHTML = bar() + '<div class="empty">載入中…</div>';
@@ -1368,7 +1381,7 @@ function dueChip(t) {
   return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 截止' + (n !== null && n <= 3 ? '．剩 ' + Math.max(n, 0) + ' 天' : '') + '</span>';
 }
 function taskRow(t) {
-  return '<div class="lr-task"><div><div class="tt">' + (t.kind === 'preconfirm' ? '課前確認單' : '課後問卷') + dueChip(t) + '</div>' +
+  return '<div class="lr-task"><div><div class="tt">' + (t.kind === 'preconfirm' ? '出席確認' : '課後問卷') + dueChip(t) + '</div>' +
     '<div class="ts">' + esc(t.title) + '</div></div><a class="lr-go" href="' + esc(t.url) + '">前往填寫</a></div>';
 }
 function tlRow(u) {
@@ -1393,13 +1406,13 @@ function head() {
       '<button class="btn primary sm" data-act="emailSave">儲存</button><button class="btn sm" data-act="emailCancel">取消</button></div>' +
       '<div class="small muted" style="margin-top:6px">課程通知寄到院內信箱，並同時寄副本到個人信箱。</div></div>' : '') +
     '<div class="lr-tabs">' + TABS.map(function (t) {
-      return '<button data-tab="' + t[0] + '" class="tb-' + t[3] + (st.tab === t[0] ? ' on' : '') + '"><span class="ic">' + t[2] + '</span>' + t[1] + (t[0] === 'tasks' && d.stats.tasks ? '<span class="cnt">' + d.stats.tasks + '</span>' : '') + '</button>';
+      return '<button data-tab="' + t[0] + '" class="tb-' + t[3] + (st.tab === t[0] ? ' on' : '') + '"><span class="ic">' + t[2] + '</span>' + t[1] + (t[0] === 'home' && d.stats.tasks ? '<span class="cnt">' + d.stats.tasks + '</span>' : '') + '</button>';
     }).join('') + '</div>';
 }
 function bottomNav() {
   return '<nav class="lr-bnav">' + TABS.map(function (t) {
     return '<button data-tab="' + t[0] + '" class="tb-' + t[3] + (st.tab === t[0] ? ' on' : '') + '"><span class="ic">' + t[2] + '</span>' + t[4] +
-      (t[0] === 'tasks' && d.stats.tasks ? '<span class="cnt">' + d.stats.tasks + '</span>' : '') + '</button>';
+      (t[0] === 'home' && d.stats.tasks ? '<span class="cnt">' + d.stats.tasks + '</span>' : '') + '</button>';
   }).join('') + '</nav>';
 }
 /* ---------- 首頁 ---------- */
@@ -1411,11 +1424,11 @@ function dateBlock(ymd, tone) {
   return '<div class="mx-date ' + (tone || '') + '"><span class="m">' + (+p[1]) + ' 月</span><b>' + (+p[2]) + '</b><span class="w">' + wk(ymd) + '</span></div>';
 }
 function courseOf(id) { return d.courses.filter(function (c) { return c.course_id === id && c.stage !== 'cancelled'; })[0]; }
-// 課前確認單狀態：已填（可修改）／待填（主要按鈕）
+// 出席確認狀態：已填（可修改）／待填（主要按鈕）
 function preChip(c) {
   if (!c || !c.preconfirm) return '';
-  if (c.preconfirm.done) return '<span class="mx-chip ok">✓ 課前確認單已填</span><a href="' + esc(c.preconfirm.url) + '">修改</a>';
-  return c.stage === 'prep' ? '<span class="mx-chip todo">課前確認單待填</span>' : '';
+  if (c.preconfirm.done) return '<span class="mx-chip ok">✓ 出席確認已填</span><a href="' + esc(c.preconfirm.url) + '">修改</a>';
+  return c.stage === 'prep' ? '<span class="mx-chip todo">出席確認待填</span>' : '';
 }
 // 首頁（2026-12 定稿模板）：桌曆抬頭的「下一堂課」、一行指標、之後的課程／近期學習紀錄
 function deskCal(ymd) {
@@ -1431,7 +1444,7 @@ function nextCard() {
     '<h2 class="cd-title">' + esc(u.title) + '</h2>' +
     '<div class="cd-when">' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + (u.venue ? '．' + esc(u.venue) : '') + '</div>' +
     '<div class="mx-acts">' +
-      (need ? '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">填寫課前確認單</a>' : '') +
+      (need ? '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">回覆是否出席</a>' : '') +
       (c.reg_id ? '<button class="mx-btn ' + (need ? 'soft' : 'pri') + '" data-day="' + esc(c.reg_id) + '" data-date="' + esc(u.date) + '">查看當天課程</button>' : '') +
     '</div></div></div>';
 }
@@ -1449,23 +1462,21 @@ function upRow(u) {
     '<small>' + esc(wk(u.date)) + '　' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + '</small></span>' +
     (u.status === 'waitlisted' ? '<i class="hm-st">候補</i>' : u.status === 'pending' ? '<i class="hm-st">待審核</i>' : '') + '</button>';
 }
+function taskName(t) { return t.kind === 'preconfirm' ? '出席確認' : '課後問卷'; }
 function homeView() {
-  var ups = uniqUpcoming(), rest = ups.slice(1, 5);
-  return nextCard() + kpis() +
-    (d.tasks.length ? '<section class="cd-sec a" style="margin-bottom:18px"><div class="tk-dh"><span class="cd-h" style="font-size:26px;margin:0">待完成</span><button class="lr-link" data-tab="tasks">查看全部 →</button></div><div class="cd-col">' +
-      d.tasks.slice(0, 3).map(function (t) {
-        return '<div class="tk-row hot"><span class="tk-tag ' + (t.kind === 'preconfirm' ? 'a' : 'g') + '">' + (t.kind === 'preconfirm' ? '課前確認單' : '課後問卷') + '</span>' +
-          '<div style="flex:1;min-width:200px"><b style="font-size:17px">' + esc(t.title) + '</b><div class="cd-s">' + dueChip(t) + '</div></div>' +
-          '<a class="mx-btn pri ' + (t.kind === 'preconfirm' ? 'amber' : 'green') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '填寫確認單' : '填寫問卷') + '</a></div>';
-      }).join('') + '</div></section>' : '') +
-    '<div class="hm-cols">' +
-      '<section class="cd-sec w"><div class="tk-dh"><span class="cd-h" style="font-size:26px;margin:0;color:#0c447c">' + '即將上課' + '</span><button class="lr-link" data-tab="courses">月曆 →</button></div>' +
-        (rest.length ? rest.map(upRow).join('') : '<div class="cd-none">' + (ups.length ? '下一堂之後暫時沒有其他課程' : '目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a>') + '</div>') + '</section>' +
-      '<section class="cd-sec w"><div class="tk-dh"><span class="cd-h g" style="font-size:26px;margin:0">近期學習紀錄</span><button class="lr-link" data-tab="hours">學習歷程 →</button></div>' +
-        (d.records.length ? d.records.slice(0, 4).map(function (r) {
-          return '<div class="hm-rec"><b>' + esc(md(r.date)) + '</b><span>' + esc(r.title) + (r.cert_item ? '<small>' + esc(r.cert_item) + '</small>' : '') + '</span><i>+' + esc(r.hours) + ' 小時</i></div>';
-        }).join('') : '<div class="cd-none">完成課程並出席達標後，紀錄會出現在這裡</div>') + '</section>' +
-    '</div>';
+  var ups = uniqUpcoming(), recs = d.records.filter(function (r) { return r.year === d.year; });
+  return nextCard() +
+    '<section class="cd-sec a" style="margin-bottom:18px"><div class="tk-dh"><span class="cd-h" style="font-size:24px;margin:0">要完成的事' + (d.tasks.length ? '<span class="hm-cnt">' + d.tasks.length + ' 項</span>' : '') + '</span></div>' +
+      (d.tasks.length ? '<div class="cd-col">' + d.tasks.map(function (t) {
+        var c = courseOf(t.course_id);
+        return '<div class="tk-row hot"><span class="tk-tag ' + (t.kind === 'preconfirm' ? 'a' : 'g') + '">' + taskName(t) + '</span>' +
+          '<div style="flex:1;min-width:200px">' + (c ? '<button class="tk-name" data-goday="' + esc(c.reg_id) + '">' + esc(t.title) + '</button>' : '<b style="font-size:17px">' + esc(t.title) + '</b>') + '<div class="cd-s">' + dueChip(t) + '</div></div>' +
+          '<a class="mx-btn pri ' + (t.kind === 'preconfirm' ? 'amber' : 'green') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '回覆是否出席' : '填寫問卷') + '</a></div>';
+      }).join('') + '</div>' : '<div class="cv-todo" style="font-size:17px"><b>✓</b> 目前沒有需要你處理的事</div>') + '</section>' +
+    '<section class="cd-sec w" style="margin-bottom:14px"><div class="tk-dh"><span class="cd-h" style="font-size:24px;margin:0;color:#0c447c">接下來的課</span><button class="lr-link" data-tab="courses">全部課程與月曆 →</button></div>' +
+      (ups.length ? ups.slice(0, 4).map(upRow).join('') : '<div class="cd-none">目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a></div>') + '</section>' +
+    '<div class="hm-sum"><span>' + esc(d.year) + ' 年度已累積 <b>' + esc(d.stats.earned) + ' 小時</b></span><span aria-hidden="true">．</span><span>今年完成 ' + recs.length + ' 門</span>' +
+      '<span style="flex:1"></span><button class="lr-link" data-tab="hours">時數與歷程 →</button></div>';
 }
 function uniqUpcoming() { var seen = {}; return d.upcoming.filter(function (u) { var k = u.course_id + u.date; if (seen[k]) return false; seen[k] = 1; return true; }); }
 
@@ -1537,9 +1548,58 @@ function monthView() {
     '<div class="cv-grid">' + cells.join('') + '</div>' +
     '<div class="cv-legend"><span><i class="b"></i>已報名的課（點一下看當天課程）</span><span><i class="w"></i>候補・審核中</span><span><i class="g"></i>已完成</span><span><i class="t"></i>今天</span></div></section>';
 }
+// 我的課程：每門課一張卡（狀態、這門課要做的事、操作），可切換清單／月曆
+var CFILTERS = [['up', '即將上課'], ['done', '已完成'], ['cancel', '已取消']];
+function cFilter(c, f) {
+  if (f === 'up') return ['prep', 'registered', 'today', 'ongoing', 'pending', 'waitlist'].indexOf(c.stage) >= 0;
+  if (f === 'done') return ['after', 'done', 'not_ok'].indexOf(c.stage) >= 0;
+  return c.stage === 'cancelled';
+}
+function cTasks(c) {
+  var out = [], row = function (k, txt, tone, btn) {
+    return '<div class="mc-task"><span class="k">' + k + '</span><span class="v ' + (tone || '') + '">' + txt + '</span>' + (btn || '') + '</div>';
+  };
+  if (c.status === 'registered' && (c.preconfirm || c.pre_reply)) {
+    var pr = c.pre_reply;
+    out.push(pr ? row('出席確認', '✓ ' + (pr.attend ? '會出席' : '無法出席') + (pr.at ? '．' + esc(md(pr.at)) + ' 回覆' : ''), 'ok', c.preconfirm ? '<a class="mx-btn soft" href="' + esc(pr.url) + '">修改回覆</a>' : '')
+      : row('出席確認', '還沒回覆，請在上課前回覆', 'warn', '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">回覆是否出席</a>'));
+  }
+  if (c.status === 'registered') {
+    if (c.survey) out.push(row('課後問卷', (c.survey.due ? esc(md(c.survey.due.slice(0, 10))) + ' 截止．' : '') + '填完才會計入時數', 'warn', '<a class="mx-btn pri green" href="' + esc(c.survey.url) + '">填寫問卷</a>'));
+    else if (c.stage === 'done') out.push(row('課後問卷', '✓ 已填寫' + (c.earned ? '．+' + esc(c.earned) + ' 小時' : ''), 'ok'));
+    else if (['prep', 'registered', 'today', 'ongoing'].indexOf(c.stage) >= 0) out.push(row('課後問卷', esc(md(firstDate(c))) + ' 上課後開放，會寄信通知', ''));
+  }
+  return out.join('');
+}
+function courseCard(c) {
+  var f = c.sessions.filter(function (s) { return (s.date + ' ' + (s.end_time || '23:59')) > d.now; })[0] || c.sessions[c.sessions.length - 1] || {};
+  var b = BADGE[c.stage] || ['', ''], up = ['prep', 'registered', 'today', 'ongoing'].indexOf(c.stage) >= 0 && c.status === 'registered';
+  var tag = c.stage === 'waitlist' ? '候補第 ' + esc(c.waitlist_no) + ' 位' : b[0];
+  return '<article class="mc-card' + (c.stage === 'cancelled' ? ' off' : '') + '" id="card-' + esc(c.course_id) + '">' + dateBlock(f.date, STRIP[c.stage] ? STRIP[c.stage].replace('c-', '') : '') +
+    '<div class="mc-bd"><div class="mc-top"><button class="mc-title" data-day="' + esc(c.reg_id) + '" data-date="' + esc(f.date || '') + '">' + esc(c.title) + '</button><span class="chip-d ' + b[1] + '" style="margin:0">' + tag + '</span></div>' +
+      '<div class="cd-s">' + esc(f.start_time || '') + (f.end_time ? '–' + esc(f.end_time) : '') + (f.venue ? '．' + esc(f.venue) : '') + (c.sessions.length > 1 ? '．共 ' + c.sessions.length + ' 次' : '') + '</div>' +
+      cTasks(c) +
+      '<div class="mx-acts" style="margin-top:10px">' +
+        '<button class="mx-btn soft" data-day="' + esc(c.reg_id) + '" data-date="' + esc(f.date || '') + '">查看當天課程</button>' +
+        (up ? '<button class="mx-btn soft" data-ics="' + esc(c.reg_id) + '">加入行事曆</button>' : '') +
+        (c.can_cancel ? '<button class="mx-btn ghost" data-cancel="' + esc(c.reg_id) + '">' + (c.stage === 'waitlist' ? '取消候補' : '取消報名') + '</button>' : '') +
+      '</div></div></article>';
+}
 function coursesView() {
   if (st.day) { var c = d.courses.filter(function (x) { return x.reg_id === st.day; })[0]; if (c) return dayView(c); st.day = ''; }
-  return '<div class="cv-wrap">' + sideBar() + monthView() + '</div>';
+  var f = CFILTERS.some(function (x) { return x[0] === st.filter; }) ? st.filter : 'up';
+  var cnt = function (k) { return d.courses.filter(function (c) { return cFilter(c, k); }).length; };
+  var list = d.courses.filter(function (c) { return cFilter(c, f); }).sort(function (a, b) {
+    var x = firstDate(a) || '', y = firstDate(b) || ''; return f === 'up' ? (x < y ? -1 : 1) : (x < y ? 1 : -1);
+  });
+  var tools = '<div class="mc-tools"><div class="mc-seg" role="group" aria-label="顯示方式">' +
+      '<button data-act="cvList" class="' + (st.cview === 'cal' ? '' : 'on') + '">清單</button><button data-act="cvCal" class="' + (st.cview === 'cal' ? 'on' : '') + '">月曆</button></div>' +
+    (st.cview === 'cal' ? '' : '<div class="mc-flt" role="group" aria-label="篩選">' + CFILTERS.map(function (x) {
+      return '<button data-filter="' + x[0] + '" class="' + (x[0] === f ? 'on' : '') + '">' + x[1] + ' ' + cnt(x[0]) + '</button>';
+    }).join('') + '</div>') + '</div>';
+  if (st.cview === 'cal') return '<div class="tk-wrap">' + tools + monthView() + '</div>';
+  return '<div class="tk-wrap">' + tools +
+    (list.length ? list.map(courseCard).join('') : '<div class="cd-none">' + (f === 'up' ? '目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a>' : f === 'done' ? '完成的課程會出現在這裡' : '沒有取消的報名') + '</div>') + '</div>';
 }
 // 當天課程：講師與講義由課程頁資料補上（點開時才讀，讀過就記住）
 function loadDetail(c) {
@@ -1564,9 +1624,9 @@ function dayView(c) {
     : '<div class="cd-none">講師尚未上傳講義，上傳後會出現在這裡</div>';
   var pr = c.pre_reply, preHtml = '';
   if (c.preconfirm || pr) {
-    preHtml = '<div class="cd-card row"><div style="flex:1;min-width:200px"><div class="cd-k a">課前確認單</div>' +
+    preHtml = '<div class="cd-card row"><div style="flex:1;min-width:200px"><div class="cd-k a">出席確認</div>' +
       (pr ? '<div class="cd-ok">✓ ' + (pr.at ? esc(md(pr.at)) + ' 填寫：' : '已填寫：') + (pr.attend ? '會出席' : '無法出席') + '</div>' : '<div class="cd-s">還沒填寫，請在上課前完成</div>') + '</div>' +
-      (pr ? (c.preconfirm ? '<a class="mx-btn soft" href="' + esc(pr.url) + '">修改回覆</a>' : '') : '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">填寫課前確認單</a>') + '</div>';
+      (pr ? (c.preconfirm ? '<a class="mx-btn soft" href="' + esc(pr.url) + '">修改回覆</a>' : '') : '<a class="mx-btn pri amber" href="' + esc(c.preconfirm.url) + '">回覆是否出席</a>') + '</div>';
   }
   var survey = c.survey ? '<a class="mx-btn pri green" href="' + esc(c.survey.url) + '">填寫課後問卷</a>' : '';
   var after = ['after', 'done', 'not_ok'].indexOf(c.stage) >= 0;
@@ -1608,7 +1668,7 @@ function tasksView() {
     '<div class="tk-kpis">' + kpi('待完成', todo.length, 'a', todo.length > 0) + kpi('即將開放', soon.length, 'b') + kpi('已完成', done.length, 'g') + '</div>' +
     '<section class="cd-sec a"><div class="cd-h" style="font-size:26px">待完成</div>' + (todo.length ? '<div class="cd-col">' + todo.map(function (t) {
       var c = courseOf(t.course_id);
-      return '<div class="tk-row hot">' + tag(t.kind === 'preconfirm' ? '課前確認單' : '課後問卷', t.kind === 'preconfirm' ? 'a' : 'g') +
+      return '<div class="tk-row hot">' + tag(t.kind === 'preconfirm' ? '出席確認' : '課後問卷', t.kind === 'preconfirm' ? 'a' : 'g') +
         '<div style="flex:1;min-width:220px">' + (c ? nameBtn(c) : '<b>' + esc(t.title) + '</b>') + '<div class="cd-s">' + dueChip(t) + '</div></div>' +
         '<a class="mx-btn pri ' + (t.kind === 'preconfirm' ? 'amber' : 'green') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '填寫確認單' : '填寫問卷') + '</a></div>';
     }).join('') + '</div>' : '<div class="cv-todo" style="font-size:17px"><b>✓</b> 目前沒有需要你處理的事</div>') + '</section>' +
@@ -1618,7 +1678,7 @@ function tasksView() {
     '<section class="cd-sec w"><div class="tk-dh"><span class="cd-h g" style="font-size:26px;margin:0">已完成</span><span class="cd-s">點課程名稱可看當天課程</span></div>' +
       (done.length ? '<div class="cd-col">' + done.map(function (x) {
         var c = x.c;
-        if (x.kind === 'pre') return '<div class="tk-row soft">' + tag('課前確認單', 'a') + '<div style="flex:1;min-width:220px">' + nameBtn(c) + '</div>' +
+        if (x.kind === 'pre') return '<div class="tk-row soft">' + tag('出席確認', 'a') + '<div style="flex:1;min-width:220px">' + nameBtn(c) + '</div>' +
           '<span class="tk-ok">✓ ' + (c.pre_reply.attend ? '會出席' : '無法出席') + (c.pre_reply.at ? '．' + esc(md(c.pre_reply.at)) + ' 填寫' : '') + '</span>' +
           (c.preconfirm ? '<a class="mx-btn soft" href="' + esc(c.pre_reply.url) + '">修改回覆</a>' : '') + '</div>';
         return '<div class="tk-row soft">' + tag('課後問卷', 'g') + '<div style="flex:1;min-width:220px">' + nameBtn(c) + '</div>' +
@@ -1672,6 +1732,7 @@ function hoursView() {
     '<div class="lr-note">ⓘ 僅計本平台課程時數（出席達全程 80% 並完成課後問卷即計入）；其他平台（如 CFD 教學平台線上課程）時數請以教學部正式紀錄為準。</div></div>';
 }
 function render() {
+  if (st.tab === 'tasks') st.tab = 'home';
   var body = st.tab === 'courses' ? coursesView() : st.tab === 'tasks' ? tasksView() : st.tab === 'hours' || st.tab === 'records' ? hoursView() : homeView();
   app.innerHTML = bar() + head() + body + bottomNav();
   if (st.focus && st.tab === 'courses') { var el = document.getElementById('card-' + st.focus); if (el) el.scrollIntoView({ block: 'center' }); }
@@ -1722,6 +1783,8 @@ app.addEventListener('click', function (ev) {
   switch (t.dataset.act) {
     case 'menu': st.menu = !st.menu; render(); break;
     case 'dayBack': st.day = ''; render(); break;
+    case 'cvList': st.cview = 'list'; render(); break;
+    case 'cvCal': st.cview = 'cal'; render(); break;
     case 'logout': signOut(); break;
     case 'email': st.email = true; st.menu = false; render(); var i = document.getElementById('alt-email'); if (i) i.focus(); break;
     case 'emailCancel': st.email = false; render(); break;
