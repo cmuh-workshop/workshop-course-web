@@ -407,6 +407,41 @@
       (flags ? '<div class="rd-row"><span class="k">要注意</span>' + flags + '</div>' : '') + fl +
       '<div class="rd-live' + (S.wcpFlash ? ' flash' : '') + '" id="rg2-live">' + live + '</div></div>';
   }
+  // 名單目前的篩選（狀態、會出席、搜尋、要注意）：畫面與匯出 CSV 共用
+  function regFilter(all, c) {
+    var q = (S.regQ || '').toLowerCase(), fs = S.regSt || '', pqNot = window.wcpPrereqNot ? window.wcpPrereqNot(c.course_id) : null;
+    var fp = window.preNeeded_(c) ? S.regPre || '' : '';
+    return all.filter(function (r) {
+      if (fs && r.status !== fs) return false;
+      if (!fs && !S.regShowCx && r.status === 'cancelled') return false;
+      if (fp && (r.status !== 'registered' || window.preSeg(r) !== fp)) return false;
+      if (S.regFlag && !rdFlagOf(r, S.regFlag, pqNot)) return false;
+      return !q || [r.name, r.emp_id, r.unit].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
+    });
+  }
+  function filterLabel() {
+    var fs = S.regSt || '', fp = S.regPre || '';
+    var t = S.regFlag ? FLAG[S.regFlag] : fp ? RD[fp][0] : fs ? (fs === 'registered' ? '正取' : window.REG_STATUS[fs] || fs) : '';
+    return t + (S.regQ ? (t ? '_' : '') + '搜尋' + S.regQ : '');
+  }
+  // 匯出 CSV：名單上看到的人（data-v="all" 為全部）
+  function regExport(allMode) {
+    var c = S.detail.course, all = S.regs || [], rows = allMode ? all : regFilter(all, c);
+    if (!rows.length) { window.toast('目前篩選沒有人可以匯出'); return; }
+    var seqOf = {}; (S.detail.sessions || []).forEach(function (x) { seqOf[x.session_id] = Number(x.seq); });
+    var cell = function (v) { v = v === null || v === undefined ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var PRE = { yes: '會出席', no: '無法出席', none: '未回覆', unsent: '尚未寄出' }, preOn = window.preNeeded_(c);
+    var head = ['報名編號', '員工代號', '姓名', '單位', '職類', '信箱', '個人信箱', '狀態'].concat(preOn ? ['出席確認'] : []).concat(['候補序號', '組別', '報名單元', '報名時間', '取消時間', '取消原因']);
+    var lines = [head.map(cell).join(',')].concat(rows.map(function (x) {
+      var seqs = (x.session_ids || []).map(function (id) { return seqOf[id]; }).filter(Boolean).sort(function (a, b) { return a - b; });
+      return [x.reg_id, x.emp_id, x.name, x.unit, x.job_category, x.email, x.alt_email, window.REG_STATUS[x.status] || x.status]
+        .concat(preOn ? [PRE[window.preSeg(x)] || ''] : [])
+        .concat([x.waitlist_no, x.group_no, seqs.length ? '第 ' + seqs.join('、') + ' 單元' : '', x.created_at, x.cancelled_at, x.cancel_reason]).map(cell).join(',');
+    }));
+    var lab = allMode ? '' : filterLabel();
+    window.downloadText(c.course_id + '_報名名單' + (lab ? '_' + lab.replace(/[\\/:*?"<>|]/g, '') : '') + '.csv', '\ufeff' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+    window.toast('已匯出 ' + rows.length + ' 筆' + (lab ? '（' + lab + '）' : ''));
+  }
   window.regTab = function () {
     if (!S.regs) return '<div class="empty">載入中…</div>';
     var c = S.detail.course, all = S.regs;
@@ -414,13 +449,7 @@
     var n = function (s) { return all.filter(function (r) { return r.status === s; }).length; };
     var q = (S.regQ || '').toLowerCase(), fs = S.regSt || '', pqNot = window.wcpPrereqNot ? window.wcpPrereqNot(c.course_id) : null;
     var preOn = window.preNeeded_(c), fp = preOn ? S.regPre || '' : '';
-    var rows = all.filter(function (r) {
-      if (fs && r.status !== fs) return false;
-      if (!fs && !S.regShowCx && r.status === 'cancelled') return false;
-      if (fp && (r.status !== 'registered' || window.preSeg(r) !== fp)) return false;
-      if (S.regFlag && !rdFlagOf(r, S.regFlag, pqNot)) return false;
-      return !q || [r.name, r.emp_id, r.unit].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
-    });
+    var rows = regFilter(all, c);
     var sel = S.regSel || {}, selRows = all.filter(function (r) { return sel[r.reg_id]; });
     var pickable = rows.filter(function (r) { return r.status !== 'cancelled'; });
     var allOn = pickable.length && pickable.every(function (r) { return sel[r.reg_id]; });
@@ -462,7 +491,7 @@
         '<h2>報名名單</h2>' +
         '<div class="row">' + (n('pending') ? '<button class="btn sm primary" data-act="regApproveAll">核准全部待審核（' + n('pending') + '）</button>' : '') +
         '<button class="btn sm" data-act="regFill" title="依全院名冊補上空白的單位、職類；信箱改為院內信箱，個人信箱保留並存">從全院名冊補齊資料</button>' +
-        '<button class="btn sm" data-act="regImport">⇪ 匯入名單</button><button class="btn sm" data-act="regAdd">＋ 手動新增</button><button class="btn sm" data-act="regExport">匯出 CSV</button></div></div>' +
+        '<button class="btn sm" data-act="regImport">⇪ 匯入名單</button><button class="btn sm" data-act="regAdd">＋ 手動新增</button><button class="btn sm" data-act="regExport" title="匯出名單上目前看到的人">匯出 CSV' + (fs || S.regPre || S.regFlag || S.regQ ? '（目前 ' + rows.length + ' 筆）' : '') + '</button></div></div>' +
       '<div class="row"><input type="text" id="reg-q" placeholder="搜尋姓名、員工代號、單位" value="' + e(S.regQ || '') + '" style="max-width:280px">' +
         // 狀態篩選：會出席（出席確認）取代待審核；真的有人待審核時才出現待審核
         '<select id="reg-st" style="max-width:140px" aria-label="依狀態篩選"><option value="">全部狀態</option>' +
@@ -1894,6 +1923,7 @@
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
     if (act === 'regStQuick') { S.regFlag = ''; return; }
+    if (act === 'regExport' && S.view === 'course' && S.regs) { ev.preventDefault(); ev.stopImmediatePropagation(); regExport(b.getAttribute('data-v') === 'all'); return; }
     if (act === 'rdDel') { ev.preventDefault(); ev.stopImmediatePropagation(); rdDel(b.getAttribute('data-id')); return; }
     if (act === 'preReply') { ev.preventDefault(); ev.stopImmediatePropagation(); preReply(b.getAttribute('data-id')); return; }
     if (['rdSeg', 'rdSt', 'rdFlag'].indexOf(act) < 0) return;

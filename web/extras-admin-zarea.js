@@ -78,7 +78,7 @@
       var imp = window.importCard();
       return tabs + undo + (imp ||
         '<div class="card ra2-add"><h2>報名資料匯入匯出</h2><p class="muted">匯入不是線上報名的名單、匯出報名資料，或從全院名冊補齊單位與信箱。只加一位請到「名單」按「＋ 手動新增」。</p><div class="row">' +
-          '<button class="btn primary" data-act="regImport">⇪ 匯入報名名單</button><button class="btn" data-act="regExport">匯出報名資料（CSV）</button>' +
+          '<button class="btn primary" data-act="regImport">⇪ 匯入報名名單</button><button class="btn" data-act="regExport" data-v="all">匯出全部報名資料（CSV）</button>' +
           '<button class="btn" data-act="regFill" title="依全院名冊補上空白的單位、職類；信箱改為院內信箱">從全院名冊補齊資料</button></div></div>');
     }
     // 名單：其他區的卡片先收起來
