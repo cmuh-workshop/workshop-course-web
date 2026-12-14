@@ -464,8 +464,11 @@
         '<button class="btn sm" data-act="regFill" title="依全院名冊補上空白的單位、職類；信箱改為院內信箱，個人信箱保留並存">從全院名冊補齊資料</button>' +
         '<button class="btn sm" data-act="regImport">⇪ 匯入名單</button><button class="btn sm" data-act="regAdd">＋ 手動新增</button><button class="btn sm" data-act="regExport">匯出 CSV</button></div></div>' +
       '<div class="row"><input type="text" id="reg-q" placeholder="搜尋姓名、員工代號、單位" value="' + e(S.regQ || '') + '" style="max-width:280px">' +
-        '<select id="reg-st" style="max-width:140px"><option value="">全部狀態</option>' + Object.keys(window.REG_STATUS).map(function (k) {
-          return '<option value="' + k + '"' + (fs === k ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
+        // 狀態篩選：會出席（出席確認）取代待審核；真的有人待審核時才出現待審核
+        '<select id="reg-st" style="max-width:140px" aria-label="依狀態篩選"><option value="">全部狀態</option>' +
+          (preOn ? '<option value="att_yes"' + (fs === 'registered' && S.regPre === 'yes' ? ' selected' : '') + '>會出席</option>' : '') +
+          Object.keys(window.REG_STATUS).filter(function (k) { return k !== 'pending' || n('pending') || fs === 'pending'; }).map(function (k) {
+          return '<option value="' + k + '"' + (fs === k && !(k === 'registered' && S.regPre) ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
         '<span class="small muted">' + rows.length + ' 筆</span>' +
         (fs || S.regPre || S.regFlag ? '<button class="btn sm" data-act="regStQuick" data-v="">✕ 清除篩選，顯示全部</button>' : '') +
         (byPool ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpByPool"' + (S.regByPool !== false ? ' checked' : '') + '>依醫師／醫事分組（依報名先後）</label>' : '') +
@@ -1879,6 +1882,13 @@
       }, window.showError);
     });
   }
+  // 名單的狀態下拉：「會出席」＝正取裡出席確認回覆會出席的人
+  window.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || t.id !== 'reg-st') return;
+    S.regFlag = '';
+    if (t.value === 'att_yes') { ev.stopImmediatePropagation(); S.regSt = 'registered'; S.regPre = 'yes'; window.renderCourse(); return; }
+    S.regPre = '';  // 其他選項交給原本的處理
+  }, true);
   // 人數分配長條的點選：色塊／標籤 → 篩選名單（再點一次取消）
   window.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
