@@ -113,9 +113,9 @@
     }
     var body = document.querySelector('.mod-body'); if (!body) return;
     var old = document.getElementById('nx2-wrap'); if (old) old.remove();
-    if (S.tab === 'overview') {  // 概況：「現在要處理」放最上面，「通知」列移到頁底
+    if (S.tab === 'overview') {  // 概況：不放「通知」列（寄開課通知、匯出給 CFD、寫通知都在 學員報名 › 寄信）
       var nc = document.getElementById('ncs'), box = nc && (nc.closest('.card') || nc);
-      if (box && box.parentNode === body && body.lastElementChild !== box) body.appendChild(box);
+      if (box && box.parentNode === body) box.remove();
       return;
     }
     var h = nxCard(S.detail.course); if (!h) return;
