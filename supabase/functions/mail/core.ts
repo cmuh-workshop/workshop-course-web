@@ -187,11 +187,38 @@ export async function prePreview(d: Deps, courseId: string, remind = false): Pro
   return render(data, links, {});
 }
 
+// 寄信頁：依課程資料組一封信（預覽、測試信共用）。edit＝只用這一次的修改；noReg＝收件人沒有報名（不放查看報名按鈕）
+const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm'];
+async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boolean; edit?: any; name?: string; noReg?: boolean }): Promise<{ data: MailData; links: any }> {
+  if (!COMPOSE_KINDS.includes(kind)) throw new MailError('不支援的信件種類', true);
+  const x = await d.db('wcp_compose_data', [cid]);
+  if (!x || !x.course) throw new MailError('找不到這門課', true);
+  const c = x.course, edit = o.edit && typeof o.edit === 'object' ? o.edit : null;
+  const data: any = { kind, name: String(o.name || '○○○').slice(0, 40), course: c, sessions: x.sessions || [], edit, waitlist_no: 3, days: 3 };
+  if (kind === 'invite') data.invite = { remind: !!o.remind, reg_close: c.reg_close_at || null, capacity: c.capacity, quota: c.quota || null };
+  if (kind === 'preconfirm') data.remind = !!o.remind;
+  if (kind === 'notice') { data.notice = { subject: String(edit?.subject || ''), body: String(edit?.nbody || '') }; data.noReg = !!o.noReg; }
+  const links: any = { ...linksFor(d, cid), ics: kind === 'reg_ok' || kind === 'reg_confirm' ? fnBase(d.env) + '/ics?sample=1' : undefined };
+  if (kind === 'preconfirm') links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
+  return { data: data as MailData, links };
+}
+export async function composePreview(d: Deps, b: any): Promise<{ subject: string; html: string }> {
+  const { data, links } = await composeData(d, String(b.course_id || '').slice(0, 40), String(b.kind || ''),
+    { remind: b.remind === true, edit: b.edit, name: String(b.name || '').slice(0, 40), noReg: b.noReg === true });
+  return render(data, links, { compose: b.editable === true });
+}
+
 // 依佇列資料組成一封信（測試信用示範資料）
 export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string; subject: string; html: string; att?: Attachment; skip?: string; replyTo?: string }> {
   // 測試信的 extra 在資料庫裡可能存成 JSON 文字（排入時以文字參數傳入），先轉回物件
   if (typeof m.extra === 'string') { try { m.extra = JSON.parse(m.extra); } catch { m.extra = {}; } }
   if (m.kind === 'test') {
+    if (m.extra?.compose && typeof m.extra.compose === 'object') {  // 寄信頁的測試信：照現在的內容（含只用這一次的修改）寄給自己
+      const cp = m.extra.compose;
+      const { data, links } = await composeData(d, String(cp.course_id || ''), String(cp.kind || ''), { remind: !!cp.remind, edit: cp.edit, name: m.to_name });
+      const r = render(data, links, { test: true });
+      return { to: m.to_email, cc: String(m.extra?.cc || ''), subject: r.subject, html: r.html };
+    }
     const k = (KINDS as readonly string[]).includes(m.extra?.test_kind) ? m.extra.test_kind : 'reg_ok';
     if (m.extra?.over && typeof m.extra.over === 'object') {
       // 寫一封通知的測試信：照承辦人正在寫的內容寄一封給自己
@@ -240,7 +267,9 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     due: m.extra?.due ? String(m.extra.due) : undefined,
     remind: m.kind === 'lec_prep' || m.kind === 'preconfirm' ? !!m.extra?.remind : undefined,
     lecMail: m.kind === 'lec_prep' ? (m.course?.lec_mail || null) : undefined,
+    edit: m.extra?.edit && typeof m.extra.edit === 'object' ? m.extra.edit : null,
   };
+  if (m.kind === 'notice' && !m.reg_id) (data as any).noReg = true;
   const withIcs = (m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder' || m.kind === 'reg_confirm') && !!m.reg_id;
   const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
   if (m.extra?.session_id) links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(m.extra.session_id);
@@ -278,6 +307,7 @@ async function composeInvite(d: Deps, m: any): Promise<{ to: string; cc: string;
     kind: 'invite', name: m.to_name, course: m.course, sessions: m.sessions || [],
     invite: { remind: !!x.remind, subject: String(x.subject || ''), msg: String(x.msg || ''), lead: String(x.lead || ''),
       reg_close: m.course.reg_close_at || null, capacity: m.course.capacity, quota: m.course.quota || null },
+    edit: x.edit && typeof x.edit === 'object' ? x.edit : null,
   };
   const { subject, html } = render(data, links);
   return { to: m.to_email, cc: '', subject, html };

@@ -69,6 +69,7 @@
     }).join('') + '</div>';
     var undo = window.wcpUndoBar ? window.wcpUndoBar(c) : '';
     if (a === 'pre') return tabs + (window.pcwPanel ? window.pcwPanel(c, all) : '');
+    if (a === 'mail' && window.wcpMailPage) return tabs + undo + window.wcpMailPage();
     if (a === 'mail') {
       return tabs + undo + '<div class="ra2-tip">' + (selRows.length ? '下方的信會寄給你在「名單」勾選的 <b>' + selRows.length + '</b> 位（' + e(selRows.slice(0, 6).map(function (r) { return r.name; }).join('、')) + (selRows.length > 6 ? ' 等' : '') + '）。'
         : '還沒有勾選收件人時，依下方卡片的設定寄送；要寄給特定幾位，先到「名單」勾選。') + '</div>' + window.noticeCard(selRows);
@@ -100,9 +101,10 @@
       // 「通知」列與「報名連結與宣傳」屬於寄信區：其他區先收起來，寄信區放在分區列下面
       var ncs = document.getElementById('ncs'), lk = null;
       document.querySelectorAll('.fold-head strong').forEach(function (x) { if (/報名連結與宣傳/.test(x.textContent)) lk = x.closest('.card') || x.parentNode.parentNode.parentNode; });
-      // 「通知」列放寄信區；「報名連結與宣傳」放資料匯入匯出區
-      var tabsEl = document.querySelector('.ra2'), ar = areaOf();
-      [[ncs && (ncs.closest('.card') || ncs), 'mail', document.querySelector('.ra2-tip')], [lk, 'add', null]].forEach(function (x) {
+      // 「報名連結與宣傳」與匯出給 CFD／CBME 放資料匯入匯出區（寄信改由寄信頁處理）
+      var tabsEl = document.querySelector('.ra2'), ar = areaOf(), ncsBox = ncs && (ncs.closest('.card') || ncs);
+      if (ncs) ncs.classList.add('in-data');
+      [[lk, 'add', null], [ncsBox, 'add', document.querySelector('.ra2-add') || lk]].forEach(function (x) {
         var n = x[0]; if (!n) return;
         if (ar !== x[1]) { n.style.display = 'none'; return; }
         n.style.display = '';
