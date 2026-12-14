@@ -19,19 +19,47 @@
   try { if (session) sessionStorage.setItem('wcp_token', 'sb'); else sessionStorage.removeItem('wcp_token'); } catch (e) { /* 無痕模式 */ }
 
   function err(code, message, details) { return { ok: false, code: code || 'INTERNAL', message: message || '系統發生錯誤，請稍後再試', details: details || undefined }; }
+  // 有時限的 fetch：逾時就中止，畫面不會一直停在「載入中」
+  function tfetch(url, opt, ms) {
+    if (typeof AbortController === 'undefined') return fetch(url, opt);
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 30000);
+    opt = Object.assign({}, opt, { signal: c.signal });
+    return fetch(url, opt).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
   function authFetch(path, body, method, token) {
     var h = { apikey: CFG.key, 'Content-Type': 'application/json' };
     if (token) h.Authorization = 'Bearer ' + token;
-    return fetch(CFG.url + '/auth/v1/' + path, { method: method || 'POST', headers: h, body: body ? JSON.stringify(body) : undefined })
+    return tfetch(CFG.url + '/auth/v1/' + path, { method: method || 'POST', headers: h, body: body ? JSON.stringify(body) : undefined }, 15000)
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw d; return d; }); });
   }
   function keep(d) { saveSession({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); }
+  // 更新登入：同一時間只送一次（多個請求共用），逾時再試一次；連線問題不會把人登出
+  var refreshing = null;
+  function refresh() {
+    if (refreshing) return refreshing;
+    var rt = session && session.refresh_token;
+    var go = function () { return authFetch('token?grant_type=refresh_token', { refresh_token: rt }); };
+    refreshing = go().catch(function (e) { if (e && e.name === 'AbortError') return go(); throw e; }).then(function (d) {
+      refreshing = null; keep(d); return d.access_token;
+    }, function (e) {
+      refreshing = null;
+      if (e && (e.name === 'AbortError' || e instanceof TypeError)) throw err('NETWORK', '連線逾時，請檢查網路後再按一次');
+      if (session && session.refresh_token !== rt) return session.access_token;  // 別的分頁已經更新過
+      saveSession(null); throw err('UNAUTHENTICATED', '登入已逾時，請重新登入');
+    });
+    return refreshing;
+  }
   function token() {
     if (!session) return Promise.reject(err('UNAUTHENTICATED', '請重新登入'));
+    try { var ls = JSON.parse(localStorage.getItem('wcp-admin') || 'null'); if (ls && ls.expires_at > session.expires_at) session = ls; } catch (e) { /* 略過 */ }
     if (session.expires_at - Date.now() > 60000) return Promise.resolve(session.access_token);
-    return authFetch('token?grant_type=refresh_token', { refresh_token: session.refresh_token })
-      .then(function (d) { keep(d); return d.access_token; }, function () { saveSession(null); throw err('UNAUTHENTICATED', '登入已逾時，請重新登入'); });
+    return refresh();
   }
+  // 頁面開著或切回來時，登入快到期就先更新，回來操作不用等
+  function warm() { if (session && session.expires_at - Date.now() < 10 * 60000 && !refreshing) refresh().catch(function () { /* 下次操作時再處理 */ }); }
+  setInterval(warm, 5 * 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') warm(); });
+  window.addEventListener('focus', warm);
   // 資料庫錯誤訊息「標題：項目一；項目二」→ 舊頁面的 {message, details}
   function dbErr(msg, status) {
     msg = String(msg || '');
@@ -51,8 +79,8 @@
   // 只讀取資料的函式：連線中斷時自動再試一次（不會重複寫入）
   var READ_ONLY = /^admin_lg_(course|courses|regs|cfd_sync_status)$|_(info|overview|preview|lookup|log|list|status|vacancies|content|get|dash|stats|summary)$|^admin_(require|me)$/;
   function once(fn, args, t) {
-    return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-      body: JSON.stringify(args || {}) });
+    return tfetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}) }, 60000);
   }
   function rpc(fn, args) {
     var ro = READ_ONLY.test(fn);
@@ -78,14 +106,17 @@
   }
   function mailFn(body) {
     return token().then(function (t) {
-      return fetch(CFG.url + '/functions/v1/mail', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body) });
+      return tfetch(CFG.url + '/functions/v1/mail', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body) }, 45000);
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (d && d.ok === false) throw err('MAIL', d.message || '寄信服務發生錯誤');
         if (!r.ok) throw err('MAIL', '寄信服務回應 ' + r.status + '，請稍後再試');
         return d;
       });
+    }, function (e) {
+      if (e && e.ok === false) throw e;
+      throw err('NETWORK', e && e.name === 'AbortError' ? '寄信服務太久沒有回應，請再按一次' : '連線不穩，請檢查網路後再按一次');
     });
   }
   window.WCP_ADMIN = { rpc: rpc, mailFn: mailFn, token: token, logout: function () { saveSession(null); }, hasSession: function () { return !!session; } };

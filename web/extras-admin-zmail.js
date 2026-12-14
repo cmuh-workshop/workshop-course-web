@@ -139,7 +139,7 @@
     var m = S.mp; m.aud = null; m.err = '';
     if (!m.group || !m.kind) { m.pv = null; rerender(); return; }
     var seq = ++audSeq;
-    rpc('admin_mail_audience', { p: payload() }).then(function (a) { if (S.mp === m && seq === audSeq) { m.aud = a; rerender(); } }, function (er) { if (S.mp === m) { m.err = er.message || ''; rerender(); } });
+    rpc('admin_mail_audience', { p: payload() }).then(function (a) { if (S.mp === m && seq === audSeq) { m.aud = a; rerender(); } }, function (er) { if (S.mp === m && seq === audSeq) { m.err = (er.message || '人數沒有算出來') + '（可以再點一次對象重試）'; rerender(); } });
     loadPv();
   }
   var pvSeq = 0;
@@ -252,7 +252,7 @@
     return '<div class="mp-pv"><div class="mp-etool">✎ 點黃色虛線的文字可以直接改．改的內容<b>只用在這一次</b><span class="sp"></span>' +
       (dirty ? '<button class="lnk" data-act="mpReset">全部還原預設</button>' : '') + '</div>' +
       '<label class="mp-subj"><span>主旨</span><input type="text" id="mp-subject" maxlength="120" value="' + e(ed.subject !== undefined ? ed.subject : (p && p.subject) || '') + '"' + (m.kind === 'notice' ? ' placeholder="自訂通知請填主旨"' : '') + '></label>' +
-      (!p || p.loading ? '<div class="mp-pv-empty">預覽載入中…</div>' : p.err ? '<div class="mp-pv-empty mp-err">' + e(p.err) + '</div>'
+      (!p || p.loading ? '<div class="mp-pv-empty">預覽載入中…</div>' : p.err ? '<div class="mp-pv-empty"><div class="mp-err">預覽沒有載入：' + e(p.err) + '</div><button class="btn sm" data-act="mpPvRetry" style="margin-top:10px">重新載入預覽</button></div>'
         : '<iframe id="mp-frame" class="mp-frame" sandbox="allow-same-origin" title="信件預覽（可直接修改）" srcdoc="' + e(p.html) + '"></iframe>') +
       '<div class="mp-fields">' + fields + ((ed.fields || []).length < 6 ? '<button class="mp-addf" data-act="mpFAdd">＋ 新增欄位</button>' : '') + '</div>' +
       '<div class="mp-hint">日期、地點、時數從課程設定帶入；每位收件人的按鈕連結由系統產生。</div></div>';
@@ -534,6 +534,7 @@
       case 'mpFX': m.edit.fields.splice(+v, 1); loadPv(); break;
       case 'mpFUp': { var f = m.edit.fields, j = +v; if (j > 0) { var t = f[j - 1]; f[j - 1] = f[j]; f[j] = t; } loadPv(); break; }
       case 'mpReset': m.edit = {}; loadPv(); break;
+      case 'mpPvRetry': loadPv(); if (!m.aud) refresh(); break;
       case 'mpTest': sendTest(); break;
       case 'mpAsk': askOpen(); break;
       case 'mpAskX': m.ask = null; askDraw(); break;
