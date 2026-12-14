@@ -70,7 +70,7 @@
         case 'waitlisted': return r.status === 'waitlisted';
         case 'att_yes': case 'att_none': case 'att_unsent': return r.status === 'registered' && window.preSeg && window.preSeg(r) === k.slice(4).replace('yes', 'yes');
         case 'prereq': return !!(pq && pq[r.reg_id]);
-        case 'no_regok': return r.status === 'registered' ? !sentKinds(r, ['reg_ok', 'promoted']) : r.status === 'waitlisted' ? !sentKinds(r, ['waitlist']) : false;
+        case 'no_regok': if (r.source === 'import') return false; return r.status === 'registered' ? !sentKinds(r, ['reg_ok', 'promoted']) : r.status === 'waitlisted' ? !sentKinds(r, ['waitlist']) : false;
         case 'picked': return !!(S.regSel && S.regSel[r.reg_id]);
       }
       return false;
@@ -171,7 +171,7 @@
       var n = segCount(s[0]);
       if ((s[0] === 'prereq' || s[0] === 'no_regok') && !n && m.segs.indexOf(s[0]) < 0) return '';
       var on = m.group === 'reg' && m.segs.indexOf(s[0]) >= 0;
-      return '<button class="mp-op' + (on ? ' on' : '') + '" data-act="mpSeg" data-v="' + s[0] + '" aria-pressed="' + on + '">' + s[1] + ' <small>' + num(n) + '</small></button>';
+      return '<button class="mp-op' + (on ? ' on' : '') + '" data-act="mpSeg" data-v="' + s[0] + '" aria-pressed="' + on + '"' + (s[0] === 'no_regok' ? ' title="線上報名、手動新增後沒有寄成功的人；匯入的名單不算（避免重複寄）"' : '') + '>' + s[1] + ' <small>' + num(n) + '</small></button>';
     }).join('');
     var reg = '<div class="mp-ops">' + segBtns + '</div>';
     // 個別寄件
