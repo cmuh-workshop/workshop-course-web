@@ -64,9 +64,8 @@
     var preOn = window.preNeeded_ && window.preNeeded_(c);
     var sel = S.regSel || {}, selRows = all.filter(function (r) { return sel[r.reg_id]; });
     var live = all.filter(function (r) { return r.status !== 'cancelled'; }).length;
-    var noneN = preOn ? all.filter(function (r) { return window.preSeg(r) === 'none'; }).length : 0;
     var tabs = '<div class="ra2" role="tablist" aria-label="學員報名">' + AREAS.map(function (x) {
-      var badge = x[0] === 'list' ? live : x[0] === 'pre' && noneN ? noneN + ' 未回覆' : x[0] === 'mail' && selRows.length ? '已勾選 ' + selRows.length : '';
+      var badge = x[0] === 'list' ? live : x[0] === 'mail' && selRows.length ? '已勾選 ' + selRows.length : '';
       return '<button role="tab" aria-selected="' + (a === x[0]) + '" class="' + (a === x[0] ? 'on' : '') + '" data-act="raSet" data-v="' + x[0] + '">' + x[1] + (badge !== '' ? '<small>' + e(badge) + '</small>' : '') + '</button>';
     }).join('') + '</div>';
     var undo = window.wcpUndoBar ? window.wcpUndoBar(c) : '';

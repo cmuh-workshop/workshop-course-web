@@ -55,6 +55,7 @@
     '.rd{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 20px;margin-bottom:12px}',
     '.rd-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-h h2{font-size:16px;margin:0}.rd-h .sp{flex:1}.rd-h .big{font-size:14px;color:var(--muted)}.rd-h .big b{font-size:24px;color:#1f5b55;margin-right:2px}',
     '.rd-all{border:1px solid transparent;background:none;border-radius:12px;padding:2px 10px;cursor:pointer;font:inherit}.rd-all:hover,.rd-all.on{border-color:#1f5b55;background:#e6f1ef}.rd-all:focus-visible{outline:3px solid #1f5b55}',
+    '.rd-sep{width:1px;align-self:stretch;background:var(--line);margin:2px 4px}',
     '.rd-pool{margin-top:12px}.rd-pool .pl{display:flex;gap:8px;align-items:baseline;font-size:13px;color:#5c4a3a;margin-bottom:4px}.rd-pool .pl b{font-size:14px;color:#201b16}',
     '.rd-bar{display:flex;height:30px;border-radius:10px;overflow:hidden;background:#f1ece4;margin-top:10px}',
     '.rd-bar button{border:0;padding:0;margin:0;cursor:pointer;color:#fff;font:600 12px/30px inherit;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:4px}',
@@ -401,8 +402,7 @@
     var stTag = c.status === 'open' ? (left ? '<span class="rg2-tag open">報名中</span>' : '<span class="rg2-tag full">已額滿</span>') : '<span class="rg2-tag" style="background:#efe9e1;color:#5c4a3a">' + e(window.STATUS[c.status] || c.status) + '</span>';
     return '<div class="rd"><div class="rd-h"><h2>報名人數分配</h2><button class="big rd-all' + (fs === 'registered' && !fp && !ff ? ' on' : '') + '" data-act="rdSt" data-v="registered" title="點一下看正取名單"><b>' + regN + '</b>/ ' + e(cap || '—') + ' 正取 ›</button>' + stTag + '<span class="sp"></span>' +
       (any ? '' : '<span class="small muted">點色塊或下方標籤，只看那群人</span>') + '</div>' +
-      main.h + '<div class="rd-leg">' + leg + '</div>' + pools +
-      '<div class="rd-row"><span class="k">其他</span>' + other + '</div>' +
+      main.h + '<div class="rd-leg">' + leg + '<span class="rd-sep" aria-hidden="true"></span>' + other + '</div>' + pools +
       (flags ? '<div class="rd-row"><span class="k">要注意</span>' + flags + '</div>' : '') + fl +
       '<div class="rd-live' + (S.wcpFlash ? ' flash' : '') + '" id="rg2-live">' + live + '</div></div>';
   }
