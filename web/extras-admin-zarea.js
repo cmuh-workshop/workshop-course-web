@@ -149,6 +149,17 @@
   var ovCard1 = window.ovCard, ovCalm1 = window.ovCalm;
   if (ovCard1) window.ovCard = function (mod, title, items, foot) { return ovCard1.call(this, mod, title, items, mod === 'reg' ? (foot || '') + evLine() : foot); };
   if (ovCalm1) window.ovCalm = function (mod, title, msg, detail, actions, foot) { return ovCalm1.call(this, mod, title, msg, detail, actions, mod === 'reg' ? (foot || '') + evLine() : foot); };
+  // 跳到要處理的地方：捲過去並閃一下，已經在同一區時也看得出按鈕有作用
+  function flash() {
+    var sels = arguments, tries = 0;
+    (function go() {
+      var el = null;
+      for (var i = 0; i < sels.length && !el; i++) el = document.querySelector(sels[i]);
+      if (!el) { if (++tries < 15) setTimeout(go, 150); return; }
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('nx2-flash'); void el.offsetWidth; el.classList.add('nx2-flash');
+    })();
+  }
   function goReg(area, after) {
     S.regArea = area; S.regEdit = null; S.regImport = null;
     if (S.tab !== 'reg') { var t = document.querySelector('[data-tab=reg]'); if (t) { t.click(); if (after) setTimeout(after, 50); return; } }
@@ -163,10 +174,10 @@
     if (['raSet', 'nxPend', 'nxNo', 'nxVac', 'nxMail', 'nxFail', 'nxPre', 'nxSeen'].indexOf(act) < 0 || !c) return;
     ev.preventDefault(); ev.stopPropagation();
     if (act === 'raSet') { S.regArea = b.getAttribute('data-v'); S.regEdit = null; S.regImport = null; window.renderCourse(); return; }
-    if (act === 'nxPend') { S.regSt = 'pending'; goReg('list'); return; }
-    if (act === 'nxFail') { S.regSt = ''; goReg('list'); return; }
-    if (act === 'nxNo') { S.regPre = 'no'; goReg('pre'); return; }
-    if (act === 'nxPre') { goReg('pre'); return; }
+    if (act === 'nxPend') { S.regSt = 'pending'; goReg('list', function () { flash('.rg2'); }); return; }
+    if (act === 'nxFail') { S.regSt = ''; goReg('list', function () { flash('.rg2'); }); return; }
+    if (act === 'nxNo') { goReg('pre', function () { flash('.pcw-list', '.pcw-rep'); }); return; }
+    if (act === 'nxPre') { goReg('pre', function () { flash('.pcw-rep'); }); return; }
     if (act === 'nxSeen') {
       A.rpc('admin_events_seen', { p_ids: (NX.ev || []).map(function (x) { return Number(x.id); }) }).then(function () { NX.ev = []; repaint(); }, window.showError);
       return;
@@ -207,6 +218,7 @@
     '.ra2 button{border:0;background:none;font:inherit;font-size:16px;font-weight:700;color:#5e5750;padding:10px 16px;border-radius:10px 10px 0 0;cursor:pointer;margin-bottom:-2px;border-bottom:3px solid transparent}' +
     '.ra2 button.on{color:#1f5b55;border-bottom-color:#1f5b55;background:#f3f7f5}.ra2 button small{margin-left:6px;font-size:13px;font-weight:700;background:#e3ece8;color:#1f5b55;border-radius:999px;padding:1px 8px}' +
     '.ov2-ev{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(0,0,0,.12);font-size:14px}.ov2-ev span{flex:1;min-width:200px}' +
+    '@keyframes nx2f{0%{box-shadow:0 0 0 0 rgba(166,90,42,.55)}100%{box-shadow:0 0 0 14px rgba(166,90,42,0)}}.nx2-flash{animation:nx2f 1s ease-out 2;border-radius:14px}' +
     '.ra2-tip{background:#f3f7f5;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:15px}.ra2-add p{margin:4px 0 12px}';
   document.head.appendChild(css);
 })();
