@@ -50,10 +50,9 @@
   }
 
   /* ---------- 學員報名四區 ---------- */
-  var AREAS = [['list', '名單'], ['pre', '出席確認'], ['mail', '寄信'], ['add', '匯入與新增']];
+  var AREAS = [['list', '名單'], ['pre', '出席確認'], ['mail', '寄信'], ['add', '資料匯入匯出']];
   function areaOf() {
-    if (S.regEdit && S.regEdit.mode === 'add') return 'add';
-    if (S.regImport) return 'add';
+    if (S.regImport) return 'add';  // 手動新增一位在「名單」區（報名名單的「＋ 手動新增」）
     if (S.regEdit) return 'list';
     return S.regArea || 'list';
   }
@@ -75,10 +74,10 @@
         : '還沒有勾選收件人時，依下方卡片的設定寄送；要寄給特定幾位，先到「名單」勾選。') + '</div>' + window.noticeCard(selRows);
     }
     if (a === 'add') {
-      var form = window.regForm(), imp = window.importCard();
-      return tabs + undo + (form || imp ? form + imp :
-        '<div class="card ra2-add"><h2>新增報名者</h2><p class="muted">從這裡加入不是線上報名的人。新增後會出現在「名單」。</p><div class="row">' +
-          '<button class="btn primary" data-act="regAdd">＋ 手動新增一位</button><button class="btn" data-act="regImport">⇪ 匯入一份名單</button>' +
+      var imp = window.importCard();
+      return tabs + undo + (imp ||
+        '<div class="card ra2-add"><h2>報名資料匯入匯出</h2><p class="muted">匯入不是線上報名的名單、匯出報名資料，或從全院名冊補齊單位與信箱。只加一位請到「名單」按「＋ 手動新增」。</p><div class="row">' +
+          '<button class="btn primary" data-act="regImport">⇪ 匯入報名名單</button><button class="btn" data-act="regExport">匯出報名資料（CSV）</button>' +
           '<button class="btn" data-act="regFill" title="依全院名冊補上空白的單位、職類；信箱改為院內信箱">從全院名冊補齊資料</button></div></div>');
     }
     // 名單：其他區的卡片先收起來
@@ -86,7 +85,7 @@
     window.importCard = function () { return ''; };
     window.noticeCard = function () { return ''; };
     window.pcwPanel = function (cc) { return window.wcpUndoBar ? window.wcpUndoBar(cc) : ''; };
-    if (!(S.regEdit && S.regEdit.mode !== 'add')) window.regForm = function () { return ''; };
+    if (!S.regEdit) window.regForm = function () { return ''; };
     var h;
     try { h = regTab0.apply(this, arguments); } finally { Object.keys(keep).forEach(function (k) { window[k] = keep[k]; }); }
     return tabs + h;
@@ -101,12 +100,13 @@
       // 「通知」列與「報名連結與宣傳」屬於寄信區：其他區先收起來，寄信區放在分區列下面
       var ncs = document.getElementById('ncs'), lk = null;
       document.querySelectorAll('.fold-head strong').forEach(function (x) { if (/報名連結與宣傳/.test(x.textContent)) lk = x.closest('.card') || x.parentNode.parentNode.parentNode; });
-      var tabsEl = document.querySelector('.ra2'), inMail = areaOf() === 'mail';
-      [ncs && (ncs.closest('.card') || ncs), lk].forEach(function (n) {
-        if (!n) return;
-        if (!inMail) { n.style.display = 'none'; return; }
+      // 「通知」列放寄信區；「報名連結與宣傳」放資料匯入匯出區
+      var tabsEl = document.querySelector('.ra2'), ar = areaOf();
+      [[ncs && (ncs.closest('.card') || ncs), 'mail', document.querySelector('.ra2-tip')], [lk, 'add', null]].forEach(function (x) {
+        var n = x[0]; if (!n) return;
+        if (ar !== x[1]) { n.style.display = 'none'; return; }
         n.style.display = '';
-        var anchor = document.querySelector('.ra2-tip') || tabsEl;
+        var anchor = x[2] || tabsEl;
         if (anchor && n.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING) anchor.insertAdjacentElement('afterend', n);
       });
     }
@@ -168,7 +168,8 @@
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act'), c = S.detail && S.detail.course;
     // 從名單的按鈕跳到對應的區（不擋原本的處理）
-    if (act === 'regAdd' || act === 'regImport') { S.regArea = 'add'; return; }
+    if (act === 'regAdd') { S.regArea = 'list'; return; }
+    if (act === 'regImport') { S.regArea = 'add'; return; }
     if (act === 'ntJump') { ev.preventDefault(); ev.stopPropagation(); goReg('mail', function () { window.scrollTo(0, 0); }); return; }
     if (['raSet', 'nxPend', 'nxNo', 'nxVac', 'nxMail', 'nxFail', 'nxPre', 'nxSeen'].indexOf(act) < 0 || !c) return;
     ev.preventDefault(); ev.stopPropagation();
