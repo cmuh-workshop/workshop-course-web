@@ -170,16 +170,14 @@
           : '<button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>取消並遞補候補</button>' +
             '') + '</div>';
     }).join('');
-    var reply = '<div class="pcw-rep"><div class="pcw-reph"><b>回覆狀況</b><span class="small muted">正取 ' + n + ' 位</span><span style="flex:1"></span>' +
-        chip('yes', 'yes', '會出席 ' + yes) + chip('none', 'none', '未回覆 ' + none) + chip('unsent', 'none', '尚未寄出 ' + unsentN) +
-        '<button class="pcw-k no" data-act="pcwCxList" title="切到名單，只看已取消的人">回覆無法出席・已取消 ' + noCx + '</button>' + '</div>' +
-      '<div class="pcw-bar"><i class="y" style="width:' + pct(yes) + '"></i></div>' +
-      (list ? '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div>' : '') +
-      '<div class="pcw-foot"><span class="pcw-sub">點上方數字會切到「名單」，只看這些人；在名單勾選未回覆的人，也能到「寄信」補寄出席確認信。</span><span style="flex:1"></span>' +
+    // 回覆人數已併到名單上方的「報名人數分配」長條；這裡只留還沒處理的無法出席（舊資料才會有）與設定按鈕
+    var reply = list ? '<div class="pcw-rep"><div class="pcw-reph"><b>回覆無法出席，還沒處理</b><span class="small muted">' + pend + ' 位</span></div>' +
+      '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div></div>' : '';
+    var foot = '<div class="pcw-foot"><span class="pcw-sub">回覆人數請看「名單」上方的報名人數分配</span><span style="flex:1"></span>' +
         (S.detail.links && S.detail.links.preconfirm ? '<button class="btn sm ghost" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') +
-        '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉出席確認</button></div></div>';
-    if (w.ask === 'off') reply += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填出席確認」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
-    return '<div class="card pcw">' + head + asks + tl + grid + pv + '</div><div class="card pcw">' + reply + '</div>';
+        '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉出席確認</button></div>';
+    if (w.ask === 'off') foot += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填出席確認」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
+    return '<div class="card pcw">' + head + asks + tl + grid + pv + foot + '</div>' + (reply ? '<div class="card pcw">' + reply + '</div>' : '');
   };
 
 

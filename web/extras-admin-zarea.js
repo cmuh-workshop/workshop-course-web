@@ -175,8 +175,8 @@
     if (act === 'raSet') { S.regArea = b.getAttribute('data-v'); S.regEdit = null; S.regImport = null; window.renderCourse(); return; }
     if (act === 'nxPend') { S.regSt = 'pending'; goReg('list', function () { flash('.rg2'); }); return; }
     if (act === 'nxFail') { S.regSt = ''; goReg('list', function () { flash('.rg2'); }); return; }
-    if (act === 'nxNo') { goReg('pre', function () { flash('.pcw-list', '.pcw-rep'); }); return; }
-    if (act === 'nxPre') { goReg('pre', function () { flash('.pcw-rep'); }); return; }
+    if (act === 'nxNo') { goReg('pre', function () { flash('.pcw-list', '.pcw'); }); return; }
+    if (act === 'nxPre') { goReg('pre', function () { flash('.pcw'); }); return; }
     if (act === 'nxSeen') {
       A.rpc('admin_events_seen', { p_ids: (NX.ev || []).map(function (x) { return Number(x.id); }) }).then(function () { NX.ev = []; repaint(); }, window.showError);
       return;
