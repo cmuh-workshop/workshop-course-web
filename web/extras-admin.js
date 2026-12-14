@@ -56,6 +56,7 @@
     '.rd-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-h h2{font-size:16px;margin:0}.rd-h .sp{flex:1}.rd-h .big{font-size:14px;color:var(--muted)}.rd-h .big b{font-size:24px;color:#1f5b55;margin-right:2px}',
     '.rd-all{border:1px solid transparent;background:none;border-radius:12px;padding:2px 10px;cursor:pointer;font:inherit}.rd-all:hover,.rd-all.on{border-color:#1f5b55;background:#e6f1ef}.rd-all:focus-visible{outline:3px solid #1f5b55}',
     '.rd-sep{width:1px;align-self:stretch;background:var(--line);margin:2px 4px}',
+    'button.pc-act{border:0;cursor:pointer;font:inherit}button.pc-act:hover{filter:brightness(.95);box-shadow:0 0 0 2px rgba(31,91,85,.25)}button.pc-act:focus-visible{outline:3px solid #1f5b55}',
     '.rd-pool{margin-top:12px}.rd-pool .pl{display:flex;gap:8px;align-items:baseline;font-size:13px;color:#5c4a3a;margin-bottom:4px}.rd-pool .pl b{font-size:14px;color:#201b16}',
     '.rd-bar{display:flex;height:30px;border-radius:10px;overflow:hidden;background:#f1ece4;margin-top:10px}',
     '.rd-bar button{border:0;padding:0;margin:0;cursor:pointer;color:#fff;font:600 12px/30px inherit;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:4px}',
@@ -1856,12 +1857,35 @@
       }, window.showError);
     });
   }
+  // 出席確認：承辦人代為回覆（學員用電話、LINE 等回覆時）
+  function preReply(id) {
+    var r = (S.regs || []).filter(function (x) { return x.reg_id === id; })[0]; if (!r) return;
+    var yes = window.preSeg(r) === 'yes';
+    var no = function () {
+      window.wcpCancelFlow([id], function (res) {
+        if (!res || !res.cancelled) return;
+        A.rpc('admin_pre_reply', { p_reg: id, p_attend: false }).then(function () { window.loadRegs ? window.loadRegs() : window.renderCourse(); }, function () { window.loadRegs && window.loadRegs(); });
+      }, '承辦人代為回覆：無法出席');
+    };
+    if (yes) {
+      window.wcpAsk({ title: '把 ' + r.name + ' 改成無法出席？', body: '依規定，回覆無法出席會<b>取消報名</b>，紀錄保留在「已取消」。下一步會出現取消確認（含候補遞補說明）。', ok: '改成無法出席…', danger: true }, no);
+      return;
+    }
+    window.wcpAsk({ title: '代 ' + r.name + ' 回覆出席確認', ok: '✓ 會出席',
+      body: '學員用電話、LINE 等方式回覆時，可以在這裡代為登記。<br>・<b>會出席</b>：登記後名單顯示「會出席」，不寄信。<br>・<b>無法出席</b>：和學員自己回覆一樣，會<b>取消報名</b>並留存紀錄；下一步會出現取消確認。',
+      alt: { label: '✕ 無法出席（取消報名）…', run: no } }, function () {
+      A.rpc('admin_pre_reply', { p_reg: id, p_attend: true }).then(function () {
+        window.toast('已登記 ' + r.name + ' 會出席'); window.loadRegs ? window.loadRegs() : window.renderCourse();
+      }, window.showError);
+    });
+  }
   // 人數分配長條的點選：色塊／標籤 → 篩選名單（再點一次取消）
   window.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
     if (act === 'regStQuick') { S.regFlag = ''; return; }
     if (act === 'rdDel') { ev.preventDefault(); ev.stopImmediatePropagation(); rdDel(b.getAttribute('data-id')); return; }
+    if (act === 'preReply') { ev.preventDefault(); ev.stopImmediatePropagation(); preReply(b.getAttribute('data-id')); return; }
     if (['rdSeg', 'rdSt', 'rdFlag'].indexOf(act) < 0) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (act === 'rdSeg') {

@@ -929,10 +929,12 @@ window.preSeg = preSeg;
 function preCell(r) {
   if (r.status !== 'registered') return '<span class="muted small">—</span>';
   var at = r.pre_at ? ' title="' + esc(r.pre_at) + ' 填寫"' : '', g = preSeg(r);
-  if (g === 'yes') return '<span class="pc-tag pc-yes"' + at + '>✓ 會出席</span>';
+  // 點標籤可以代學員回覆（學員用電話、LINE 回覆時）
+  var btn = function (cls, txt, extra) { return '<button type="button" class="pc-tag ' + cls + ' pc-act" data-act="preReply" data-id="' + esc(r.reg_id) + '"' + (extra || '') + ' title="代學員回覆出席確認">' + txt + ' ▾</button>'; };
+  if (g === 'yes') return btn('pc-yes', '✓ 會出席', at.replace(' title="', ' data-at="'));
   if (g === 'no') return '<span class="pc-tag pc-no"' + at + '>✕ 無法出席</span>';
-  if (g === 'none') return '<span class="pc-tag pc-none">未回覆</span>';
-  return '<span class="pc-tag pc-none" style="opacity:.75">尚未寄出</span>';
+  if (g === 'none') return btn('pc-none', '未回覆');
+  return btn('pc-none', '尚未寄出', ' style="opacity:.8"');
 }
 function approveAskHtml(c) {
   var a = st.apAsk; if (!a) return '';
