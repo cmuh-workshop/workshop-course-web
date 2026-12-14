@@ -107,6 +107,12 @@
     '.ncw-lists{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;padding:10px 12px;background:#faf7f2;border-radius:12px}',
     '.ncw-lists label{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}',
     '.ncw-go{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}',
+    '.ncw-aud{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ncw-aud select{max-width:420px;flex:1;min-width:240px;border-radius:12px}' +
+    '.ncw-aud.on select{border-color:#1f5b55;box-shadow:0 0 0 2px rgba(31,91,85,.15)}.ncw-audn{font-size:14px;color:#0f3f3a}.ncw-audn b{font-size:16px}' +
+    '.ncw-gl{font-size:13px;color:#6b6257;margin:10px 0 6px}.ncw-empbox{margin-top:8px;background:#fbf6ee;border-radius:12px;padding:10px 12px}' +
+    '.ncw-emps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ncw-emp{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:#e1f5ee;color:#085041;font-size:14px}' +
+    '.ncw-emp small{font-size:12px;opacity:.85}.ncw-emp.warn{background:#fff6e0;color:#7a4a00}.ncw-emp.bad{background:#fdeeee;color:#a33a3a}' +
+    '.ncw-emp button{border:0;background:rgba(0,0,0,.06);border-radius:999px;width:24px;height:24px;cursor:pointer;color:inherit}' +
     '.ncw-pv{background:#fbf6ee;border:1px solid #efe2cd;border-radius:16px;padding:12px;position:sticky;top:0}',
     '.ncw-pv .s{font-size:13px;color:#5f5243;margin:0 0 8px;word-break:break-all}.ncw-pv .s b{color:#2b2116}',
     '.ncw-pv iframe{width:100%;height:560px;border:0;border-radius:10px;background:#f7efe3}',
@@ -258,7 +264,7 @@
 
   /* ---------- 寫一封通知 ---------- */
   function ncwOpen(cid, seg) {
-    S.ncw = { course_id: cid || '', seg: seg || 'todo', lists: [], msg: '', subject: seg === 'registered' || seg === 'waitlisted' ? '上課前通知' : '', body: '', full: false, when: 'now', at: '', aud: {}, det: null, cnt: null, ask: false, busy: false };
+    S.ncw = { course_id: cid || '', seg: seg || 'todo', lists: [], msg: '', subject: seg && seg !== 'todo' && seg !== 'group' ? '上課前通知' : '', body: '', full: false, when: 'now', at: '', aud: {}, det: null, cnt: null, ask: false, busy: false, emps: [], empIn: '', empErr: '' };
     if (!S.scrLists) rpc('admin_lg_screen_lists').then(function (l) { S.scrLists = l || []; ncwRender(); }, function () { S.scrLists = []; });
     if (!S.courses && S.view === 'course') S.ncwCourses = [S.detail.course];
     ncwRender();
@@ -273,7 +279,7 @@
     Promise.all([rpc('admin_lg_course', { p_course: cid }), rpc('admin_course_mail_content', { p_course: cid }).catch(function () { return {}; })]).then(function (r) {
       if (S.ncw && S.ncw.course_id === cid) { w.det = r[0]; w.mc = r[1] || {}; ncwRender(); ncwPreview(); }
     }, window.showError);
-    ['todo', 'registered', 'waitlisted'].forEach(function (sg) {
+    ['todo', 'registered', 'waitlisted', 'att_none', 'att_unsent', 'prereq'].forEach(function (sg) {
       rpc('admin_nc_audience', { p_course: cid, p_seg: sg, p_lists: [] }).then(function (a) { if (S.ncw && S.ncw.course_id === cid) { w.aud[sg] = a; ncwRender(); } });
     });
     if (w.seg === 'group') ncwGroupCount();
@@ -286,12 +292,68 @@
       if (S.ncw && S.ncw.lists.join('|') === key) { w.aud.group = a; ncwRender(); } });
   }
   function isInvite(w) { return w.seg === 'todo' || w.seg === 'group'; }
-  function ncwCount(w) { var a = w.aud[w.seg]; return a ? a.count : null; }
+  function ncwCount(w) {
+    if (w.seg === 'emps') return (w.emps || []).filter(function (x) { return x.found && x.email; }).length;
+    var a = w.aud[w.seg]; return a ? a.count : null;
+  }
+  // 指定人員：輸入員工代號（最多 10 位），從全院名冊帶出姓名、單位、信箱與報名狀態
+  function ncwEmpAdd() {
+    var w = S.ncw, el = document.getElementById('ncw-emp'); if (!w || !w.course_id) return;
+    var raw = (el ? el.value : w.empIn).split(/[\s,，、;；]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var have = (w.emps || []).map(function (x) { return x.emp_id; });
+    var add = raw.filter(function (x, i) { return raw.indexOf(x) === i && have.indexOf(x.toUpperCase()) < 0; });
+    w.empErr = '';
+    if (!add.length) { w.empIn = ''; ncwRender(); return; }
+    if (have.length + add.length > 10) { w.empErr = '一次最多 10 位，人數更多請用「正取」或「＋群組」'; add = add.slice(0, Math.max(0, 10 - have.length)); if (!add.length) { ncwRender(); return; } }
+    rpc('admin_nc_emp_lookup', { p_course: w.course_id, p_emps: add }).then(function (rows) {
+      if (S.ncw !== w) return;
+      w.emps = (w.emps || []).concat(rows || []); w.empIn = ''; ncwRender(); ncwPreview && ncwPreview();
+    }, function (er) { w.empErr = (er && er.message) || '查詢失敗'; ncwRender(); });
+  }
   function ncwCourses() {
     var list = (S.courses || S.ncwCourses || []).filter(function (c) { return ['cancelled', 'done'].indexOf(c.status) < 0; });
     return list.slice().sort(function (a, b) { return a.course_id < b.course_id ? 1 : -1; });
   }
   function firstDate(det) { return det ? det.sessions.map(function (s) { return s.date; }).filter(String).sort()[0] || '' : ''; }
+  // 還沒報名：一個下拉選單選「課程的上課族群」或「已存的群組名單」，最後一項新增群組
+  function audSel(w, label, a) {
+    var cur = w.ng ? 'new' : w.seg === 'todo' && label ? 'todo' : w.seg === 'group' && w.lists.length === 1 ? 'L:' + w.lists[0] : '';
+    var lists = (S.scrLists || []).map(function (l) { return '<option value="L:' + e(l.name) + '"' + (cur === 'L:' + l.name ? ' selected' : '') + '>' + e(l.name) + '（名單 ' + num(l.count) + ' 人）</option>'; }).join('');
+    var on = !w.ng && (w.seg === 'todo' && label || w.seg === 'group');
+    var cnt = !on ? '' : w.seg === 'todo' ? a('todo') : w.aud.group ? num(w.aud.group.count) : w.lists.length ? '…' : '';
+    var h = '<div class="ncw-aud' + (on ? ' on' : '') + '"><select id="ncw-aud" aria-label="還沒報名的對象">' +
+      '<option value=""' + (cur ? '' : ' selected') + '>選擇對象…</option>' +
+      (label ? '<option value="todo"' + (cur === 'todo' ? ' selected' : '') + '>上課族群：' + e(label) + '</option>' : '<option value="" disabled>上課族群：這門課沒有設定</option>') +
+      (lists ? '<optgroup label="群組名單">' + lists + '</optgroup>' : '') +
+      '<option value="new"' + (cur === 'new' ? ' selected' : '') + '>＋ 新增群組…</option></select>' +
+      (cnt !== '' ? '<span class="ncw-audn">還沒報名 <b>' + cnt + '</b> 人</span>' : '') + '</div>';
+    if (w.ng) {
+      h += '<div class="ncw-empbox"><div class="small" style="margin-bottom:6px">新增群組：取名字，貼上員工代號（可用空白、逗號或換行隔開）。存好後之後寫信都能選。</div>' +
+        '<input type="text" id="ncw-ngn" maxlength="40" placeholder="群組名稱，例：113 年新進主治" value="' + e(w.ng.name || '') + '" style="margin-bottom:8px">' +
+        '<textarea id="ncw-nge" style="min-height:80px" placeholder="員工代號">' + e(w.ng.emps || '') + '</textarea>' +
+        (w.ng.err ? '<div class="small" style="color:#a33a3a;margin-top:6px">' + e(w.ng.err) + '</div>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm primary" data-act="ncwNgSave"' + (w.ng.busy ? ' disabled' : '') + '>' + (w.ng.busy ? '建立中…' : '建立群組並選用') + '</button>' +
+        '<button class="btn sm" data-act="ncwNgX">取消</button></div></div>';
+    }
+    return h;
+  }
+  function ncwNgSave() {
+    var w = S.ncw, g = w.ng; if (!g) return;
+    g.name = (document.getElementById('ncw-ngn') || {}).value || ''; g.emps = (document.getElementById('ncw-nge') || {}).value || '';
+    var name = g.name.trim(), ids = g.emps.split(/[\s,，、;；]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!name) { g.err = '請填群組名稱'; ncwRender(); return; }
+    if (!ids.length) { g.err = '請貼上員工代號'; ncwRender(); return; }
+    if ((S.scrLists || []).some(function (l) { return l.name === name; })) { g.err = '已經有同名的群組，請換個名字或直接在選單選它'; ncwRender(); return; }
+    g.busy = true; g.err = ''; ncwRender();
+    rpc('admin_lg_screen_list_import', { p_name: name, p_rows: ids.map(function (x) { return { emp_id: x, name: '' }; }), p_replace: false }).then(function (x) {
+      return rpc('admin_lg_screen_lists').then(function (l) {
+        S.scrLists = l || []; w.ng = null; w.lists = [x.name || name];
+        if (window.toast) window.toast('已建立群組「' + (x.name || name) + '」' + x.rows + ' 人' + (x.skipped ? '，略過 ' + x.skipped + ' 筆格式不對的代號' : ''), 5000);
+        segTo('group');
+      });
+    }, function (er) { g.busy = false; g.err = (er && er.message) || '建立失敗'; ncwRender(); });
+  }
+  function segTo(v) { var b = document.createElement('button'); b.setAttribute('data-act', 'ncwSeg'); b.setAttribute('data-v', v); b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }
   function ncwHtml() {
     var w = S.ncw, det = w.det, c = det && det.course, inv = isInvite(w);
     var a = function (sg) { var x = w.aud[sg]; return x ? num(x.count) : '…'; };
@@ -302,15 +364,27 @@
     var label = (w.aud.todo && w.aud.todo.label) || '';
     var lists = (S.scrLists || []).map(function (l) {
       return '<label><input type="checkbox" class="ncw-l" value="' + e(l.name) + '"' + (w.lists.indexOf(l.name) >= 0 ? ' checked' : '') + '>' + e(l.name) + ' <span class="muted">' + num(l.count) + '</span></label>'; }).join('');
-    var s2 = '<div class="ncw-step"><b><span class="nc-no">2</span>寄給誰？</b><div class="ncw-ops">' +
-      '<button class="ncw-op' + (w.seg === 'todo' ? ' on' : '') + '" data-act="ncwSeg" data-v="todo"' + (label ? '' : ' disabled title="這門課沒有設定上課族群（限定名單或醫師／醫事分流），可改用＋群組"') + '>' +
-        (label ? e(label.length > 16 ? '上課族群' : label) : '上課族群') + '・還沒報名 <small>' + (label ? a('todo') : '未設定') + '</small></button>' +
-      '<button class="ncw-op' + (w.seg === 'registered' ? ' on' : '') + '" data-act="ncwSeg" data-v="registered">正取 <small>' + a('registered') + '</small></button>' +
-      '<button class="ncw-op' + (w.seg === 'waitlisted' ? ' on' : '') + '" data-act="ncwSeg" data-v="waitlisted">候補 <small>' + a('waitlisted') + '</small></button>' +
-      '<button class="ncw-op" disabled title="等認證系統提供線上課程（course125）學習狀態後開放">線上課程未通過 <small>待 API</small></button>' +
-      '<button class="ncw-op' + (w.seg === 'group' ? ' on' : '') + '" data-act="ncwSeg" data-v="group">＋ 群組' + (w.seg === 'group' && w.aud.group ? ' <small>' + num(w.aud.group.count) + '</small>' : '') + '</button></div>' +
-      (w.seg === 'group' ? '<div class="ncw-lists">' + (lists || '<span class="muted">還沒有名單，可到課程的「報名資格」上傳</span>') + '</div>' : '') +
-      '<div class="ncw-hint">選了對象自動換範本：還沒報名 → ' + (remind ? '<b>報名提醒</b>（已寄過開課通知 ' + num(w.aud.todo.invited) + ' 人）' : '開課通知') + '；正取／候補 → 課前通知。' +
+    var op = function (sg, text, cnt, extra) { return '<button class="ncw-op' + (w.seg === sg ? ' on' : '') + '" data-act="ncwSeg" data-v="' + sg + '"' + (extra || '') + '>' + text + (cnt !== '' ? ' <small>' + cnt + '</small>' : '') + '</button>'; };
+    var preOn = !!(det && det.course && det.course.preconfirm_on) || (w.aud.att_none && (w.aud.att_none.count || w.aud.att_unsent && w.aud.att_unsent.count));
+    var empChips = (w.emps || []).map(function (x, i) {
+      var bad = !x.found || !x.email, reg = x.reg && x.reg.status;
+      var note = !x.found ? '名冊查不到，不會寄' : !x.email ? '沒有信箱，不會寄' : reg ? (reg === 'registered' ? '已是正取' : reg === 'waitlisted' ? '候補中' : '已報名') + '，會收到這封' : (x.unit || '') + '・有信箱';
+      return '<span class="ncw-emp' + (bad ? ' bad' : reg ? ' warn' : '') + '">' + e(x.emp_id) + ' ' + e(x.name || '') + ' <small>' + e(note) + '</small>' +
+        '<button type="button" data-act="ncwEmpX" data-v="' + i + '" aria-label="移除 ' + e(x.emp_id) + '">✕</button></span>';
+    }).join('');
+    var s2 = '<div class="ncw-step"><b><span class="nc-no">2</span>寄給誰？</b>' +
+      '<div class="ncw-gl">還沒報名（開課通知・報名提醒）</div>' + audSel(w, label, a) +
+      '<div class="ncw-gl">已報名</div><div class="ncw-ops">' +
+        op('registered', '正取', a('registered')) +
+        (preOn ? op('att_none', '出席確認未回覆', a('att_none')) + op('att_unsent', '出席確認尚未寄出', a('att_unsent')) : '') +
+        (w.aud.prereq && w.aud.prereq.count ? op('prereq', '線上課程未完成', a('prereq')) : '') +
+        op('waitlisted', '候補', a('waitlisted')) + '</div>' +
+      '<div class="ncw-gl">指定人員（個別寄件，最多 10 位）</div><div class="ncw-ops">' + op('emps', '輸入員工代號', w.seg === 'emps' ? ncwCount(w) + ' 位' : '') + '</div>' +
+      (w.seg === 'emps' ? '<div class="ncw-empbox"><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="ncw-emp" placeholder="輸入員工代號，可用空白、逗號或換行隔開" value="' + e(w.empIn) + '" style="flex:1;min-width:220px">' +
+          '<button class="btn sm" data-act="ncwEmpAdd">帶入</button></div>' +
+          (w.empErr ? '<div class="small" style="color:#a33a3a;margin-top:6px">' + e(w.empErr) + '</div>' : '') +
+          (empChips ? '<div class="ncw-emps">' + empChips + '</div>' : '<div class="small muted" style="margin-top:6px">帶入後會顯示姓名、單位與有沒有信箱；名冊查不到或沒有信箱的人不會寄。</div>') + '</div>' : '') +
+      '<div class="ncw-hint">選了對象自動換範本：還沒報名 → ' + (remind ? '<b>報名提醒</b>（已寄過開課通知 ' + num(w.aud.todo.invited) + ' 人）' : '開課通知') + '；已報名、指定人員 → 課前通知（可自訂主旨與內文）。' +
       (inv ? '正取、不符合報名資格、名冊沒有信箱的人會自動略過。' : '') + '</div></div>';
     var s3 = '<div class="ncw-step"><b><span class="nc-no">3</span>' + (inv ? '想補充的話（可空白）' : '主旨與內容') + '</b>' +
       (!inv ? '<input type="text" id="ncw-sub" maxlength="80" placeholder="主旨，例：上課前通知、教室異動" value="' + e(w.subject) + '" style="margin-bottom:8px">' : '') +
@@ -403,6 +477,15 @@
         clearTimeout(t); t = setTimeout(ncwPreview, 450);
       };
     });
+    var au = document.getElementById('ncw-aud');
+    if (au) au.onchange = function () {
+      var v = au.value;
+      if (v === 'new') { w.ng = { name: '', emps: '' }; ncwRender(); var n = document.getElementById('ncw-ngn'); if (n) n.focus(); return; }
+      w.ng = null;
+      if (v === 'todo') segTo('todo');
+      else if (v.indexOf('L:') === 0) { w.lists = [v.slice(2)]; segTo('group'); }
+      else ncwRender();
+    };
     [].forEach.call(document.querySelectorAll('.ncw-l'), function (b) {
       b.onchange = function () { w.lists = [].filter.call(document.querySelectorAll('.ncw-l'), function (x) { return x.checked; }).map(function (x) { return x.value; }); ncwGroupCount(); };
     });
@@ -452,7 +535,7 @@
   function ncwSend() {
     var w = S.ncw; if (!w || w.busy) return;
     var inv = isInvite(w);
-    var p = { course_id: w.course_id, seg: w.seg, lists: w.seg === 'group' ? w.lists : [], msg: w.full ? '' : w.msg, subject: w.subject, body: w.full ? w.body : '' };
+    var p = { course_id: w.course_id, seg: w.seg, lists: w.seg === 'group' ? w.lists : w.seg === 'emps' ? (w.emps || []).filter(function (x) { return x.found && x.email; }).map(function (x) { return x.emp_id; }) : [], msg: w.full ? '' : w.msg, subject: w.subject, body: w.full ? w.body : '' };
     if (!inv && !w.full) p.body = '';
     if (w.when === 'at' && w.at) p.at = new Date(w.at).toISOString();
     w.busy = true; ncwRender();
@@ -634,7 +717,7 @@
         if (isInvite(w) !== (v === 'todo' || v === 'group')) { w.full = false; w.body = ''; w.subject = ''; }  // 換範本：全文重來
         w.seg = v; w.ask = false;
         if (v === 'group') ncwGroupCount();
-        if ((v === 'registered' || v === 'waitlisted') && !w.subject) w.subject = '上課前通知';
+        if (v !== 'todo' && v !== 'group' && !w.subject) w.subject = '上課前通知';
         ncwRender(); ncwPreview(); break;
       case 'ncwFull':
         w.full = !w.full;
@@ -646,6 +729,10 @@
         ncwRender(); break;
       case 'ncwAsk': w.ask = v === '1'; ncwRender(); break;
       case 'ncwSend': ncwSend(); break;
+      case 'ncwEmpAdd': ncwEmpAdd(); break;
+      case 'ncwNgSave': ncwNgSave(); break;
+      case 'ncwNgX': w.ng = null; ncwRender(); break;
+      case 'ncwEmpX': { var wx = S.ncw; wx.emps.splice(Number(v), 1); wx.empErr = ''; ncwRender(); break; }
       case 'ncwTest': ncwTest(); break;
       case 'ncwCcEdit': w.ccEdit = true; ncwRender(); var ci = $('ncw-cc'); if (ci) ci.focus(); break;
       case 'ncwCcCancel': w.ccEdit = false; ncwRender(); break;

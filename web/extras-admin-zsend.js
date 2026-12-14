@@ -44,6 +44,12 @@
       var nw = S.ncw; if (!nw) return;
       opt = { title: '寄出這封通知？', body: (nw.when === 'at' && nw.at ? '會在 ' + e(nw.at.replace('T', ' ')) + ' 開始寄。' : '') + '一人一封，寄送中可在通知中心暫停。收件人數以面板上「寄給 N 人」為準。', ok: '確定寄出',
         preview: function () { return nw.pvHtml ? Promise.resolve({ html: nw.pvHtml, subject: nw.pvSub }) : Promise.reject({ message: '預覽還在載入，請稍候再按一次' }); } };
+      if (nw.seg === 'emps') {  // 指定人員：確認框列出實際會收到的人
+        var ok = (nw.emps || []).filter(function (x) { return x.found && x.email; });
+        if (!ok.length) { window.showError && window.showError({ message: '指定人員裡沒有可寄的人（名冊查不到或沒有信箱）' }); ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+        opt.title = '寄出這封通知給 ' + ok.length + ' 位指定人員？';
+        opt.names = ok.map(function (x) { return x.emp_id + ' ' + (x.name || ''); }); opt.namesLabel = '收件人';
+      }
       run = function () { nw.ask = true; fire('ncwSend'); };
     }
     if (!opt) return;

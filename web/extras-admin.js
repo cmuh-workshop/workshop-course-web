@@ -51,6 +51,22 @@
     '.rg2-k{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 18px;cursor:pointer;text-align:left;font:inherit}',
     '.rg2-k.on{border-color:#8a4d00;box-shadow:0 0 0 2px #faeeda}.rg2-k .l{font-size:13px;color:var(--muted)}.rg2-k b{display:block;font-size:26px;margin-top:6px}.rg2-k b small{font-size:13px;font-weight:500;margin-left:2px}',
     '@media(max-width:860px){.rg2-top{grid-template-columns:1fr 1fr}.rg2-now{grid-column:1/-1}}',
+    // 人數分配長條（人群定義 12/14）
+    '.rd{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 20px;margin-bottom:12px}',
+    '.rd-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-h h2{font-size:16px;margin:0}.rd-h .sp{flex:1}.rd-h .big{font-size:14px;color:var(--muted)}.rd-h .big b{font-size:24px;color:#1f5b55;margin-right:2px}',
+    '.rd-pool{margin-top:12px}.rd-pool .pl{display:flex;gap:8px;align-items:baseline;font-size:13px;color:#5c4a3a;margin-bottom:4px}.rd-pool .pl b{font-size:14px;color:#201b16}',
+    '.rd-bar{display:flex;height:30px;border-radius:10px;overflow:hidden;background:#f1ece4;margin-top:10px}',
+    '.rd-bar button{border:0;padding:0;margin:0;cursor:pointer;color:#fff;font:600 12px/30px inherit;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:4px}',
+    '.rd-bar button:focus-visible{outline:3px solid #201b16;outline-offset:-3px}.rd-bar .vac{background:repeating-linear-gradient(135deg,#f1ece4 0 6px,#e8e0d4 6px 12px);color:#6b6257;cursor:default}',
+    '.rd-bar.dim button:not(.on):not(.vac){opacity:.35}',
+    '.rd-leg{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}',
+    '.rd-c{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer;color:#201b16}',
+    '.rd-c i{width:10px;height:10px;border-radius:3px;display:inline-block}.rd-c b{font-weight:700}.rd-c.on{border-color:#1f5b55;background:#e6f1ef;box-shadow:0 0 0 2px rgba(31,91,85,.15)}',
+    '.rd-c.st{cursor:default}.rd-c.warn{background:#fff6e0;border-color:#f0d9a8;color:#7a4a00}.rd-c.bad{background:#fdeeee;border-color:#f3c9c9;color:#a33a3a}',
+    '.rd-c:focus-visible{outline:3px solid #1f5b55;outline-offset:1px}',
+    '.rd-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}.rd-row>span.k{min-width:44px}',
+    '.rd-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;background:#e6f1ef;color:#0f3f3a;font-size:14px}.rd-f .sp{flex:1}',
+    '.rd-live{font-size:12px;color:#27500a;margin-top:8px;font-weight:600}.rd-live.flash{animation:rg2f 1.6s ease}',
     '.rg2 td{padding-top:12px;padding-bottom:12px;vertical-align:middle}.rg2 tbody tr{height:68px}',
     '.rg2 .who b{display:block;font-size:15px;color:#201b16}.rg2 .who span{display:block;font-size:12px;color:#8a7f74;margin-top:2px}',
     '.rg2 .uj b{display:block;font-weight:500}.rg2 .uj span{display:block;font-size:12px;color:#8a7f74}',
@@ -315,17 +331,91 @@
       '<div class="rg2-left"><span>👥 尚餘 ' + left + ' 個名額</span>' + stTag + '</div>' +
       '<div class="rg2-live' + (S.wcpFlash ? ' flash' : '') + '" id="rg2-live">' + live + '</div></div>';
   }
+  // 人數分配長條：正取依出席確認分段（會出席／未回覆／尚未寄出）＋空位；下面是候補、已取消與需要注意的人；點了就篩選名單
+  var RD = { yes: ['會出席', '#2f7d5b'], no: ['回覆無法出席', '#b3261e'], none: ['未回覆', '#c98a1b'], unsent: ['尚未寄出', '#8a99a6'], reg: ['正取', '#1f5b55'] };
+  var FLAG = { noemail: '沒有信箱', failed: '寄信失敗', prereq: '線上課程未完成' };
+  function rdFlagOf(r, k, pq) {
+    if (k === 'noemail') return r.status !== 'cancelled' && !r.email && !r.alt_email;
+    if (k === 'failed') return r.status !== 'cancelled' && (r.mails || []).some(function (m) { return m.status === 'failed'; });
+    if (k === 'prereq') return !!(pq && pq[r.reg_id]);
+    return false;
+  }
+  window.wcpRdFlag = rdFlagOf;
+  function distCard(c, all, preOn) {
+    var fs = S.regSt || '', fp = preOn ? S.regPre || '' : '', ff = S.regFlag || '', pq = window.wcpPrereqNot ? window.wcpPrereqNot(c.course_id) : null;
+    var segOf = function (r) { if (r.status !== 'registered') return ''; if (!preOn) return 'reg'; var g = window.preSeg(r); return g === 'no' || g === 'yes' || g === 'none' || g === 'unsent' ? g : 'unsent'; };
+    var keys = preOn ? ['yes', 'no', 'none', 'unsent'] : ['reg'];
+    var quota = c.audience_rule && c.audience_rule.quota;
+    var poolOf = function (job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; };
+    var any = !!(fs || fp || ff), regN = all.filter(function (r) { return r.status === 'registered'; }).length, cap = Number(c.capacity) || 0;
+    var curSeg = fp ? fp : (fs === 'registered' && !preOn ? 'reg' : '');
+    var bar = function (list, capN) {
+      var cnt = {}; keys.forEach(function (k) { cnt[k] = 0; });
+      list.forEach(function (r) { var g = segOf(r); if (g) cnt[g]++; });
+      var used = keys.reduce(function (t, k) { return t + cnt[k]; }, 0), tot = Math.max(capN, used) || 1, vac = Math.max(0, capN - used);
+      var h = '<div class="rd-bar' + (curSeg ? ' dim' : '') + '" role="group" aria-label="名額分配">' + keys.filter(function (k) { return cnt[k]; }).map(function (k) {
+        var w = cnt[k] * 100 / tot;
+        return '<button class="' + (curSeg === k ? 'on' : '') + '" style="width:' + w + '%;background:' + RD[k][1] + '" data-act="rdSeg" data-v="' + k + '" title="' + RD[k][0] + ' ' + cnt[k] + ' 位，點一下只看這群">' + (w > 9 ? RD[k][0] + ' ' + cnt[k] : w > 3 ? cnt[k] : '') + '</button>';
+      }).join('') + (vac ? '<button class="vac" style="width:' + (vac * 100 / tot) + '%" tabindex="-1" title="空位 ' + vac + '">' + (vac * 100 / tot > 9 ? '空位 ' + vac : '') + '</button>' : '') + '</div>';
+      return { h: h, cnt: cnt, used: used, vac: vac };
+    };
+    var main = bar(all, cap), pools = '';
+    if (quota) {
+      pools = [['doctor', '醫師'], ['medical', '醫事']].map(function (g) {
+        var part = all.filter(function (r) { return poolOf(r.job_category) === g[0]; }), qc = Number(quota[g[0]]) || 0, b = bar(part, qc);
+        var wl = part.filter(function (r) { return r.status === 'waitlisted'; }).length;
+        var paused = ((c.audience_rule && c.audience_rule.paused) || []).indexOf(g[0]) >= 0;
+        return '<div class="rd-pool"><div class="pl"><b>' + g[1] + '</b>正取 ' + b.used + ' / 名額 ' + qc + (b.vac ? '・空位 ' + b.vac : '・已滿') + (wl ? '・候補 ' + wl : '') + (paused ? '・⏸ 暫停受理' : '') + '</div>' + b.h.replace('rd-bar', 'rd-bar sm') + '</div>';
+      }).join('');
+    }
+    var chip = function (k, label, color, n, act, on, cls) {
+      return '<button class="rd-c' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-v="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (color ? '<i style="background:' + color + '"></i>' : '') + label + ' <b>' + n + '</b></button>';
+    };
+    var leg = keys.filter(function (k) { return k !== 'no' || main.cnt.no; }).map(function (k) { return chip(k, RD[k][0], RD[k][1], main.cnt[k], 'rdSeg', curSeg === k); }).join('') +
+      (main.vac ? '<span class="rd-c st"><i style="background:#e8e0d4"></i>空位 <b>' + main.vac + '</b></span>' : '');
+    var n = function (st) { return all.filter(function (r) { return r.status === st; }).length; };
+    var other = chip('waitlisted', '候補', '', n('waitlisted'), 'rdSt', fs === 'waitlisted') + chip('cancelled', '已取消', '', n('cancelled'), 'rdSt', fs === 'cancelled') +
+      (n('pending') ? chip('pending', '待審核', '', n('pending'), 'rdSt', fs === 'pending', 'warn') : '');
+    var flags = Object.keys(FLAG).map(function (k) {
+      var m = all.filter(function (r) { return rdFlagOf(r, k, pq); }).length;
+      return m ? chip(k, FLAG[k], '', m, 'rdFlag', ff === k, k === 'prereq' ? 'warn' : 'bad') : '';
+    }).join('');
+    // 篩選列：目前只看哪一群，可直接寄信
+    var fl = '';
+    if (any) {
+      var label = ff ? FLAG[ff] : fp ? RD[fp][0] : fs === 'registered' ? '正取' : (window.REG_STATUS[fs] || fs);
+      var who = all.filter(function (r) { return ff ? rdFlagOf(r, ff, pq) : fp ? segOf(r) === fp : r.status === fs; });
+      var seg = ff === 'prereq' ? 'prereq' : ff ? '' : fp === 'none' ? 'att_none' : fp === 'unsent' ? 'att_unsent' : fp === 'yes' ? 'att_yes' : fs === 'registered' ? 'registered' : fs === 'waitlisted' ? 'waitlisted' : '';
+      var sendable = who.filter(function (r) { return r.email; }).length;
+      fl = '<div class="rd-f" role="status">目前只看：<b>' + e(label) + ' ' + who.length + ' 位</b><span class="sp"></span>' +
+        (fp === 'none' || fp === 'unsent' ? '<button class="btn sm" data-act="nxPre">' + (fp === 'none' ? '補寄出席確認信' : '寄出席確認信') + '</button>' : '') +
+        (seg && sendable ? '<button class="btn sm primary" data-act="ncWrite" data-c="' + e(c.course_id) + '" data-s="' + seg + '">寄信給這 ' + sendable + ' 位</button>' : '') +
+        (ff === 'noemail' ? '<button class="btn sm" data-act="regFill">從全院名冊補信箱</button>' : '') +
+        '<button class="btn sm" data-act="regStQuick" data-v="">顯示全部</button></div>';
+    }
+    var last = all.filter(function (r) { return r.status !== 'cancelled'; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
+    var live = S.wcpNew ? '↻ 即時更新・剛有新報名（' + e(S.wcpNew.name) + '，' + ago(S.wcpNew.at) + '）' : '↻ 即時更新・' + (last ? '最近一筆報名 ' + e(ago(last.created_at)) : '尚無報名');
+    var left = Math.max(0, cap - regN);
+    var stTag = c.status === 'open' ? (left ? '<span class="rg2-tag open">報名中</span>' : '<span class="rg2-tag full">已額滿</span>') : '<span class="rg2-tag" style="background:#efe9e1;color:#5c4a3a">' + e(window.STATUS[c.status] || c.status) + '</span>';
+    return '<div class="rd"><div class="rd-h"><h2>報名人數分配</h2><span class="big"><b>' + regN + '</b>/ ' + e(cap || '—') + ' 正取</span>' + stTag + '<span class="sp"></span>' +
+      (any ? '' : '<span class="small muted">點色塊或下方標籤，只看那群人</span>') + '</div>' +
+      main.h + '<div class="rd-leg">' + leg + '</div>' + pools +
+      '<div class="rd-row"><span class="k">其他</span>' + other + '</div>' +
+      (flags ? '<div class="rd-row"><span class="k">要注意</span>' + flags + '</div>' : '') + fl +
+      '<div class="rd-live' + (S.wcpFlash ? ' flash' : '') + '" id="rg2-live">' + live + '</div></div>';
+  }
   window.regTab = function () {
     if (!S.regs) return '<div class="empty">載入中…</div>';
     var c = S.detail.course, all = S.regs;
     var showGroup = c.grouping_on === true, showUnit = S.detail.sessions.length > 1;
     var n = function (s) { return all.filter(function (r) { return r.status === s; }).length; };
-    var q = (S.regQ || '').toLowerCase(), fs = S.regSt || '';
+    var q = (S.regQ || '').toLowerCase(), fs = S.regSt || '', pqNot = window.wcpPrereqNot ? window.wcpPrereqNot(c.course_id) : null;
     var preOn = window.preNeeded_(c), fp = preOn ? S.regPre || '' : '';
     var rows = all.filter(function (r) {
       if (fs && r.status !== fs) return false;
       if (!fs && !S.regShowCx && r.status === 'cancelled') return false;
       if (fp && (r.status !== 'registered' || window.preSeg(r) !== fp)) return false;
+      if (S.regFlag && !rdFlagOf(r, S.regFlag, pqNot)) return false;
       return !q || [r.name, r.emp_id, r.unit].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
     });
     var sel = S.regSel || {}, selRows = all.filter(function (r) { return sel[r.reg_id]; });
@@ -363,7 +453,7 @@
       }).join('');
     };
     return window.regForm() + window.importCard() +
-      '<div class="rg2-top">' + nowCard(c, all) + kp('待審核', n('pending'), 'pending') + kp('候補', n('waitlisted'), 'waitlisted') + kp('已取消', n('cancelled'), 'cancelled') + '</div>' +
+      distCard(c, all, preOn) +
       (window.pcwPanel ? window.pcwPanel(c, all) : preOn ? '<div class="card stack"><div class="row" style="justify-content:space-between"><h2>出席確認</h2>' + (S.detail.links.preconfirm ? '<button class="btn sm" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') + '</div>' + window.preStrip(all, preOn) + '</div>' : '') +
       '<div class="card stack"><div class="row" style="justify-content:space-between">' +
         '<h2>報名名單</h2>' +
@@ -374,7 +464,7 @@
         '<select id="reg-st" style="max-width:140px"><option value="">全部狀態</option>' + Object.keys(window.REG_STATUS).map(function (k) {
           return '<option value="' + k + '"' + (fs === k ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
         '<span class="small muted">' + rows.length + ' 筆</span>' +
-        (fs || S.regPre ? '<button class="btn sm" data-act="regStQuick" data-v="">✕ 清除篩選，顯示全部</button>' : '') +
+        (fs || S.regPre || S.regFlag ? '<button class="btn sm" data-act="regStQuick" data-v="">✕ 清除篩選，顯示全部</button>' : '') +
         (byPool ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpByPool"' + (S.regByPool !== false ? ' checked' : '') + '>依醫師／醫事分組（依報名先後）</label>' : '') +
         (!fs && n('cancelled') ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpShowCx"' + (S.regShowCx ? ' checked' : '') + '>顯示已取消（' + n('cancelled') + '）</label>' : '') +
         '</div>' + bar +
@@ -1162,9 +1252,10 @@
       return '<div><div class="l">' + label + '名額</div><b>' + t + '</b> / ' + cap + '<div class="bar"><i style="width:' + pct + '%"></i></div><div class="s">尚餘 ' + Math.max(0, cap - t) + '．候補 ' + cnt[p].w + '</div></div>';
     };
     var un = cnt[''].t + cnt[''].w;
-    var strip = '<div class="rg2-quota">' + box('醫師', 'doctor') + box('醫事', 'medical') +
+    void box;  // 醫師／醫事名額已併入「報名人數分配」長條，這裡只留未分類提醒
+    var strip = '<div class="rg2-quota">' +
       (un ? '<div class="warn"><div class="l">未分類</div><b>' + un + '</b> 人<div class="s">名冊判斷不出職類；請點該筆「修改」選好職類再核准</div></div>' : '') + '</div>';
-    return h.replace('<div class="rg2-top">', strip + '<div class="rg2-top">');
+    return un ? h.replace('<div class="rd">', strip + '<div class="rd">') : h;
   };
   // 手動新增：此人在排除名單上（或不符職類）先提醒，再按一次才加入
   var scrAdd0 = API.api_addReg;
@@ -1746,4 +1837,19 @@
   } else if (/access_token=|type=recovery|error=/.test(h)) {
     location.replace('admin-new.html' + location.search + h); // 帳號確認、重設密碼信的連結交給新版頁面處理
   }
+  // 人數分配長條的點選：色塊／標籤 → 篩選名單（再點一次取消）
+  window.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
+    var act = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
+    if (act === 'regStQuick') { S.regFlag = ''; return; }
+    if (['rdSeg', 'rdSt', 'rdFlag'].indexOf(act) < 0) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (act === 'rdSeg') {
+      if (v === 'reg') { var on = S.regSt === 'registered' && !S.regPre; S.regSt = on ? '' : 'registered'; S.regPre = ''; }
+      else { var on2 = S.regPre === v; S.regPre = on2 ? '' : v; S.regSt = on2 ? '' : 'registered'; }
+      S.regFlag = '';
+    } else if (act === 'rdSt') { S.regSt = S.regSt === v && !S.regFlag ? '' : v; S.regPre = ''; S.regFlag = ''; }
+    else { S.regFlag = S.regFlag === v ? '' : v; S.regSt = ''; S.regPre = ''; }
+    var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y);
+  }, true);
 })();

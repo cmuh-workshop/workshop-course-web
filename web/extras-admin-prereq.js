@@ -10,6 +10,13 @@
   function e(s) { return window.esc(s); }
   var P = { cid: '', info: null, busy: false, parsed: null, text: '', open: false, err: '' };
 
+  // 給人數分配長條用：已比對過時，回傳「正取未完成線上課程」的 reg_id 對照；沒比對過回傳 null
+  window.wcpPrereqNot = function (cid) {
+    var I = P.info; if (!I || P.cid !== cid || !I.checked_at || !(I.cfg || {}).on) return null;
+    var st = {}, out = {}; (I.items || []).forEach(function (x) { st[x.reg_id] = x; });
+    (S.regs || []).forEach(function (r) { if ((r.status === 'registered' || r.status === 'pending') && !(st[r.reg_id] && st[r.reg_id].done)) out[r.reg_id] = 1; });
+    return out;
+  };
   function load(cid) {
     P.cid = cid; P.info = null; P.parsed = null; P.text = ''; P.err = '';
     A.rpc('admin_prereq_info', { p_course: cid }).then(function (r) { if (P.cid === cid) { P.info = r; window.renderCourse(); } }, function () { /* 舊版資料庫：不顯示 */ });
