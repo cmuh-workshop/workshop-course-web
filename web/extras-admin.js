@@ -54,6 +54,7 @@
     // 人數分配長條（人群定義 12/14）
     '.rd{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 20px;margin-bottom:12px}',
     '.rd-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-h h2{font-size:16px;margin:0}.rd-h .sp{flex:1}.rd-h .big{font-size:14px;color:var(--muted)}.rd-h .big b{font-size:24px;color:#1f5b55;margin-right:2px}',
+    '.rd-all{border:1px solid transparent;background:none;border-radius:12px;padding:2px 10px;cursor:pointer;font:inherit}.rd-all:hover,.rd-all.on{border-color:#1f5b55;background:#e6f1ef}.rd-all:focus-visible{outline:3px solid #1f5b55}',
     '.rd-pool{margin-top:12px}.rd-pool .pl{display:flex;gap:8px;align-items:baseline;font-size:13px;color:#5c4a3a;margin-bottom:4px}.rd-pool .pl b{font-size:14px;color:#201b16}',
     '.rd-bar{display:flex;height:30px;border-radius:10px;overflow:hidden;background:#f1ece4;margin-top:10px}',
     '.rd-bar button{border:0;padding:0;margin:0;cursor:pointer;color:#fff;font:600 12px/30px inherit;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:4px}',
@@ -391,13 +392,14 @@
         (fp === 'none' || fp === 'unsent' ? '<button class="btn sm" data-act="nxPre">' + (fp === 'none' ? '補寄出席確認信' : '寄出席確認信') + '</button>' : '') +
         (seg && sendable ? '<button class="btn sm primary" data-act="ncWrite" data-c="' + e(c.course_id) + '" data-s="' + seg + '">寄信給這 ' + sendable + ' 位</button>' : '') +
         (ff === 'noemail' ? '<button class="btn sm" data-act="regFill">從全院名冊補信箱</button>' : '') +
+        (fs === 'cancelled' && who.length ? '<button class="btn sm danger" data-act="rdDel" data-id="*">刪除這 ' + who.length + ' 筆已取消紀錄</button>' : '') +
         '<button class="btn sm" data-act="regStQuick" data-v="">顯示全部</button></div>';
     }
     var last = all.filter(function (r) { return r.status !== 'cancelled'; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
     var live = S.wcpNew ? '↻ 即時更新・剛有新報名（' + e(S.wcpNew.name) + '，' + ago(S.wcpNew.at) + '）' : '↻ 即時更新・' + (last ? '最近一筆報名 ' + e(ago(last.created_at)) : '尚無報名');
     var left = Math.max(0, cap - regN);
     var stTag = c.status === 'open' ? (left ? '<span class="rg2-tag open">報名中</span>' : '<span class="rg2-tag full">已額滿</span>') : '<span class="rg2-tag" style="background:#efe9e1;color:#5c4a3a">' + e(window.STATUS[c.status] || c.status) + '</span>';
-    return '<div class="rd"><div class="rd-h"><h2>報名人數分配</h2><span class="big"><b>' + regN + '</b>/ ' + e(cap || '—') + ' 正取</span>' + stTag + '<span class="sp"></span>' +
+    return '<div class="rd"><div class="rd-h"><h2>報名人數分配</h2><button class="big rd-all' + (fs === 'registered' && !fp && !ff ? ' on' : '') + '" data-act="rdSt" data-v="registered" title="點一下看正取名單"><b>' + regN + '</b>/ ' + e(cap || '—') + ' 正取 ›</button>' + stTag + '<span class="sp"></span>' +
       (any ? '' : '<span class="small muted">點色塊或下方標籤，只看那群人</span>') + '</div>' +
       main.h + '<div class="rd-leg">' + leg + '</div>' + pools +
       '<div class="rd-row"><span class="k">其他</span>' + other + '</div>' +
@@ -485,7 +487,7 @@
             '<td class="small muted nw" title="' + e(r.created_at) + '">' + e(String(r.created_at || '').slice(5, 16).replace('-', '/')) + '</td>' +
             '<td class="acts">' + (r.status === 'pending' ? '<button class="btn sm primary" data-act="regApprove" data-id="' + e(r.reg_id) + '">核准</button> ' : '') +
               '<button class="btn sm" data-act="regEdit" data-id="' + e(r.reg_id) + '">修改</button>' +
-              (!off ? '<button class="lnk-x" data-act="regCancel" data-id="' + e(r.reg_id) + '">取消</button>' : '') + '</td></tr>';
+              (!off ? '<button class="lnk-x" data-act="regCancel" data-id="' + e(r.reg_id) + '">取消</button>' : '<button class="lnk-x" data-act="rdDel" data-id="' + e(r.reg_id) + '" title="永久刪除這筆已取消的紀錄">刪除</button>') + '</td></tr>';
         }) + '</tbody></table></div>' : '<div class="empty">' + (all.length ? '沒有符合的報名' : '還沒有人報名') + '</div>') + '</div>' +
       window.noticeCard(selRows);
   };
@@ -1837,11 +1839,29 @@
   } else if (/access_token=|type=recovery|error=/.test(h)) {
     location.replace('admin-new.html' + location.search + h); // 帳號確認、重設密碼信的連結交給新版頁面處理
   }
+  // 刪除已取消的紀錄（永久，無法復原）：有簽到或問卷的保留
+  function rdDel(id) {
+    var list = (S.regs || []).filter(function (r) { return r.status === 'cancelled' && (id === '*' || r.reg_id === id); });
+    if (!list.length) return;
+    window.wcpAsk({ title: '永久刪除 ' + list.length + ' 筆已取消的報名紀錄？', danger: true, ok: '永久刪除',
+      body: '刪除後名單上不再顯示，<b>無法復原</b>。已寄出的信件紀錄會保留在寄信紀錄中；有簽到或問卷紀錄的不會刪（時數證明要用）。',
+      names: list.map(function (r) { return r.name + ' ' + r.emp_id; }), namesLabel: '要刪除的紀錄' }, function () {
+      A.rpc('admin_delete_regs', { p_regs: list.map(function (r) { return r.reg_id; }) }).then(function (x) {
+        window.toast('已刪除 ' + x.deleted + ' 筆' + (x.kept_records ? '；' + x.kept_records + ' 筆有簽到或問卷紀錄，已保留' : ''), 6000);
+        var del = {}; list.forEach(function (r) { del[r.reg_id] = 1; });
+        if (x.kept_records) { window.reloadDetail ? window.reloadDetail() : location.reload(); return; }
+        S.regs = S.regs.filter(function (r) { return !del[r.reg_id]; });
+        if (!S.regs.some(function (r) { return r.status === 'cancelled'; }) && S.regSt === 'cancelled') S.regSt = '';
+        window.renderCourse();
+      }, window.showError);
+    });
+  }
   // 人數分配長條的點選：色塊／標籤 → 篩選名單（再點一次取消）
   window.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
     if (act === 'regStQuick') { S.regFlag = ''; return; }
+    if (act === 'rdDel') { ev.preventDefault(); ev.stopImmediatePropagation(); rdDel(b.getAttribute('data-id')); return; }
     if (['rdSeg', 'rdSt', 'rdFlag'].indexOf(act) < 0) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (act === 'rdSeg') {
