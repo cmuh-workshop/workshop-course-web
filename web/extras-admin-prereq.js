@@ -54,15 +54,22 @@
       return '<div class="card pq pq-off"><div class="pq-h"><h2>線上課程完成比對</h2><span class="small muted">需要學員先完成線上課程時使用：上傳完成名單，找出還沒完成的正取</span>' +
         '<span class="sp"></span><button class="btn sm" data-act="pqOpen">開啟</button></div></div>';
     }
+    var folded = cfg.on && isFold(c.course_id);
     var regs = (all || []).filter(function (r) { return r.status === 'registered' || r.status === 'pending'; });
     var wl = (all || []).filter(function (r) { return r.status === 'waitlisted'; });
     var checked = !!I.checked_at;
     var notDone = regs.filter(function (r) { return checked && !(st[r.reg_id] && st[r.reg_id].done); });
     var doneN = regs.length - notDone.length, wlDone = wl.filter(function (r) { return st[r.reg_id] && st[r.reg_id].done; });
     var names = function (list) { return list.map(function (r) { return '<span class="pq-n">' + e(r.name) + (st[r.reg_id] && !st[r.reg_id].matched_by ? '<small>名單上沒有</small>' : '') + '</span>'; }).join(''); };
-    var h = '<div class="card pq"><div class="pq-h"><h2>線上課程完成比對</h2>' +
-      '<span class="pq-tag' + (cfg.due_past ? ' past' : '') + '">' + (cfg.due ? '完成期限 ' + e(cfg.due_txt) + (cfg.due_past ? '（已過）' : '') : '尚未設定完成期限') + '</span><span class="sp"></span>' +
-      (cfg.on ? '<button class="btn sm ghost" data-act="pqOff">關閉比對</button>' : '') + '</div>';
+    var tag = '<span class="pq-tag' + (cfg.due_past ? ' past' : '') + '">' + (cfg.due ? '完成期限 ' + e(cfg.due_txt) + (cfg.due_past ? '（已過）' : '') : '尚未設定完成期限') + '</span>';
+    if (folded) {
+      return '<div class="card pq"><div class="pq-h"><h2>線上課程完成比對</h2>' + tag +
+        (checked ? '<span class="small">正取未完成 <b style="color:' + (notDone.length ? '#86560a' : '#2f6b3a') + '">' + notDone.length + '</b> 位</span>' : '<span class="small muted">還沒比對</span>') +
+        '<span class="sp"></span><button class="pcw-fb" data-act="pqFold" data-v="0" aria-expanded="false">展開 ▾</button></div></div>';
+    }
+    var h = '<div class="card pq"><div class="pq-h"><h2>線上課程完成比對</h2>' + tag + '<span class="sp"></span>' +
+      (cfg.on ? '<button class="btn sm ghost" data-act="pqOff">關閉比對</button><button class="pcw-fb" data-act="pqFold" data-v="1" aria-expanded="true">收起 ▴</button>'
+              : '<button class="pcw-fb" data-act="pqClose" aria-expanded="true">收起 ▴</button>') + '</div>';
     // 設定
     h += '<div class="pq-cfg"><label>線上課程名稱<input id="pq-label" maxlength="40" value="' + e(cfg.label || '線上課程') + '"></label>' +
       '<label>完成期限<input id="pq-due" type="datetime-local" value="' + e(cfg.due || '') + '"></label>' +
@@ -96,6 +103,9 @@
     return h + '</div>';
   }
 
+  function foldKey(cid) { return 'wcp.pqFold.' + cid; }
+  function isFold(cid) { try { return localStorage.getItem(foldKey(cid)) === '1'; } catch (er) { return !!P.fold; } }
+  function setFold(cid, on) { try { localStorage.setItem(foldKey(cid), on ? '1' : '0'); } catch (er) { P.fold = on; } }
   var pcw0 = window.pcwPanel;
   window.pcwPanel = function (c, all) { return (pcw0 ? pcw0.apply(this, arguments) : '') + panel(c, all); };
 
@@ -105,6 +115,8 @@
     var act = b.getAttribute('data-act'), c = cur(); if (!c) return;
     ev.preventDefault(); ev.stopPropagation();
     if (act === 'pqOpen') { P.open = true; window.renderCourse(); return; }
+    if (act === 'pqClose') { P.open = false; window.renderCourse(); return; }
+    if (act === 'pqFold') { setFold(c.course_id, b.getAttribute('data-v') === '1'); window.renderCourse(); return; }
     if (act === 'pqSave' || act === 'pqOff') {
       var cfg = { on: act === 'pqSave', label: (document.getElementById('pq-label') || {}).value || (P.info.cfg || {}).label || '', due: (document.getElementById('pq-due') || {}).value || (P.info.cfg || {}).due || '' };
       var go = function () {
@@ -149,7 +161,9 @@
   css.textContent =
     '.pq{display:flex;flex-direction:column;gap:12px}.pq-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pq-h h2{margin:0}.pq-h .sp{flex:1}' +
     '.pq-tag{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:#e3ece8;color:#1f5b55}.pq-tag.past{background:#fff6e0;color:#86560a}' +
-    '.pq-cfg{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.pq-cfg label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}.pq-cfg input{min-width:220px}' +
+    '.pq-cfg{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}.pq-cfg label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:700;color:#2e2a26}' +
+    '.pq-cfg input{box-sizing:border-box;height:48px;min-width:240px;padding:0 14px;border:1.5px solid #cfc3b3;border-radius:12px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:#1e1b18}' +
+    '.pq-cfg input:focus{outline:none;border-color:#1f5b55;box-shadow:0 0 0 3px rgba(31,91,85,.15)}.pq-cfg .btn{height:48px;padding:0 22px}' +
     '.pq-sum{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.pq-sum>div{background:#faf8f5;border-radius:12px;padding:10px 16px;min-width:130px}.pq-sum>div.warn{background:#fff6e0}' +
     '.pq-sum b{display:block;font-size:26px;color:#1f5b55}.pq-sum .warn b{color:#86560a}.pq-sum span{font-size:14px;color:#5f5243}.pq-sum p{flex-basis:100%;margin:0}' +
     '.pq-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pq-list b{margin-right:6px}.pq-n{background:#fff6e0;color:#7a4a00;border-radius:999px;padding:3px 12px;font-size:14px}.pq-n small{margin-left:6px;color:#a33a3a}' +
