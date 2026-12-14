@@ -137,11 +137,10 @@
     var c3 = card('③ 逾期提醒', sw('pcwRemind', g.remind, '自動提醒', busy ? ' disabled' : ''),
       '<div class="pcw-line">' + (g.remind ? '期限過後，寄提醒給未回覆的人，新期限為隔日 17:00（' + e(g.due2_txt) + '）。' : '不自動提醒；未回覆的人只在報名名單上標示「未填」。') + '</div>' +
       '<div class="pcw-sub">已回覆的人不會收到；提醒只寄一次。' + (st.reminded ? '已寄提醒 ' + st.reminded + ' 位。' : '') + '</div>');
-    var c4 = card('④ 回覆「無法出席」時', sw('pcwWl', g.auto_wl, '自動候補', busy ? ' disabled' : ''),
-      '<div class="pcw-line"><b>' + (g.auto_wl ? '自動取消報名並遞補候補' : '只記錄，由承辦人處理') + '</b></div>' +
-      '<div class="pcw-sub">' + (g.auto_wl ? '學員回覆無法出席時，系統自動取消報名，候補第 1 位轉正取並收到通知。' : '回覆會列在下方「無法出席・待處理」，由你按「取消並遞補候補」或「先保留」。') +
-        '（目前候補 ' + (I.waitlisted || 0) + ' 位）</div>', g.auto_wl);
-    var grid = '<div class="pcw-grid">' + c1 + c2 + c3 + c4.replace('class="pcw-c"', 'class="pcw-c' + (g.auto_wl ? ' warm' : '') + '"') + '</div>';
+    var c4 = card('④ 回覆「無法出席」時', '<span class="pcw-k" style="cursor:default">固定</span>',
+      '<div class="pcw-line"><b>直接取消報名，歸入「已取消」</b></div>' +
+      '<div class="pcw-sub">取消原因記為「出席確認回覆無法出席」，紀錄保留。開課 48 小時前會自動遞補候補；48 小時內只取消，由你在首頁決定要不要遞補。（目前候補 ' + (I.waitlisted || 0) + ' 位）</div>', true);
+    var grid = '<div class="pcw-grid">' + c1 + c2 + c3 + c4 + '</div>';
     // 預覽
     var pv = '';
     if (w.pv) {
@@ -155,7 +154,11 @@
         '<div class="pcw-sub" style="padding:8px 14px">姓名以 ○○○ 代替；配色、報到時間、上課前提醒、LINE 群組沿用「報名確認信」的設定。實際信件的按鈕會帶每位學員自己的免登入連結。</div></div>';
     }
     // 回覆狀況
-    var n = Number(st.reg) || 0, yes = Number(st.yes) || 0, no = Number(st.no) || 0, none = Number(st.none) || 0, fp = S.regPre || '';
+    // 人群定義：數字一律從報名名單算（和名單、分頁標籤、下一步同一套）
+    var regsA = S.regs || [], segN = function (k) { return regsA.filter(function (r) { return window.preSeg && window.preSeg(r) === k; }).length; };
+    var n = regsA.filter(function (r) { return r.status === 'registered'; }).length || Number(st.reg) || 0;
+    var yes = segN('yes'), no = segN('no'), none = segN('none'), unsentN = segN('unsent'), fp = S.regPre || '';
+    var noCx = regsA.filter(function (r) { return r.status === 'cancelled' && /無法出席/.test(r.cancel_reason || ''); }).length;
     var pct = function (x) { return n ? (x * 100 / n).toFixed(1) + '%' : '0'; };
     var pend = (I.no_list || []).filter(function (r) { return !r.kept; }).length;
     var chip = function (k, cls, label) { return '<button class="pcw-k ' + cls + (fp === k ? ' on' : '') + '" data-act="regPre" data-v="' + (fp === k ? '' : k) + '" title="' + (fp === k ? '顯示全部' : '切到名單，只看這些人') + '">' + label + '</button>'; };
@@ -165,11 +168,12 @@
         (asking ? '<span class="pcw-ask in">取消 <b>' + e(r.name) + '</b> 的報名？候補第 1 位會自動轉正取並收到通知信。' +
             '<button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>' + (w.busy === 'cx:' + r.reg_id ? '處理中…' : '確定取消並遞補') + '</button></span>'
           : '<button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (busy ? ' disabled' : '') + '>取消並遞補候補</button>' +
-            '<button class="btn sm" data-act="pcwKeep" data-v="' + e(r.reg_id) + '" data-on="' + (r.kept ? '0' : '1') + '">' + (r.kept ? '取消保留' : '先保留') + '</button>') + '</div>';
+            '') + '</div>';
     }).join('');
     var reply = '<div class="pcw-rep"><div class="pcw-reph"><b>回覆狀況</b><span class="small muted">正取 ' + n + ' 位</span><span style="flex:1"></span>' +
-        chip('yes', 'yes', '會出席 ' + yes) + chip('no', 'no', '無法出席 ' + no + (pend ? '・待處理 ' + pend : '')) + chip('none', 'none', '未回覆 ' + none) + '</div>' +
-      '<div class="pcw-bar"><i class="y" style="width:' + pct(yes) + '"></i><i class="n" style="width:' + pct(no) + '"></i></div>' +
+        chip('yes', 'yes', '會出席 ' + yes) + chip('none', 'none', '未回覆 ' + none) + chip('unsent', 'none', '尚未寄出 ' + unsentN) +
+        '<button class="pcw-k no" data-act="pcwCxList" title="切到名單，只看已取消的人">回覆無法出席・已取消 ' + noCx + '</button>' + '</div>' +
+      '<div class="pcw-bar"><i class="y" style="width:' + pct(yes) + '"></i></div>' +
       (list ? '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div>' : '') +
       '<div class="pcw-foot"><span class="pcw-sub">點上方數字會切到「名單」，只看這些人；在名單勾選未回覆的人，也能到「寄信」補寄出席確認信。</span><span style="flex:1"></span>' +
         (S.detail.links && S.detail.links.preconfirm ? '<button class="btn sm ghost" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') +
@@ -288,6 +292,7 @@
         atSend(false, ids); break;
       }
       case 'pcwKeep': keep(b.getAttribute('data-v'), b.getAttribute('data-on') === '1'); break;
+      case 'pcwCxList': S.regPre = ''; S.regSt = 'cancelled'; S.regArea = 'list'; rerender(); break;
     }
   }, true);
 

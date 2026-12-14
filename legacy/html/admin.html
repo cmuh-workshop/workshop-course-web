@@ -917,13 +917,22 @@ var REG_STATUS = { pending: '待審核', registered: '正取', waitlisted: '候�
 function preOn_(c) { return c.preconfirm_on === true || String(c.preconfirm_on).toUpperCase() === 'TRUE'; }
 // 學員出席確認：這門課有沒有開、每筆報名的填寫狀態
 function preNeeded_(c) { return preOn_(c) || (Array.isArray(c.presurvey_questions) && c.presurvey_questions.length > 0); }
-var PRE_FILTER = { none: '未填', yes: '會出席', no: '無法出席' };
+// 人群定義（12/14）：正取的出席狀態＝會出席／未回覆（已收到出席確認信、還沒回覆）／尚未寄出；回覆無法出席會直接取消
+var PRE_FILTER = { yes: '會出席', none: '未回覆', unsent: '尚未寄出' };
+function preSeg(r) {
+  if (r.status !== 'registered') return '';
+  if (r.pre === 'yes') return 'yes';
+  if (r.pre === 'no') return 'no';
+  return (r.mails || []).some(function (m) { return m.kind === 'preconfirm' && m.status === 'sent'; }) ? 'none' : 'unsent';
+}
+window.preSeg = preSeg;
 function preCell(r) {
   if (r.status !== 'registered') return '<span class="muted small">—</span>';
-  var at = r.pre_at ? ' title="' + esc(r.pre_at) + ' 填寫"' : '';
-  if (r.pre === 'yes') return '<span class="pc-tag pc-yes"' + at + '>✓ 會出席</span>';
-  if (r.pre === 'no') return '<span class="pc-tag pc-no"' + at + '>✕ 無法出席</span>';
-  return '<span class="pc-tag pc-none">未填</span>';
+  var at = r.pre_at ? ' title="' + esc(r.pre_at) + ' 填寫"' : '', g = preSeg(r);
+  if (g === 'yes') return '<span class="pc-tag pc-yes"' + at + '>✓ 會出席</span>';
+  if (g === 'no') return '<span class="pc-tag pc-no"' + at + '>✕ 無法出席</span>';
+  if (g === 'none') return '<span class="pc-tag pc-none">未回覆</span>';
+  return '<span class="pc-tag pc-none" style="opacity:.75">尚未寄出</span>';
 }
 function approveAskHtml(c) {
   var a = st.apAsk; if (!a) return '';
@@ -1059,7 +1068,7 @@ function regTab() {
     '<div class="row"><input type="text" id="reg-q" placeholder="搜尋姓名、員工代號、單位" value="' + esc(st.regQ || '') + '" style="max-width:280px">' +
       '<select id="reg-st" style="max-width:140px"><option value="">全部狀態</option>' + Object.keys(REG_STATUS).map(function (k) {
         return '<option value="' + k + '"' + (fs === k ? ' selected' : '') + '>' + REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
-      (preOn ? '<select id="reg-pre" style="max-width:180px"><option value="">課前確認：全部</option>' + Object.keys(PRE_FILTER).map(function (k) {
+      (preOn ? '<select id="reg-pre" style="max-width:180px"><option value="">出席確認：全部</option>' + Object.keys(PRE_FILTER).map(function (k) {
         return '<option value="' + k + '"' + (fp === k ? ' selected' : '') + '>' + PRE_FILTER[k] + '</option>'; }).join('') + '</select>' : '') +
       '<span class="small muted">' + rows.length + ' 筆</span></div>' + bar +
     (rows.length ? '<div class="table-wrap"><table class="reg-table"><thead><tr>' +
@@ -1514,10 +1523,10 @@ function ovTodo(d) {
   if (pend && !over) out.reg.push({ t: '待審核 ' + pend + ' 人', s: '核准後學員才會收到通知', b: '前往審核', a: 'data-act="ovGo" data-tab2="reg" data-rst="pending"', solid: true });
   if (st.regs && preNeeded_(c) && !over) {
     var reg = regs.filter(function (r) { return r.status === 'registered'; });
-    var no = reg.filter(function (r) { return r.pre === 'no'; }).length, none = reg.filter(function (r) { return !r.pre; }).length;
-    var sent = dates[0] && today >= addDays(dates[0], -3);
+    var no = reg.filter(function (r) { return r.pre === 'no'; }).length, none = reg.filter(function (r) { return preSeg(r) === 'none'; }).length;
+    var sent = true;
     if (no) out.reg.push({ t: '無法出席 ' + no + ' 人', s: '需聯繫學員，或取消後由候補遞補', b: '查看名單', a: 'data-act="ovGo" data-tab2="reg" data-pre="no"' });
-    if (none && sent) out.reg.push({ t: '出席確認未填 ' + none + ' 人', s: '已寄出，尚未回覆', b: '前往補寄', a: 'data-act="ovGo" data-tab2="reg" data-pre="none"', solid: true });
+    if (none && sent) out.reg.push({ t: '出席確認未回覆 ' + none + ' 人', s: '已寄出，尚未回覆', b: '前往補寄', a: 'data-act="ovGo" data-tab2="reg" data-pre="none"', solid: true });
   }
   if (!over) (st.lecDash || []).forEach(function (l) {
     if (!l.prep_done) out.lecturer.push({ t: l.name + (l.title ? '（' + l.title + '）' : '') + ' 未填講師準備問卷', s: '負責' + (l.units || (l.sessions || []).map(function (n) { return '第 ' + n + ' 單元'; })).join('、'), b: '複製專屬連結', a: 'data-copy="' + esc(l.link) + '"', solid: true });

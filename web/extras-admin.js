@@ -325,7 +325,7 @@
     var rows = all.filter(function (r) {
       if (fs && r.status !== fs) return false;
       if (!fs && !S.regShowCx && r.status === 'cancelled') return false;
-      if (fp && (r.status !== 'registered' || (fp === 'none' ? r.pre : r.pre !== fp))) return false;
+      if (fp && (r.status !== 'registered' || window.preSeg(r) !== fp)) return false;
       return !q || [r.name, r.emp_id, r.unit].some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
     });
     var sel = S.regSel || {}, selRows = all.filter(function (r) { return sel[r.reg_id]; });

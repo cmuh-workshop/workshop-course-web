@@ -33,7 +33,7 @@
     if (fail.length) out.push(['bad', fail.length + ' 位有寄送失敗的信', fail.slice(0, 5).map(function (r) { return r.name; }).join('、') + '：名單上標紅色的那幾位。', 'nxFail', '看名單']);
     if (preOn) {
       // 只算已經寄過出席確認信、還沒回覆的人（還沒寄就不算待辦）
-      var none = regs.filter(function (r) { return r.status === 'registered' && !r.pre && (r.mails || []).some(function (m) { return m.kind === 'preconfirm' && m.status === 'sent'; }); });
+      var none = regs.filter(function (r) { return window.preSeg(r) === 'none'; });
       if (none.length) out.push(['info', none.length + ' 位收到出席確認信還沒回覆', '可以在「出席確認」補寄給還沒回覆的人。', 'nxPre', '前往出席確認']);
     }
     if (NX.ev && NX.ev.length) out.push(['info', NX.ev.length + ' 則報名異動還沒看', NX.ev.slice(0, 3).map(function (x) { return (x.name || '') + '：' + ({ self_cancel: '自行取消', pre_no_cancel: '回無法出席已取消', pre_no: '回無法出席', promoted: '候補轉正' }[x.kind] || x.kind); }).join('、'), 'nxSeen', '知道了']);
@@ -64,7 +64,7 @@
     var preOn = window.preNeeded_ && window.preNeeded_(c);
     var sel = S.regSel || {}, selRows = all.filter(function (r) { return sel[r.reg_id]; });
     var live = all.filter(function (r) { return r.status !== 'cancelled'; }).length;
-    var noneN = preOn ? all.filter(function (r) { return r.status === 'registered' && !r.pre && (r.mails || []).some(function (m) { return m.kind === 'preconfirm' && m.status === 'sent'; }); }).length : 0;
+    var noneN = preOn ? all.filter(function (r) { return window.preSeg(r) === 'none'; }).length : 0;
     var tabs = '<div class="ra2" role="tablist" aria-label="學員報名">' + AREAS.map(function (x) {
       var badge = x[0] === 'list' ? live : x[0] === 'pre' && noneN ? noneN + ' 未回覆' : x[0] === 'mail' && selRows.length ? '已勾選 ' + selRows.length : '';
       return '<button role="tab" aria-selected="' + (a === x[0]) + '" class="' + (a === x[0] ? 'on' : '') + '" data-act="raSet" data-v="' + x[0] + '">' + x[1] + (badge !== '' ? '<small>' + e(badge) + '</small>' : '') + '</button>';
