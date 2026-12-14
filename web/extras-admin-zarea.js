@@ -189,6 +189,12 @@
     }
   }, true);
 
+  // 出席確認區的「會出席／無法出席／未回覆」數字：篩選後切到「名單」，才看得到篩出來的人
+  window.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act="regPre"]'); if (!b) return;
+    if (S.tab === 'reg' && areaOf() === 'pre' && b.getAttribute('data-v')) { S.regArea = 'list'; setTimeout(function () { var t = document.querySelector('.rg2-list,.rg2'); if (t) t.scrollIntoView({ block: 'start' }); }, 60); }
+  }, true);
+
   var css = document.createElement('style');
   css.textContent =
     '.nx2{background:#fff;border-radius:16px;padding:12px 16px;margin:0 0 16px;box-shadow:inset 0 0 0 1.5px #f0c98a;display:flex;flex-direction:column;gap:8px}' +

@@ -158,7 +158,7 @@
     var n = Number(st.reg) || 0, yes = Number(st.yes) || 0, no = Number(st.no) || 0, none = Number(st.none) || 0, fp = S.regPre || '';
     var pct = function (x) { return n ? (x * 100 / n).toFixed(1) + '%' : '0'; };
     var pend = (I.no_list || []).filter(function (r) { return !r.kept; }).length;
-    var chip = function (k, cls, label) { return '<button class="pcw-k ' + cls + (fp === k ? ' on' : '') + '" data-act="regPre" data-v="' + (fp === k ? '' : k) + '" title="' + (fp === k ? '顯示全部' : '在下方名單只看這些人') + '">' + label + '</button>'; };
+    var chip = function (k, cls, label) { return '<button class="pcw-k ' + cls + (fp === k ? ' on' : '') + '" data-act="regPre" data-v="' + (fp === k ? '' : k) + '" title="' + (fp === k ? '顯示全部' : '切到名單，只看這些人') + '">' + label + '</button>'; };
     var list = (I.no_list || []).map(function (r) {
       var asking = w.ask === 'cx:' + r.reg_id;
       return '<div class="pcw-row' + (r.kept ? ' kept' : '') + '"><b>' + e(r.name) + '</b><span class="u">' + e(r.unit) + '</span><span class="t">' + e(r.at) + ' 回覆無法出席' + (r.kept ? '・已先保留' : '') + '</span>' +
@@ -171,7 +171,7 @@
         chip('yes', 'yes', '會出席 ' + yes) + chip('no', 'no', '無法出席 ' + no + (pend ? '・待處理 ' + pend : '')) + chip('none', 'none', '未回覆 ' + none) + '</div>' +
       '<div class="pcw-bar"><i class="y" style="width:' + pct(yes) + '"></i><i class="n" style="width:' + pct(no) + '"></i></div>' +
       (list ? '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div>' : '') +
-      '<div class="pcw-foot"><span class="pcw-sub">點上方數字可在下方報名名單篩選；勾選未回覆的人也能用「補寄出席確認」。</span><span style="flex:1"></span>' +
+      '<div class="pcw-foot"><span class="pcw-sub">點上方數字會切到「名單」，只看這些人；在名單勾選未回覆的人，也能到「寄信」補寄出席確認信。</span><span style="flex:1"></span>' +
         (S.detail.links && S.detail.links.preconfirm ? '<button class="btn sm ghost" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') +
         '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉出席確認</button></div></div>';
     if (w.ask === 'off') reply += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填出席確認」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
