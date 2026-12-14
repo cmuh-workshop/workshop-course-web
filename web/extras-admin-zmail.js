@@ -14,14 +14,19 @@
   function rerender() { if (S.view === 'course') { var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y); } }
 
   var KIND = {
-    invite: { t: '開課通知', d: '附「立即報名」按鈕；寄過就自動改成報名提醒', g: ['unreg', 'people'] },
-    reg_ok: { t: '報名成功信', d: '補寄給沒收到的人（候補者收到候補登記信）', g: ['reg', 'people'] },
+    invite: { t: '開課通知', d: '附「立即報名」按鈕；寄過的人自動改寄報名提醒', g: ['unreg', 'people'] },
+    reg_ok: { t: '報名成功信', d: '補寄給沒收到的人；候補者改寄候補登記信', g: ['reg', 'people'] },
     reg_confirm: { t: '上課通知信', d: '上課資訊、課前準備、LINE 群組', g: ['reg', 'people'] },
-    preconfirm: { t: '出席確認信', d: '請學員回覆會不會出席；寄過的人自動改成提醒', g: ['reg', 'people'] },
-    notice: { t: '自訂通知', d: '自己寫主旨與內文', g: ['unreg', 'reg', 'people'] },
-    survey: { t: '問卷提醒', d: '系統在課後自動寄給還沒填的人', g: [] }
+    preconfirm: { t: '出席確認信', d: '請學員回覆會不會出席；寄過的人自動改寄提醒', g: ['reg', 'people'] },
+    reminder: { t: '上課提醒', d: '下一次上課的時間地點；系統也會在上課前自動寄', g: ['reg', 'people'] },
+    survey_nag: { t: '問卷提醒', d: '寄給已簽到、還沒填問卷的人；系統也會在截止前自動寄', g: ['reg', 'people'] },
+    notice: { t: '自訂通知', d: '自己寫主旨與內文', g: ['unreg', 'reg', 'people'] }
   };
-  var KORDER = ['invite', 'reg_ok', 'reg_confirm', 'preconfirm', 'notice', 'survey'];
+  var KORDER = ['invite', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'notice'];
+  // 系統自動寄的信：什麼時候寄（只能預覽，不從這裡寄，避免重複）
+  var AUTO = [['reg_ok', '報名成功信', '學員線上報名成功時'], ['waitlist', '候補登記', '額滿後報名，排入候補時'], ['promoted', '候補轉正取', '有人取消、候補遞補上來時'],
+              ['cancelled', '取消報名', '學員取消、你取消，或回覆無法出席時'], ['preconfirm', '出席確認信', '開啟自動寄送時，依出席確認的寄出時間'],
+              ['reminder', '上課提醒', '上課前 3 天、前 1 天（依寄件設定）'], ['survey', '課後問卷', '簽到且下課後'], ['survey_nag', '問卷提醒', '問卷截止前 2 天，還沒填的人']];
   var GNAME = { unreg: '還沒報名', reg: '已報名', people: '個別寄件' };
   var SEGS = [['registered', '正取'], ['att_yes', '會出席'], ['att_none', '未回覆'], ['att_unsent', '尚未寄出'], ['prereq', '線上課程未完成'],
               ['waitlisted', '候補'], ['no_regok', '沒收到報名成功信'], ['picked', '名單勾選的']];
@@ -80,11 +85,15 @@
   /* ---------- 對象與信件 ---------- */
   function kindOk(k) {
     var m = S.mp, c = course();
-    if (k === 'survey') return '系統在課後自動寄';
     if (!m.group) return '先選寄給誰';
     if (KIND[k].g.indexOf(m.group) < 0) return m.group === 'reg' && k === 'invite' ? '他們已經報名了' : m.group === 'unreg' ? '只寄給已報名的人' : '個別寄件不寄這種信';
     if (k === 'invite' && c.status !== 'open') return '課程不在報名中';
     if (k === 'preconfirm' && !preOn()) return '出席確認沒有開啟';
+    var now = new Date(), ss = (S.detail.sessions || []).filter(function (x) { return x.date; });
+    var end = function (x) { return new Date(x.date + 'T' + String(x.end_time || '23:59').slice(0, 5) + ':00+08:00'); };
+    var start = function (x) { return new Date(x.date + 'T' + String(x.start_time || '23:59').slice(0, 5) + ':00+08:00'); };
+    if (k === 'reminder' && !ss.some(function (x) { return start(x) > now; })) return '沒有還沒上課的單元';
+    if (k === 'survey_nag' && !ss.some(function (x) { return end(x) <= now; })) return '上課後才能寄';
     return '';
   }
   function suggest() {
@@ -135,7 +144,7 @@
   }
   var pvSeq = 0;
   function loadPv() {
-    var m = S.mp; if (!m.kind || m.kind === 'survey') { m.pv = null; return; }
+    var m = S.mp; if (!m.kind) { m.pv = null; return; }
     var seq = ++pvSeq; m.pv = { loading: true };
     A.mailFn({ action: 'compose_preview', course_id: m.cid, kind: m.kind, edit: cleanEdit(), editable: true, noReg: m.group !== 'reg',
                remind: m.kind === 'preconfirm' && m.segs.length > 0 && m.segs.every(function (x) { return x === 'att_none'; }) })
@@ -215,10 +224,13 @@
         '<b>' + e(t) + '</b><em>' + e(why || KIND[k].d) + '</em></button>';
     }).join('');
     var cfg = m.kind === 'reg_confirm' ? '<button class="lnk" data-act="mpCfg">設定這門課上課通知信的固定內容（配色、報到時間、課前準備、LINE 群組）</button>' : '';
-    return '<div class="mp-step"><h3><span class="no">2</span>寄什麼<span class="mp-sub">依對象自動選好，可以改</span></h3><div class="mp-mail">' + cards + '</div>' + cfg + '</div>';
+    var auto = '<div class="mp-auto"><button class="mp-auto-h" data-act="mpAutoList" aria-expanded="' + !!m.autoOpen + '">系統會自動寄的信（' + AUTO.length + ' 種）' + (m.autoOpen ? '▴' : '▾') + '</button>' +
+      (m.autoOpen ? '<div class="mp-hint" style="margin:4px 0 8px">這些信在事情發生時由系統自動寄出，不用手動寄；可以先看信的樣子。上課提醒、問卷提醒也能在上方手動再寄。</div><table class="mp-t"><tbody>' +
+        AUTO.map(function (x) { return '<tr><td><b>' + x[1] + '</b></td><td class="muted">' + x[2] + '</td><td class="nw"><button class="lnk" data-act="mpAutoPv" data-v="' + x[0] + '">預覽</button></td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
+    return '<div class="mp-step"><h3><span class="no">2</span>寄什麼<span class="mp-sub">依對象自動選好，可以改</span></h3><div class="mp-mail">' + cards + '</div>' + cfg + auto + '</div>';
   }
   function sendHtml() {
-    var m = S.mp, a = m.aud, n = a ? a.count : null, ready = m.group && m.kind && m.kind !== 'survey' && a && !a.error && n > 0 && m.pv && m.pv.html;
+    var m = S.mp, a = m.aud, n = a ? a.count : null, ready = m.group && m.kind && a && !a.error && n > 0 && m.pv && m.pv.html;
     var note = !m.group ? '先在 ① 選寄給誰' : !m.kind ? '在 ② 選要寄哪一種信' : a && a.error ? a.error : m.err ? m.err : !a ? '計算人數中…' : !n ? '這群人目前沒有可寄的對象' + (a.skipped && a.skipped.length ? '（' + a.skipped.length + ' 位被略過）' : '') : '';
     return '<div class="mp-step" style="margin-bottom:0"><h3><span class="no">3</span>寄出</h3>' +
       '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-when" value="now"' + (m.when === 'now' ? ' checked' : '') + '> 立即寄出</label>' +
@@ -231,7 +243,7 @@
   }
   function pvHtml() {
     var m = S.mp, p = m.pv, ed = m.edit || {};
-    if (!m.kind || m.kind === 'survey') return '<div class="mp-pv"><div class="mp-pv-empty">選好對象與信件後，這裡會出現信件預覽，可以直接修改。</div></div>';
+    if (!m.kind) return '<div class="mp-pv"><div class="mp-pv-empty">選好對象與信件後，這裡會出現信件預覽，可以直接修改。</div></div>';
     var fields = (ed.fields || []).map(function (f, i) {
       return '<span class="mp-fd"><select data-fi="' + i + '" aria-label="欄位圖示">' + ICONS.map(function (ic) { return '<option' + (f.icon === ic ? ' selected' : '') + '>' + ic + '</option>'; }).join('') + '</select>' +
         e(f.label || '（新欄位）') + '<button data-act="mpFUp" data-v="' + i + '" aria-label="上移"' + (i ? '' : ' disabled') + '>↑</button><button data-act="mpFX" data-v="' + i + '" aria-label="刪除這個欄位">✕</button></span>';
@@ -359,6 +371,20 @@
       });
     }, function (er) { g.busy = false; g.err = (er && er.message) || '建立失敗'; rerender(); });
   }
+
+  // 自動寄的信：預覽（只能看）
+  function autoPv(k) {
+    var m = S.mp, ov = document.getElementById('mp-apv');
+    var name = (AUTO.filter(function (x) { return x[0] === k; })[0] || [])[1] || '';
+    if (!ov) { ov = document.createElement('div'); ov.id = 'mp-apv'; ov.className = 'mp-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); document.body.appendChild(ov); }
+    var draw = function (h) { ov.innerHTML = '<div class="mp-box" style="width:min(680px,100%)"><div class="mp-row"><h2 style="margin:0;font-size:18px">' + e(name) + '（系統自動寄）</h2><span class="sp"></span><button class="mp-x" data-act="mpAutoX" aria-label="關閉">✕</button></div>' + h + '</div>'; };
+    draw('<div class="mp-hint">預覽載入中…</div>');
+    A.mailFn({ action: 'compose_preview', course_id: m.cid, kind: k, editable: false }).then(function (r) {
+      draw('<div class="mp-hint" style="margin:6px 0 8px">主旨：' + e(r.subject) + '　（姓名以 ○○○ 代替，示範資料）</div><iframe class="mp-mini" style="height:70vh" sandbox="" title="' + e(name) + '預覽" srcdoc="' + e(r.html) + '"></iframe>');
+    }, function (er) { draw('<div class="mp-err">' + e((er && er.message) || '預覽載入失敗') + '</div>'); });
+    var x = ov.querySelector('[data-act=mpAutoX]'); if (x) x.focus();
+  }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { var ov = document.getElementById('mp-apv'); if (ov) ov.remove(); } });
 
   /* ---------- 確認框 ---------- */
   function keepSubject() {  // 主旨沒有改，就用預覽上顯示的預設主旨
@@ -514,6 +540,9 @@
       case 'mpAskAll': m.ask.all = true; askDraw(); break;
       case 'mpSend': askSend(); break;
       case 'mpAuto': m.showAuto = !m.showAuto; rerender(); break;
+      case 'mpAutoList': m.autoOpen = !m.autoOpen; rerender(); break;
+      case 'mpAutoPv': autoPv(v); break;
+      case 'mpAutoX': { var ov = document.getElementById('mp-apv'); if (ov) ov.remove(); break; }
       case 'mpBatch': {
         var pr = v.split(':');
         rpc('admin_nc_batch', { p_batch: +pr[0], p_action: pr[1] }).then(function (r) {
@@ -583,6 +612,7 @@
     '.mp-li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid #f2ece4;font-size:13px;cursor:pointer}.mp-li input{margin-top:3px;accent-color:#1f5b55}' +
     '.mp-warn{background:#fff6e0;border-radius:10px;padding:8px 10px;font-size:13px;color:#7a4a00;margin-top:8px;line-height:1.6}.mp-mini{width:100%;height:380px;border:0;border-radius:12px;background:#f4efe7}' +
     '.mp-sum{font-size:14px;line-height:2}.mp-sum b{color:#0f3f3a}' +
+    '.mp-auto{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}.mp-auto-h{border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:#5c4a3a;cursor:pointer;padding:4px 0}' +
     // 資料匯入匯出區：CFD／CBME 匯出列只留匯出功能
     '#ncs.in-data [data-act=ncWrite],#ncs.in-data>.t,#ncs.in-data>.lab{display:none}#ncs.in-data{margin:12px 0}#ncs.in-data:before{content:"匯出給 CFD／CBME";font-weight:700;font-size:15px;color:#0c447c;margin-right:8px}';
   document.head.appendChild(css);

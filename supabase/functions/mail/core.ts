@@ -188,7 +188,7 @@ export async function prePreview(d: Deps, courseId: string, remind = false): Pro
 }
 
 // 寄信頁：依課程資料組一封信（預覽、測試信共用）。edit＝只用這一次的修改；noReg＝收件人沒有報名（不放查看報名按鈕）
-const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm'];
+const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'waitlist', 'promoted', 'cancelled', 'survey'];
 async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boolean; edit?: any; name?: string; noReg?: boolean }): Promise<{ data: MailData; links: any }> {
   if (!COMPOSE_KINDS.includes(kind)) throw new MailError('不支援的信件種類', true);
   const x = await d.db('wcp_compose_data', [cid]);
@@ -198,7 +198,15 @@ async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boo
   if (kind === 'invite') data.invite = { remind: !!o.remind, reg_close: c.reg_close_at || null, capacity: c.capacity, quota: c.quota || null };
   if (kind === 'preconfirm') data.remind = !!o.remind;
   if (kind === 'notice') { data.notice = { subject: String(edit?.subject || ''), body: String(edit?.nbody || '') }; data.noReg = !!o.noReg; }
-  const links: any = { ...linksFor(d, cid), ics: kind === 'reg_ok' || kind === 'reg_confirm' ? fnBase(d.env) + '/ics?sample=1' : undefined };
+  if (kind === 'cancelled') { data.by_admin = true; data.reason = '出席確認回覆無法出席'; }
+  const s0 = (data.sessions || [])[0];
+  if (kind === 'reminder' || kind === 'survey' || kind === 'survey_nag') {  // 示範：只列第一個單元
+    data.sessions = s0 ? [s0] : [];
+    data.due = s0 && s0.date ? String(s0.date) + ' 23:59' : '';
+  }
+  const links: any = { ...linksFor(d, cid), ics: ['reg_ok', 'reg_confirm', 'promoted', 'reminder'].includes(kind) ? fnBase(d.env) + '/ics?sample=1' : undefined };
+  if (kind === 'survey' || kind === 'survey_nag') links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(s0?.session_id || '');
+  if (kind === 'promoted' && c.pre?.on) links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   if (kind === 'preconfirm') links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   return { data: data as MailData, links };
 }
