@@ -40,7 +40,7 @@
     '.ov-line{font-size:13px;font-weight:700;margin-top:6px}.ov-line.ok{color:#27500a}.ov-line.bad{color:#b3261e}.ov-line.info{color:#0c447c}',
     // 名單 v2
     '.rg2-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:12px}',
-    '.rg2-now{background:#fff;border:2px solid #cfe3cf;border-radius:22px;padding:16px 18px}',
+    '.rg2-now{background:#fff;border:2px solid #cfe3cf;border-radius:22px;padding:16px 18px;cursor:pointer}.rg2-now.can{border-color:#1f5b55;box-shadow:0 0 0 3px rgba(31,91,85,.12)}.rg2-now:focus-visible{outline:3px solid #1f5b55}',
     '.rg2-now .h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.rg2-now .h .sp{flex:1}',
     '.rg2-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;background:#e3f1e3;color:#27500a}',
     '.rg2-tag.open{background:#faeeda;color:#8a4d00}.rg2-tag.full{background:#fdecea;color:#b3261e}',
@@ -308,7 +308,8 @@
     var last = all.filter(function (r) { return r.status !== 'cancelled'; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
     var live = S.wcpNew ? '↻ 即時更新・剛有新報名（' + e(S.wcpNew.name) + '，' + ago(S.wcpNew.at) + '）'
       : '↻ 即時更新・' + (last ? '最近一筆報名 ' + e(ago(last.created_at)) : '尚無報名');
-    return '<div class="rg2-now"><div class="h">目前報名人數<span class="sp"></span><span class="rg2-tag">即時更新</span></div>' +
+    var anyF = !!(S.regSt || S.regPre);
+    return '<div class="rg2-now' + (anyF ? ' can' : '') + '" data-act="regStQuick" data-v="" role="button" tabindex="0" title="顯示全部報名者"><div class="h">目前報名人數<span class="sp"></span><span class="rg2-tag">即時更新</span></div>' +
       '<div class="rg2-big"><b>' + reg + '</b><span>/ ' + e(cap || '—') + '</span><span class="pct">佔名額 ' + pct + '%</span></div>' +
       '<div class="rg2-bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="rg2-left"><span>👥 尚餘 ' + left + ' 個名額</span>' + stTag + '</div>' +
@@ -373,6 +374,7 @@
         '<select id="reg-st" style="max-width:140px"><option value="">全部狀態</option>' + Object.keys(window.REG_STATUS).map(function (k) {
           return '<option value="' + k + '"' + (fs === k ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
         '<span class="small muted">' + rows.length + ' 筆</span>' +
+        (fs || S.regPre ? '<button class="btn sm" data-act="regStQuick" data-v="">✕ 清除篩選，顯示全部</button>' : '') +
         (byPool ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpByPool"' + (S.regByPool !== false ? ' checked' : '') + '>依醫師／醫事分組（依報名先後）</label>' : '') +
         (!fs && n('cancelled') ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpShowCx"' + (S.regShowCx ? ' checked' : '') + '>顯示已取消（' + n('cancelled') + '）</label>' : '') +
         '</div>' + bar +
