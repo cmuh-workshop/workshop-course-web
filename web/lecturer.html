@@ -953,7 +953,7 @@ function errorHtml(e) {
 .pf-sec small { font-size: 12.5px; font-weight: 500; color: var(--md-on-surface-variant); }
 .pf-blk .pf-opt { background: #fff; }
 .pf-blk .pf-qt .n { color: var(--tx); }
-.pf-q { display: grid; gap: 8px; }
+.pf-q { display: grid; gap: 8px; } .pf-q[hidden] { display: none; }
 .pf-qt { font-weight: 600; font-size: 15.5px; line-height: 1.5; display: flex; gap: 8px; }
 .pf-qt .n { color: #a66a10; min-width: 22px; }
 .pf-req { display: inline-block; font-size: 11.5px; font-weight: 600; color: #b3261e; background: #fde8e6; border-radius: 6px; padding: 0 6px; line-height: 20px; margin-left: 6px; vertical-align: 2px; white-space: nowrap; }
@@ -1251,6 +1251,12 @@ function heroHtml() {
 }
 
 /* ---------- ① 課前確認 ---------- */
+// 題目可設 skip_if：{ q: 前題代碼, in: [選項…] }，前題選到其中一項時本題不用填（隱藏、不算必填、不送出）
+function skipped_(q, a) {
+  var c = q.skip_if; if (!c || !c.q || !Array.isArray(c.in)) return false;
+  var v = a[c.q], arr = Array.isArray(v) ? v : [v];
+  return arr.some(function (x) { return c.in.indexOf(x) >= 0; });
+}
 function prepVals() { return d.prep.draft || d.prep.answers || {}; }
 function answered_(q, v) { return !(v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || v === OTHER); }
 function prepHtml() {
@@ -1279,7 +1285,7 @@ function prepHtml() {
       inner = '<div class="pf-scale"><span class="lab">低</span>' + [1, 2, 3, 4, 5].map(function (k) {
         return '<label class="pf-opt"><input type="radio" name="' + name + '" value="' + k + '"' + (Number(v) === k ? ' checked' : '') + '>' + k + '</label>'; }).join('') + '<span class="lab">高</span></div>';
     } else inner = '<textarea name="' + name + '" maxlength="500" placeholder="請輸入">' + esc(v || '') + '</textarea>';
-    return sec + '<div class="pf-q" data-q="' + esc(q.id) + '">' + head + inner + '</div>';
+    return sec + '<div class="pf-q" data-q="' + esc(q.id) + '"' + (skipped_(q, a) ? ' hidden' : '') + '>' + head + inner + '</div>';
   }).join('') + '</div>';
   return '<section class="lc-sec" id="sec-prep">' +
     secHead(1, '課前確認', '協助承辦人預先準備場地、設備與接待，約需 3–5 分鐘', done ? '<span class="lc-pill ok">✓ 已送出</span>' : '<span class="lc-pill no">尚未填寫</span>') +
@@ -1299,11 +1305,13 @@ function collectPrep(f) {
     else if (q.type === 'text') ans[q.id] = els[0].value;
     else { var c = [].filter.call(els, function (e) { return e.checked; })[0]; if (c) ans[q.id] = q.type === 'scale' ? Number(c.value) : withOther(c.value); }
   });
+  d.prep.questions.forEach(function (q) { if (skipped_(q, ans)) delete ans[q.id]; });
   return ans;
 }
 function updateProgress() {
   var f = document.getElementById('prep'); if (!f) return;
-  var a = collectPrep(f), qs = d.prep.questions, got = 0, reqMiss = 0;
+  var a = collectPrep(f), qs = d.prep.questions.filter(function (q) {
+    var sk = skipped_(q, a), el = f.querySelector('.pf-q[data-q="' + q.id + '"]'); if (el) el.hidden = sk; return !sk; }), got = 0, reqMiss = 0;
   qs.forEach(function (q) { var ok = answered_(q, a[q.id]); if (ok) got++; else if (q.req) reqMiss++; });
   var t = document.getElementById('pf-txt'), fill = document.getElementById('pf-fill');
   if (t) t.innerHTML = '已回答 <b>' + got + '</b> / ' + qs.length + ' 題' + (reqMiss ? '　<span style="color:#b3261e">必填還有 ' + reqMiss + ' 題</span>' : '　<span style="color:#2e7d32">必填已完成</span>');
@@ -1410,7 +1418,7 @@ app.addEventListener('submit', function (ev) {
   }
   if (f.id === 'prep') {
     var ans = collectPrep(f), miss = [];
-    d.prep.questions.forEach(function (q, i) { if (q.req && !answered_(q, ans[q.id])) miss.push(i); });
+    d.prep.questions.forEach(function (q, i) { if (q.req && !skipped_(q, ans) && !answered_(q, ans[q.id])) miss.push(i); });
     [].forEach.call(f.querySelectorAll('.pf-q'), function (el, i) { el.classList.toggle('miss', miss.indexOf(i) >= 0); });
     busy = true; d.prep.draft = ans; render();
     call('lec_submitPrep', C, K, ans).then(function () { busy = false; prepErr = null; d.prep.draft = null; toast('已送出課前確認，謝謝您'); load(); jump('sec-prep'); },
