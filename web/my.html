@@ -1225,8 +1225,9 @@ body { background: #faf8f5; }
 .lr-link { color: #a65a2a; font-size: 16px; font-weight: 700; }
 .chip-d { font-size: 14px; font-weight: 700; padding: 2px 12px; }
 .d-green { background: #e6efe3; color: #2f6b3a; } .d-amber { background: #faefd9; color: #86560a; } .d-red { background: #f7e5e3; color: #a33a3a; } .d-blue { background: #e3ece8; color: #1d4741; }
-.mx-date { background: #fff; color: #1e1b18; box-shadow: inset 0 0 0 1px #ddd5cb; } .mx-date .m { font-size: 14px; color: #5e5750; } .mx-date b { font-size: 30px; }
-.mx-date.amber { background: #faefd9; color: #86560a; box-shadow: none; } .mx-date.green { background: #e6efe3; color: #2f6b3a; box-shadow: none; } .mx-date.grey { background: #f2eee8; color: #5e5750; box-shadow: none; }
+.mx-date { background: #fff; color: #1e1b18; box-shadow: inset 0 0 0 1px #ddd5cb; overflow: hidden; padding-top: 0 !important; } .mx-date .m { font-size: 14px; font-weight: 700; color: #fff; background: #a65a2a; justify-self: stretch; width: 100%; box-sizing: border-box; text-align: center; padding: 3px 0; margin-bottom: 2px; } .mx-date b { font-size: 30px; }
+.mx-date.amber .m { background: #86560a; } .mx-date.green .m { background: #2f6b3a; } .mx-date.grey .m { background: #8c8178; }
+.mx-date.amber, .mx-date.green, .mx-date.grey { background: #fff; color: #1e1b18; box-shadow: inset 0 0 0 1px #ddd5cb; }
 .mc-card { border: 1px solid #ddd5cb; border-radius: 16px; padding: 20px; } .mc-title { font-size: 21px; color: #1e1b18; }
 .mc-task { font-size: 16px; border-top-color: #ddd5cb; } .mc-task .k { color: #5e5750; } .mc-task .v.ok { color: #2f6b3a; } .mc-task .v.warn { color: #86560a; }
 .cd-s { font-size: 16px; color: #5e5750; }
@@ -1285,8 +1286,9 @@ body { background: #faf8f5; }
 .ws-lb { flex: 1; min-width: 220px; display: flex; flex-direction: column; }
 .ws-ln { border: 0; background: none; padding: 0; font: inherit; font-size: 18px; line-height: 30px; font-weight: 700; color: #1e1b18; text-align: left; cursor: pointer; }
 button.ws-ln:hover { color: #a65a2a; text-decoration: underline; }
-.ws-mini { width: 64px; flex: none; text-align: center; border: 1px solid #ddd5cb; border-radius: 10px; padding: 4px 0; display: flex; flex-direction: column; }
-.ws-mini i { font-style: normal; font-size: 14px; color: #5e5750; } .ws-mini b { font-size: 22px; line-height: 28px; color: #1e1b18; }
+.ws-mini { width: 64px; flex: none; text-align: center; border: 1px solid #ddd5cb; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+.ws-mini i { font-style: normal; font-size: 14px; font-weight: 700; color: #fff; background: #a65a2a; padding: 2px 0; } .ws-mini b { font-size: 22px; line-height: 30px; color: #1e1b18; padding-bottom: 2px; }
+.ws-mini.w i { background: #86560a; }
 .ws-ok { margin: 16px 20px; padding: 12px 14px; border-radius: 12px; background: #e6efe3; color: #2f6b3a; font-size: 17px; font-weight: 700; } .ws-ok.mute { background: #f2eee8; color: #2e2a26; font-weight: 400; }
 .ws-seg { display: inline-flex; background: #fff; border-radius: 999px; padding: 3px; gap: 2px; }
 .ws-seg button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; background: none; color: #1d4741; }
@@ -1616,7 +1618,7 @@ function wsTasks() {
 }
 function wsUpRow(u) {
   var c = courseOf(u.course_id), p = String(u.date || '').split('-');
-  return '<button class="ws-up" data-day="' + esc(c ? c.reg_id : '') + '" data-date="' + esc(u.date) + '"><span class="ws-mini"><i>' + (+p[1] || '') + ' 月</i><b>' + (+p[2] || '') + '</b></span>' +
+  return '<button class="ws-up" data-day="' + esc(c ? c.reg_id : '') + '" data-date="' + esc(u.date) + '"><span class="ws-mini' + (u.status === 'registered' ? '' : ' w') + '"><i>' + (+p[1] || '') + ' 月</i><b>' + (+p[2] || '') + '</b></span>' +
     '<span class="ws-lb"><b class="ws-ln">' + esc(u.title) + '</b><span class="ws-cap">' + esc(wk(u.date)) + ' ' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + (u.venue ? '．' + esc(u.venue) : '') + '</span></span>' + wsTag(u) + '</button>';
 }
 // 首頁月曆：有課的日期標圓點（正取綠、候補琥珀），點日期在下方列出當天的課
