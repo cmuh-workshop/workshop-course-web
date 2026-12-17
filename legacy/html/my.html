@@ -467,7 +467,10 @@ function daysLeft(due) {
 }
 function h(n) { n = Math.round(Number(n || 0) * 10) / 10; return n + ' 小時'; }
 function dueChip(t) {
-  if (t.kind === 'preconfirm') return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 上課前</span>';
+  if (t.kind === 'preconfirm') {
+    if (t.over) return '<span class="chip-d d-red">已過回覆期限，請盡快回覆</span>';
+    return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + (t.set ? '請在 ' + esc(md(t.due.slice(0, 10))) + ' ' + esc(t.due.slice(11, 16)) + ' 前回覆' : esc(md(t.due.slice(0, 10))) + ' 上課前') + '</span>';
+  }
   if (!t.due) return '<span class="chip-d d-amber">已上課，請盡快填寫</span>';
   var n = daysLeft(t.due);
   return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 截止' + (n !== null && n <= 3 ? '．剩 ' + Math.max(n, 0) + ' 天' : '') + '</span>';

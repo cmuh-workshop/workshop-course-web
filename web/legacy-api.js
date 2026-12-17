@@ -204,8 +204,10 @@
         earned = Math.round(earned * 10) / 10; pend = Math.round(pend * 10) / 10;
         // 課前確認單：正取、需要填、第一單元開始前
         var preUrl = page('preconfirm', { cid: c.course_id }), preOpen = registered && !!r.pre_needed && (!first || now < first);
-        if (preOpen && !r.pre) tasks.push({ kind: 'preconfirm', course_id: c.course_id, title: c.title, url: preUrl, due: first || '',
-          soon: !!first && first.slice(0, 10) <= addDays(today, 3) });
+        // 期限：承辦人在出席確認設定的回覆期限（沒設時用開課時間）；過了期限仍可回覆，標成逾期
+        var preDue = r.pre_due || first || '';
+        if (preOpen && !r.pre) tasks.push({ kind: 'preconfirm', course_id: c.course_id, title: c.title, url: preUrl, due: preDue, set: !!r.pre_due,
+          over: !!preDue && now >= preDue, soon: !!preDue && preDue.slice(0, 10) <= addDays(today, 3) });
         var lastDate = ss.length ? ss[ss.length - 1].date || '' : '';
         var stage;
         if (r.status === 'cancelled') stage = 'cancelled';

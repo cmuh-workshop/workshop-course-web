@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=0ea08b75"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=20e7206a"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1506,7 +1506,10 @@ function daysLeft(due) {
 }
 function h(n) { n = Math.round(Number(n || 0) * 10) / 10; return n + ' 小時'; }
 function dueChip(t) {
-  if (t.kind === 'preconfirm') return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 上課前</span>';
+  if (t.kind === 'preconfirm') {
+    if (t.over) return '<span class="chip-d d-red">已過回覆期限，請盡快回覆</span>';
+    return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + (t.set ? '請在 ' + esc(md(t.due.slice(0, 10))) + ' ' + esc(t.due.slice(11, 16)) + ' 前回覆' : esc(md(t.due.slice(0, 10))) + ' 上課前') + '</span>';
+  }
   if (!t.due) return '<span class="chip-d d-amber">已上課，請盡快填寫</span>';
   var n = daysLeft(t.due);
   return '<span class="chip-d ' + (t.soon ? 'd-red' : 'd-amber') + '">' + esc(md(t.due.slice(0, 10))) + ' 截止' + (n !== null && n <= 3 ? '．剩 ' + Math.max(n, 0) + ' 天' : '') + '</span>';
