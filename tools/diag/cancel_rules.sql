@@ -8,4 +8,5 @@ select c.course_id, c.status, public.wcp_cancel_mode(c.audience_rule) mode,
 select x ->> 'course_id' cid, x ->> 'seats_left' seats_left, x -> 'quota' -> 'doctor' ->> 'left' doc_left, x -> 'quota' -> 'medical' ->> 'left' med_left
   from jsonb_array_elements(public.open_courses()) x order by 1;
 select 'cancel_requests' t, count(*) from public.cancel_requests;
+select 'holidays' t, jsonb_array_length(value) from public.app_settings where key = 'holidays';
 rollback;
