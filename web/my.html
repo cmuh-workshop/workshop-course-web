@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=fc4add10"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=dee5d8e9"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -950,6 +950,17 @@ function errorHtml(e) {
 .lr-act { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
 .lr-act .sp { flex: 1; }
 .lr-link { border: 0; background: none; color: #185fa5; font: inherit; font-size: 13px; cursor: pointer; padding: 0; text-decoration: none; }
+.cx-note { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #eef4fb; color: #1d3a5c; font-size: 14px; line-height: 1.6; }
+.cx-note.wait { background: #fff6e0; color: #6b4300; } .cx-note.off { background: #f3f1ee; color: #3d3a36; } .cx-note .lr-link { font-weight: 700; }
+.cx-hint { margin-top: 8px; font-size: 13px; color: #6b6257; }
+#cx-ov { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cx-bg { position: absolute; inset: 0; background: rgba(20,24,30,.45); }
+.cx-dlg { position: relative; background: #fff; border-radius: 16px; padding: 20px 22px; width: min(460px, 100%); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+.cx-dlg h2 { margin: 0; font-size: 19px; } .cx-c { font-size: 15px; color: #2b2b2b; } .cx-p { margin: 0; font-size: 14px; color: #4a4a4a; line-height: 1.6; }
+.cx-f { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; } .cx-f legend { font-weight: 700; font-size: 14px; margin-bottom: 6px; padding: 0; }
+.cx-f label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; min-height: 36px; }
+.cx-m { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; } .cx-m textarea { font: inherit; font-weight: 400; border: 1px solid #c9cfd6; border-radius: 10px; padding: 8px 10px; resize: vertical; }
+.cx-err { color: #a32d2d; font-size: 14px; } .cx-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .lr-cancel { border: 0; background: none; color: #a32d2d; font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
 .lr-pri { border: 0; border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block; }
 .p-blue { background: #0c447c; color: #e6f1fb; } .p-green { background: #27500a; color: #eaf3de; }
@@ -1571,6 +1582,65 @@ function cTasks(c) {
   }
   return out.join('');
 }
+/* ---------- 取消：自行取消／申請取消（工作坊型過期限）／取消後的狀態與下一步 ---------- */
+function at5(t) { return String(t || '').slice(5, 16).replace('-', '/'); }
+function cancelBtn(c) {
+  if (c.can_cancel) return '<button class="mx-btn ghost" data-cancel="' + esc(c.reg_id) + '">' + (c.stage === 'waitlist' ? '取消候補' : '取消報名') + '</button>';
+  if (c.can_request && !(c.cancel_req && c.cancel_req.status === 'pending')) return '<button class="mx-btn ghost" data-cxr="' + esc(c.reg_id) + '">申請取消</button>';
+  return '';
+}
+function cancelInfo(c) {
+  var q = c.cancel_req, rs = c.cancel_reason || '';
+  if (c.stage === 'cancelled') {
+    var who = /^學員申請取消/.test(rs) ? '承辦人已同意您的取消申請' : rs === '學員自行取消' ? '您已自行取消報名' : /無法出席/.test(rs) ? '您回覆無法出席，已取消報名' : '承辦人已為您取消報名';
+    var why = rs && rs !== '學員自行取消' && rs !== '承辦人取消' ? rs.replace(/^學員申請取消：/, '') : '';
+    var go = '<a class="lr-link" href="' + esc(c.course_url) + '">重新報名</a>';
+    var nx = c.reopen === 'seat' ? '目前還有名額，想參加可以' + go + '。' : c.reopen === 'wait' ? '目前額滿，' + go + '會排入候補。' : c.reopen === 'full' ? '目前額滿，無法重新報名。' : '';
+    return '<div class="cx-note off"><b>' + who + '</b>' + (c.cancelled_at ? '（' + esc(at5(c.cancelled_at)) + '）' : '') + (why ? '<br>取消原因：' + esc(why) : '') + (nx ? '<br>' + nx : '') + '</div>';
+  }
+  if (q && q.status === 'pending') return '<div class="cx-note wait"><b>取消申請處理中</b>（' + esc(at5(q.at)) + ' 送出，原因：' + esc(q.kind) + '）<br>承辦人確認前，您仍是正取。' +
+    '<button class="lr-cancel" style="margin-left:8px" data-cxw="' + esc(q.id) + '">撤回申請</button></div>';
+  if (q && q.status === 'replied' && c.status === 'registered') return '<div class="cx-note"><b>承辦人回覆您的取消申請</b>（' + esc(at5(q.replied_at)) + '）<br>' + esc(q.reply) + '</div>';
+  if (c.can_cancel && c.status === 'registered' && c.cancel_mode === 'workshop' && c.cancel_deadline) return '<div class="cx-hint">可自行取消至 ' + esc(at5(c.cancel_deadline)) + '，之後改為向承辦人申請取消。</div>';
+  return '';
+}
+var CX = null, CX_KINDS = ['臨時公務', '身體不適', '家庭因素', '其他'];
+function cxPaint() {
+  var ov = document.getElementById('cx-ov');
+  if (!CX) { if (ov) ov.remove(); return; }
+  var c = d.courses.filter(function (x) { return x.reg_id === CX.reg; })[0] || {}, f = (c.sessions || [])[0] || {};
+  if (!ov) { ov = document.createElement('div'); ov.id = 'cx-ov'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="cx-bg" data-cxx="1"></div><div class="cx-dlg" role="dialog" aria-modal="true" aria-labelledby="cx-t">' +
+    '<h2 id="cx-t">申請取消報名</h2><div class="cx-c"><b>' + esc(c.title || '') + '</b>' + (f.date ? '　' + esc(md(f.date)) + ' ' + esc(f.start_time || '') : '') + '</div>' +
+    '<p class="cx-p">已過自行取消期限（' + esc(at5(c.cancel_deadline)) + '），送出後由承辦人確認；<b>確認前您仍是正取</b>。</p>' +
+    '<fieldset class="cx-f"><legend>取消原因（必選）</legend>' + CX_KINDS.map(function (k) {
+      return '<label><input type="radio" name="cxk" value="' + k + '"' + (CX.kind === k ? ' checked' : '') + '> ' + k + '</label>'; }).join('') + '</fieldset>' +
+    '<label class="cx-m"><span>補充說明' + (CX.kind === '其他' ? '（必填）' : '（選填）') + '</span><textarea id="cx-msg" maxlength="500" rows="3" placeholder="例如：當天臨時排班">' + esc(CX.msg) + '</textarea></label>' +
+    (CX.err ? '<div class="cx-err">' + esc(CX.err) + '</div>' : '') +
+    '<div class="cx-acts"><button class="mx-btn soft" data-cxx="1">先不要</button><button class="mx-btn pri" data-cxs="1"' + (CX.busy ? ' disabled' : '') + '>' + (CX.busy ? '送出中…' : '送出申請') + '</button></div></div>';
+}
+document.addEventListener('change', function (ev) { if (CX && ev.target.name === 'cxk') { CX.kind = ev.target.value; CX.msg = (document.getElementById('cx-msg') || {}).value || ''; CX.err = ''; cxPaint(); } });
+document.addEventListener('click', function (ev) {
+  var t = ev.target.closest && ev.target.closest('[data-cxr],[data-cxw],[data-cxx],[data-cxs]'); if (!t || t.disabled) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (t.dataset.cxr) { CX = { reg: t.dataset.cxr, kind: '', msg: '', busy: false, err: '' }; cxPaint(); var r = document.querySelector('#cx-ov input'); if (r) r.focus(); return; }
+  if (t.dataset.cxx) { CX = null; cxPaint(); return; }
+  if (t.dataset.cxs) {
+    CX.msg = ((document.getElementById('cx-msg') || {}).value || '').trim();
+    if (!CX.kind) { CX.err = '請選擇取消原因'; cxPaint(); return; }
+    if (CX.kind === '其他' && !CX.msg) { CX.err = '選「其他」請補充說明'; cxPaint(); return; }
+    CX.busy = true; CX.err = ''; cxPaint();
+    call('pub_cancelReq', me.ltoken, CX.reg, CX.kind, CX.msg).then(function () { CX = null; cxPaint(); toast('已送出取消申請，承辦人確認後會寄信通知您'); load(true); },
+      function (e) { CX.busy = false; CX.err = e.message; cxPaint(); });
+    return;
+  }
+  if (t.dataset.cxw) {
+    t.disabled = true;
+    call('pub_cancelReqWithdraw', me.ltoken, Number(t.dataset.cxw)).then(function () { toast('已撤回取消申請'); load(true); }, function (e) { t.disabled = false; toast(e.message); });
+  }
+}, true);
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && CX) { CX = null; cxPaint(); } });
+
 function courseCard(c) {
   var f = c.sessions.filter(function (s) { return (s.date + ' ' + (s.end_time || '23:59')) > d.now; })[0] || c.sessions[c.sessions.length - 1] || {};
   var b = BADGE[c.stage] || ['', ''], up = ['prep', 'registered', 'today', 'ongoing'].indexOf(c.stage) >= 0 && c.status === 'registered';
@@ -1578,11 +1648,11 @@ function courseCard(c) {
   return '<article class="mc-card' + (c.stage === 'cancelled' ? ' off' : '') + '" id="card-' + esc(c.course_id) + '">' + dateBlock(f.date, STRIP[c.stage] ? STRIP[c.stage].replace('c-', '') : '') +
     '<div class="mc-bd"><div class="mc-top"><button class="mc-title" data-day="' + esc(c.reg_id) + '" data-date="' + esc(f.date || '') + '">' + esc(c.title) + '</button><span class="chip-d ' + b[1] + '" style="margin:0">' + tag + '</span></div>' +
       '<div class="cd-s">' + esc(f.start_time || '') + (f.end_time ? '–' + esc(f.end_time) : '') + (f.venue ? '．' + esc(f.venue) : '') + (c.sessions.length > 1 ? '．共 ' + c.sessions.length + ' 次' : '') + '</div>' +
-      cTasks(c) +
+      cTasks(c) + cancelInfo(c) +
       '<div class="mx-acts" style="margin-top:10px">' +
         '<button class="mx-btn soft" data-day="' + esc(c.reg_id) + '" data-date="' + esc(f.date || '') + '">查看當天課程</button>' +
         (up ? '<button class="mx-btn soft" data-ics="' + esc(c.reg_id) + '">加入行事曆</button>' : '') +
-        (c.can_cancel ? '<button class="mx-btn ghost" data-cancel="' + esc(c.reg_id) + '">' + (c.stage === 'waitlist' ? '取消候補' : '取消報名') + '</button>' : '') +
+        cancelBtn(c) +
       '</div></div></article>';
 }
 function coursesView() {
@@ -1648,8 +1718,8 @@ function dayView(c) {
       '<div class="cd-card"><div class="cd-k g">課後問卷</div>' + (survey ? '<div class="cd-s" style="margin:4px 0 10px">' + (c.survey.due ? esc(md(c.survey.due.slice(0, 10))) + ' 截止' : '請盡快填寫') + '</div>' + survey
         : after ? '<div class="cd-ok">✓ 已完成</div>' : '<div class="cd-s" style="font-size:15px">上課當天 18:00 寄出問卷連結，請在截止前填寫。</div>') + '</div>' +
     '</div></section>' +
-    '<div class="cd-foot"><a class="lr-link" href="' + esc(c.course_url) + '">完整課程頁 ↗</a>' +
-      (c.can_cancel ? '<button class="mx-btn ghost" data-cancel="' + esc(c.reg_id) + '">' + (c.stage === 'waitlist' ? '取消候補' : '取消報名') + '</button>' : '') + '</div></div>';
+    cancelInfo(c) + '<div class="cd-foot"><a class="lr-link" href="' + esc(c.course_url) + '">完整課程頁 ↗</a>' +
+      cancelBtn(c) + '</div></div>';
 }
 
 /* ---------- 任務管理：待完成／即將開放／已完成 ---------- */
@@ -1777,7 +1847,7 @@ app.addEventListener('click', function (ev) {
     var c = d.courses.filter(function (x) { return x.reg_id === t.dataset.cancel; })[0];
     if (!confirm('確定' + (c && c.stage === 'waitlist' ? '取消候補' : '取消報名') + '「' + (c ? c.title : '') + '」？取消後名額會釋出給候補者。')) return;
     t.disabled = true;
-    call('pub_cancelMine', me.ltoken, t.dataset.cancel).then(function () { toast('已取消'); load(true); }, function (e) { t.disabled = false; toast(e.message); });
+    call('pub_cancelMine', me.ltoken, t.dataset.cancel).then(function () { toast('已取消'); load(true); }, function (e) { t.disabled = false; toast(e.message); if (e.code === 'NEED_REQUEST') load(true); });
     return;
   }
   switch (t.dataset.act) {

@@ -154,6 +154,8 @@
     return learner('inquiry', { token: myToken(), course_id: courseId, kind: kind, message: message, email: email });
   };
   API.pub_cancelMine = function (token, regId) { return learner('cancel', { token: token, reg_id: regId }); };
+  API.pub_cancelReq = function (token, regId, kind, message) { return learner('cancel_req', { token: token, reg_id: regId, kind: kind, message: message }); };
+  API.pub_cancelReqWithdraw = function (token, reqId) { return learner('cancel_req_withdraw', { token: token, req_id: reqId }); };
   API.pub_setAltEmail = function (token, email) {
     return learner('alt_email', { token: token, email: email }).then(function (r) { return { alt_email: r.alt_email, updated: r.updated }; });
   };
@@ -227,7 +229,14 @@
           pre_reply: r.pre ? { attend: !!r.pre.attend, at: r.pre.at, url: preUrl } : null,
           survey: svTask ? { url: svTask.url, due: svTask.due } : null,
           course_url: page('register', { cid: c.course_id }),
-          can_cancel: r.status !== 'cancelled' && !(first && now >= first), attended: sessions.some(function (x) { return x.checked; }),
+          // 取消規則：一般課程型開課前都可自行取消；工作坊型過了期限（前一個工作日 17:00）正取改為「申請取消」
+          can_cancel: r.status !== 'cancelled' && !(first && now >= first) &&
+            !(r.status === 'registered' && r.cancel_mode === 'workshop' && r.cancel_deadline && now >= r.cancel_deadline),
+          can_request: r.status === 'registered' && r.cancel_mode === 'workshop' && !!r.cancel_deadline && now >= r.cancel_deadline && !(last && now >= last),
+          cancel_mode: r.cancel_mode || 'general', cancel_deadline: r.cancel_deadline || '', cancel_req: r.cancel_req || null,
+          cancel_reason: r.cancel_reason || '', cancelled_at: r.cancelled_at || '',
+          reopen: r.status === 'cancelled' && cc.status === 'open' && cc.window === 'open' ? (num(cc.seats_left) > 0 ? 'seat' : cc.waitlist_on ? 'wait' : 'full') : '',
+          attended: sessions.some(function (x) { return x.checked; }),
           remind_days: r.remind_days || [], mail_sent_at: r.mail_sent_at || '', created_at: r.created_at,
         });
       });

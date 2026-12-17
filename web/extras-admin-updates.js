@@ -27,7 +27,7 @@
           list.map(function (x) {
             var k = KIND[x.kind] || [x.kind, ''];
             return '<div class="ev2-r"><span class="t">' + e(String(x.at || '').slice(5).replace('-', '/')) + '</span><span class="n">' + e(x.name || '') + '</span>' +
-              '<span class="k ' + k[1] + '">' + e(k[0]) + '</span>' + (x.kind === 'self_cancel' && x.reason ? '<span class="r">原因：' + e(x.reason) + '</span>' : '') +
+              '<span class="k ' + k[1] + '">' + e(k[0]) + '</span>' + (x.kind === 'self_cancel' && x.reason && x.reason !== '學員自行取消' ? '<span class="r">原因：' + e(x.reason) + '</span>' : '') +
               '<button class="ev2-x" data-act="evSeen" data-v="' + x.id + '" title="知道了">✓</button></div>';
           }).join('') + '</div>';
       }).join('') + '</div>';

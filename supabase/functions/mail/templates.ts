@@ -592,8 +592,12 @@ function renderPoster(d: MailData, links: Links, opts: RenderOpts): { subject: s
         notes: notes([pre ? '若無法出席，請按「無法出席」，報名會取消並把名額讓給下一位候補同仁；之後想參加需要重新報名。' : '若無法參加，請盡早取消，讓下一位候補同仁遞補。']), foot: icsNote + tokNote });
     }
     case 'cancelled': {
-      const why = d.by_admin && d.reason && d.reason !== '承辦人取消' ? d.reason : '';
-      return poster(d, opts, { subject: subj, tag: '取消報名', lead: E.lead(d.by_admin ? '承辦人已為您取消報名，紀錄已保留。' : '您已取消報名，紀錄已保留。'),
+      // 三種取消方式（自行取消／回覆無法出席／承辦人取消或同意申請）用一致的說法，並都附上取消原因
+      const rs = String(d.reason || ''), isReq = rs.indexOf('學員申請取消') === 0, isPre = !d.by_admin && rs.indexOf('無法出席') >= 0;
+      const why = rs && rs !== '承辦人取消' && rs !== '學員自行取消' ? rs.replace(/^學員申請取消：/, '') : '';
+      const lead = isReq ? '承辦人已同意您的取消申請，紀錄已保留。' : d.by_admin ? '承辦人已為您取消報名，紀錄已保留。'
+        : isPre ? '您回覆無法出席，系統已為您取消報名，紀錄已保留。' : '您已取消報名，紀錄已保留。';
+      return poster(d, opts, { subject: subj, tag: '取消報名', lead: E.lead(lead),
         body: infoCard(dateRows(d, M) + venueRow(d) + extra.join('')) + (why ? softBox('取消原因', esc(why), '#f3f1ee', '#3d3a36') : ''),
         btns: bigBtn(links.course, '🔎 查看課程 ›', M), notes: notes(['想再參加，可在報名截止前重新報名（依當時名額或候補）。', '如有疑問，請聯絡教學部 師資培育中心。']) });
     }
@@ -868,6 +872,7 @@ export function renderInquiry(x: any, adminUrl: string): { subject: string; html
 /* ---------- 系統提醒（例：CBME 學員自動匯入失敗）：寄給承辦人 ---------- */
 export function renderAlert(x: any, adminUrl: string): { subject: string; html: string } {
   if (Array.isArray(x.digest)) return renderDigest(x, adminUrl);
+  if (x.kind === 'cancel_req') return renderCancelReq(x, adminUrl);
   const subject = `【系統提醒】${x.title || '系統通知'}`;
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
     `<body style="margin:0;padding:0;background:#f7efe3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
@@ -876,6 +881,23 @@ export function renderAlert(x: any, adminUrl: string): { subject: string; html: 
     para(`<b>${esc(x.title || '')}</b>（${esc(String(x.at || '').slice(5).replace('-', '/'))}）`) +
     para(esc(x.message || '')) +
     para('常見原因：CBME 或院內微軟帳號被登出、密碼已更換（請到 GitHub 專案的 Secrets 更新 CBME_PASSWORD）。排程明天會再試一次；在那之前，可以先在課程頁按「匯出給 CFD」手動匯入。') +
+    button(adminUrl, '開啟承辦總控台', true) +
+    `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統</p></td></tr></table></td></tr></table></body></html>`;
+  return { subject, html };
+}
+
+// 學員申請取消（工作坊型課程過了自行取消期限）：立即通知承辦人
+function renderCancelReq(x: any, adminUrl: string): { subject: string; html: string } {
+  const subject = `【申請取消】${x.name || ''}｜${x.course_title || ''}`;
+  const row = (k: string, v: string) => v ? `<tr><td style="padding:6px 12px 6px 0;font-family:${FONT};font-size:15px;color:#6b6257;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-family:${FONT};font-size:15px;color:#1e1b18">${esc(v)}</td></tr>` : '';
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:0;background:#f7efe3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7efe3" style="background:#f7efe3"><tr><td align="center" style="padding:24px 12px">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px"><tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #ecd9bd;border-radius:16px;padding:24px 26px">` +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td bgcolor="#f6e4c3" style="background:#f6e4c3;border-radius:999px;padding:4px 14px;font-family:${FONT};font-size:13px;font-weight:bold;color:#8a5400">申請取消</td></tr></table>` +
+    para('學員已過自行取消期限，送出取消申請，請到總控台「同意取消」或「回覆」（只回覆一次）。') +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 14px">` +
+      row('課程', `${x.course_title || ''}${x.first ? '（' + String(x.first).slice(5).replace('-', '/') + ' 開課）' : ''}`) + row('學員', `${x.name || ''}${x.unit ? '．' + x.unit : ''}`) +
+      row('原因', x.reason || '') + row('說明', x.message || '') + row('送出時間', String(x.at || '').slice(5).replace('-', '/')) + `</table>` +
     button(adminUrl, '開啟承辦總控台', true) +
     `<div style="clear:both;line-height:0;font-size:0">&nbsp;</div><p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.7;color:#5f5243">—<br>課程報名系統</p></td></tr></table></td></tr></table></body></html>`;
   return { subject, html };

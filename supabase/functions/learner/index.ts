@@ -70,6 +70,9 @@ async function handle(body: Record<string, unknown>) {
       ids, str(body.needs, 500), str(body.unit, 80), str(body.job, 40)]);
   }
   if (action === 'cancel') return await call('wcp_cancel', [who.emp_id, str(body.reg_id, 40), str(body.reason, 200)]);
+  // 工作坊型課程過了自行取消期限：申請取消（承辦人同意或回覆一次）、撤回申請
+  if (action === 'cancel_req') return await call('wcp_cancel_req_send', [who.emp_id, str(body.reg_id, 40), str(body.kind, 30), str(body.message, 500)]);
+  if (action === 'cancel_req_withdraw') return await call('wcp_cancel_req_withdraw', [who.emp_id, Number(body.req_id) || 0]);
   if (action === 'alt_email') return await call('wcp_set_alt_email', [who.emp_id, str(body.email, 120)]);
   return fail('BAD_ACTION', '不支援的操作');
 }

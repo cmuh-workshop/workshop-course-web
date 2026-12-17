@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=fc4add10"></script><script src="legacy-admin-api.js?v=ef0ee41c"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=dee5d8e9"></script><script src="legacy-admin-api.js?v=ef0ee41c"></script>
   <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1432,7 +1432,12 @@ function renderForm() {
       '<div class="card stack"><h2 style="font-size:16px;margin:0">報名設定</h2><div class="grid2">' +
         '<label class="f"><span>名額</span><input type="number" min="1" step="1" data-c="capacity" value="' + esc(f.capacity) + '"></label>' +
         dtField('reg_open_at', '報名開始', f.reg_open_at) + dtField('reg_close_at', '報名截止', f.reg_close_at) +
-      '</div>' + toggle('waitlist_on', '開放候補', '額滿後可登記候補，有人取消時依序遞補') + '</div>' +
+      '</div>' + toggle('waitlist_on', '開放候補', '額滿後可登記候補，有人取消時依序遞補') +
+        (function () { var cm = (f.audience_rule && f.audience_rule.cancel_mode) === 'workshop' ? 'workshop' : 'general';
+          return '<label class="f"><span>學員取消方式</span><select data-cm>' +
+            '<option value="general"' + (cm === 'general' ? ' selected' : '') + '>一般課程型：開課前學員都可以自己取消</option>' +
+            '<option value="workshop"' + (cm === 'workshop' ? ' selected' : '') + '>工作坊型：開課前一個工作日 17:00 後改為「申請取消」</option></select>' +
+            '<span class="small muted" style="font-weight:400">工作坊型適合要確切掌握人數（訂餐、分組）的課；過了期限，正取學員要送出申請，由承辦人同意或回覆。</span></label>'; })() + '</div>' +
       certCard(f) +
       '<div class="card stack"><h2 style="font-size:16px;margin:0">功能</h2>' +
         toggle('preconfirm_on', '出席確認', '報名後請學員確認出席與注意事項') +
@@ -3444,8 +3449,9 @@ if (st.view === 'list') loadList();
 <script src="extras-admin-preconfirm.js?v=aefc10fc"></script>
 <script src="extras-admin-prereq.js?v=32afa2ea"></script>
 <script src="extras-admin-status.js?v=30e3307f"></script>
-<script src="extras-admin-updates.js?v=91ae6f18"></script>
+<script src="extras-admin-updates.js?v=29251fd9"></script>
 <script src="extras-admin-zarea.js?v=3e6c06a7"></script>
+<script src="extras-admin-zcancel.js?v=d9c6b778"></script>
 <script src="extras-admin-zmail.js?v=12c21bfd"></script>
 <script src="extras-admin-zsend.js?v=e9cecc79"></script>
 </body>

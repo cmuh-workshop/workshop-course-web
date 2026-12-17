@@ -344,7 +344,12 @@ function renderForm() {
       '<div class="card stack"><h2 style="font-size:16px;margin:0">報名設定</h2><div class="grid2">' +
         '<label class="f"><span>名額</span><input type="number" min="1" step="1" data-c="capacity" value="' + esc(f.capacity) + '"></label>' +
         dtField('reg_open_at', '報名開始', f.reg_open_at) + dtField('reg_close_at', '報名截止', f.reg_close_at) +
-      '</div>' + toggle('waitlist_on', '開放候補', '額滿後可登記候補，有人取消時依序遞補') + '</div>' +
+      '</div>' + toggle('waitlist_on', '開放候補', '額滿後可登記候補，有人取消時依序遞補') +
+        (function () { var cm = (f.audience_rule && f.audience_rule.cancel_mode) === 'workshop' ? 'workshop' : 'general';
+          return '<label class="f"><span>學員取消方式</span><select data-cm>' +
+            '<option value="general"' + (cm === 'general' ? ' selected' : '') + '>一般課程型：開課前學員都可以自己取消</option>' +
+            '<option value="workshop"' + (cm === 'workshop' ? ' selected' : '') + '>工作坊型：開課前一個工作日 17:00 後改為「申請取消」</option></select>' +
+            '<span class="small muted" style="font-weight:400">工作坊型適合要確切掌握人數（訂餐、分組）的課；過了期限，正取學員要送出申請，由承辦人同意或回覆。</span></label>'; })() + '</div>' +
       certCard(f) +
       '<div class="card stack"><h2 style="font-size:16px;margin:0">功能</h2>' +
         toggle('preconfirm_on', '出席確認', '報名後請學員確認出席與注意事項') +
