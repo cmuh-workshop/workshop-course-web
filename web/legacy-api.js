@@ -153,7 +153,7 @@
   API.pub_inquirySend = function (courseId, kind, message, email) {
     return learner('inquiry', { token: myToken(), course_id: courseId, kind: kind, message: message, email: email });
   };
-  API.pub_cancelMine = function (token, regId) { return learner('cancel', { token: token, reg_id: regId }); };
+  API.pub_cancelMine = function (token, regId, reason) { return learner('cancel', { token: token, reg_id: regId, reason: reason || '' }); };
   API.pub_cancelReq = function (token, regId, kind, message) { return learner('cancel_req', { token: token, reg_id: regId, kind: kind, message: message }); };
   API.pub_cancelReqWithdraw = function (token, reqId) { return learner('cancel_req_withdraw', { token: token, req_id: reqId }); };
   API.pub_setAltEmail = function (token, email) {

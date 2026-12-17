@@ -118,6 +118,51 @@
     }
   }, true);
 
+  // 手動新增：有人候補時，先說明會跳過候補名單並要求填理由（理由記在學員紀錄）
+  var W = { why: '' };
+  document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'wl-why') W.why = ev.target.value; }, true);
+  var addReg0 = window.WCP_API && window.WCP_API.api_addReg;
+  if (addReg0) window.WCP_API.api_addReg = function (t, id, input) {
+    var self = this, args = [].slice.call(arguments);
+    if (!input || input.reason) return addReg0.apply(self, args);
+    return A.rpc('admin_waitlist_check', { p_course: id, p_job: input.job_category || '' }).then(function (x) {
+      if (!x || !x.count) return addReg0.apply(self, args);
+      W.why = ''; var okd = false;
+      return new Promise(function (resolve, reject) {
+        window.wcpAsk({ title: '目前有 ' + x.count + ' 位' + (x.pool_label ? x.pool_label : '') + '學員在候補',
+          body: '手動新增會讓 <b>' + e(input.name || input.emp_id || '') + '</b> 直接成為正取，<b>跳過候補名單</b>。<br>如果是名額有空，建議改用「遞補」照候補順序補上。',
+          more: '<label style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><b>理由（必填，會記在學員紀錄）</b>' +
+            '<textarea id="wl-why" rows="2" maxlength="200" placeholder="例如：講師指定助教、主管核准" style="font:inherit;font-size:16px;border:1px solid #ddd5cb;border-radius:8px;padding:8px 10px"></textarea></label>',
+          ok: '仍要新增' }, function () {
+          okd = true; var why = String(W.why || '').trim();
+          if (!why) { window.toast('請填寫理由'); reject({ ok: false, code: 'VALIDATION', message: '未新增：請填寫理由', details: ['有人候補時手動新增，要填寫理由'] }); return; }
+          args[2] = Object.assign({}, input, { reason: why });
+          addReg0.apply(self, args).then(resolve, reject);
+        });
+        // 按「再看看」或關閉：不新增
+        var tick = setInterval(function () {
+          if (!document.getElementById('wa-ov')) { clearInterval(tick); if (!okd) setTimeout(function () { reject({ ok: false, code: 'VALIDATION', message: '未新增', details: ['已取消新增'] }); }, 0); }
+        }, 400);
+      });
+    });
+  };
+
+  // 國定假日清單（工作坊型「前一個工作日」會跳過）
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act="cqHol"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    A.rpc('admin_holidays_get').then(function (list) {
+      W.hol = (list || []).join('\n');
+      window.wcpAsk({ title: '國定假日', body: '一行一個日期（例如 2027-01-01）。工作坊型課程的自行取消期限「開課前一個工作日 17:00」，會跳過週末和這些日子。',
+        more: '<textarea id="wl-hol" rows="12" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #ddd5cb;border-radius:8px;padding:8px 10px">' + e(W.hol) + '</textarea>',
+        ok: '儲存' }, function () {
+        var days = String(W.hol || '').split(/[\s,，、]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+        A.rpc('admin_holidays_set', { p_days: days }).then(function (r) { window.toast('已儲存 ' + r.count + ' 天國定假日'); }, function (er) { window.showError(er); });
+      });
+    }, function (er) { window.showError(er); });
+  }, true);
+  document.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'wl-hol') W.hol = ev.target.value; }, true);
+
   var css = document.createElement('style');
   css.textContent =
     '.cq{display:flex;flex-direction:column;gap:10px;margin:0 0 16px;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #f0c46a;border-left:6px solid #e9a300}' +

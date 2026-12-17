@@ -349,7 +349,8 @@ function renderForm() {
           return '<label class="f"><span>學員取消方式</span><select data-cm>' +
             '<option value="general"' + (cm === 'general' ? ' selected' : '') + '>一般課程型：開課前學員都可以自己取消</option>' +
             '<option value="workshop"' + (cm === 'workshop' ? ' selected' : '') + '>工作坊型：開課前一個工作日 17:00 後改為「申請取消」</option></select>' +
-            '<span class="small muted" style="font-weight:400">工作坊型適合要確切掌握人數（訂餐、分組）的課；過了期限，正取學員要送出申請，由承辦人同意或回覆。</span></label>'; })() + '</div>' +
+            '<span class="small muted" style="font-weight:400">工作坊型適合要確切掌握人數（訂餐、分組）的課；過了期限，正取學員要送出申請，由承辦人同意或回覆。「前一個工作日」會跳過週末與國定假日。</span></label>' +
+            '<div><button type="button" class="btn sm" data-act="cqHol">設定國定假日</button></div>'; })() + '</div>' +
       certCard(f) +
       '<div class="card stack"><h2 style="font-size:16px;margin:0">功能</h2>' +
         toggle('preconfirm_on', '出席確認', '報名後請學員確認出席與注意事項') +

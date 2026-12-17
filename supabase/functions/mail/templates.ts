@@ -593,8 +593,8 @@ function renderPoster(d: MailData, links: Links, opts: RenderOpts): { subject: s
     }
     case 'cancelled': {
       // 三種取消方式（自行取消／回覆無法出席／承辦人取消或同意申請）用一致的說法，並都附上取消原因
-      const rs = String(d.reason || ''), isReq = rs.indexOf('學員申請取消') === 0, isPre = !d.by_admin && rs.indexOf('無法出席') >= 0;
-      const why = rs && rs !== '承辦人取消' && rs !== '學員自行取消' ? rs.replace(/^學員申請取消：/, '') : '';
+      const rs = String(d.reason || ''), isReq = rs.indexOf('學員申請取消') === 0, isPre = !d.by_admin && rs.indexOf('無法出席') >= 0 && rs.indexOf('學員自行取消') !== 0;
+      const why = rs && rs !== '承辦人取消' && rs !== '學員自行取消' ? rs.replace(/^學員(申請|自行)取消：/, '') : '';
       const lead = isReq ? '承辦人已同意您的取消申請，紀錄已保留。' : d.by_admin ? '承辦人已為您取消報名，紀錄已保留。'
         : isPre ? '您回覆無法出席，系統已為您取消報名，紀錄已保留。' : '您已取消報名，紀錄已保留。';
       return poster(d, opts, { subject: subj, tag: '取消報名', lead: E.lead(lead),

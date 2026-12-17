@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=dee5d8e9"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=0ea08b75"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1206,6 +1206,118 @@ function errorHtml(e) {
 .hs-year { display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; font-weight: 700; color: #2b2622; padding: 6px 8px 8px; border-bottom: 2px solid #eadfce; margin-top: 8px; }
 .hs-year b { color: #27500a; font-size: 17px; } .hs-h { font-style: normal; font-size: 16px; font-weight: 700; color: #27500a; white-space: nowrap; }
 @media (max-width: 680px) { .lr-bnav { grid-template-columns: repeat(4, 1fr); } }
+/* ===== 12/17 改版：套用「工作坊課程平台 樣式範本」（米白底、淡灰綠次標題、學員端主要按鈕赤陶） ===== */
+.wrap.learn { max-width: 1120px; font-family: "Microsoft JhengHei", "微軟正黑體", "Noto Sans TC", "PingFang TC", system-ui, sans-serif; color: #2e2a26; font-size: 18px; }
+body { background: #faf8f5; }
+.lr-hero .hi { font-size: 26px; color: #1e1b18; } .lr-hero .sub { font-size: 16px; color: #5e5750; }
+.lr-av { width: 56px; height: 56px; background: #e3ece8; color: #1d4741; font-size: 24px; }
+.lr-tabs { background: none; border-bottom: 2px solid #ddd5cb; border-radius: 0; padding: 0; gap: 8px; }
+.lr-tabs button { border-radius: 0; padding: 12px 22px; font-size: 17px; font-weight: 700; color: #5e5750; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.lr-tabs button .ic { display: none; }
+.lr-tabs button.on { background: none; color: #a65a2a; box-shadow: none; border-bottom-color: #a65a2a; }
+.cnt { background: #a33a3a; }
+.mx-btn { min-height: 44px; padding: 0 20px; font-size: 17px; font-weight: 700; box-sizing: border-box; }
+.mx-btn.pri, .mx-btn.pri.amber, .mx-btn.pri.green { background: #a65a2a; color: #fff; } .mx-btn.pri:hover { background: #8d4a21; }
+.mx-btn.soft, .mx-btn.soft.g { background: #e3ece8; color: #1d4741; box-shadow: none; } .mx-btn.soft:hover { background: #d3e2dc; }
+.mx-btn.ghost { min-height: 44px; padding: 0 18px; border: 1px solid #ddd5cb; background: #fff; color: #a33a3a; font-size: 16px; }
+.mx-btn.ghost:hover { background: #f7e5e3; color: #a33a3a; }
+.mx-btn.ghost2 { border: 1px solid #ddd5cb; background: #fff; color: #2e2a26; }
+.lr-link { color: #a65a2a; font-size: 16px; font-weight: 700; }
+.chip-d { font-size: 14px; font-weight: 700; padding: 2px 12px; }
+.d-green { background: #e6efe3; color: #2f6b3a; } .d-amber { background: #faefd9; color: #86560a; } .d-red { background: #f7e5e3; color: #a33a3a; } .d-blue { background: #e3ece8; color: #1d4741; }
+.mx-date { background: #fff; color: #1e1b18; box-shadow: inset 0 0 0 1px #ddd5cb; } .mx-date .m { font-size: 14px; color: #5e5750; } .mx-date b { font-size: 30px; }
+.mx-date.amber { background: #faefd9; color: #86560a; box-shadow: none; } .mx-date.green { background: #e6efe3; color: #2f6b3a; box-shadow: none; } .mx-date.grey { background: #f2eee8; color: #5e5750; box-shadow: none; }
+.mc-card { border: 1px solid #ddd5cb; border-radius: 16px; padding: 20px; } .mc-title { font-size: 21px; color: #1e1b18; }
+.mc-task { font-size: 16px; border-top-color: #ddd5cb; } .mc-task .k { color: #5e5750; } .mc-task .v.ok { color: #2f6b3a; } .mc-task .v.warn { color: #86560a; }
+.cd-s { font-size: 16px; color: #5e5750; }
+.mc-seg { background: #f2eee8; } .mc-flt button { background: #fff; color: #2e2a26; box-shadow: inset 0 0 0 1px #ddd5cb; min-height: 44px; font-weight: 700; } .mc-flt button.on { background: #1e1b18; color: #fff; box-shadow: none; }
+.mc-seg button { min-height: 40px; font-weight: 700; } .mc-seg button.on { color: #1d4741; }
+.cx-note { font-size: 16px; line-height: 26px; padding: 12px 14px; border-radius: 12px; background: #e3ece8; color: #1d4741; }
+.cx-note.wait { background: #faefd9; color: #6b4300; } .cx-note.off { background: #f2eee8; color: #2e2a26; } .cx-hint { font-size: 16px; color: #5e5750; }
+.cx-dlg { border-radius: 16px; padding: 0 0 20px; gap: 14px; } .cx-dlg h2 { background: #e3ece8; color: #1d4741; font-size: 21px; padding: 14px 22px; margin: 0; }
+.cx-dlg > *:not(h2) { margin-left: 22px; margin-right: 22px; } .cx-c { font-size: 18px; } .cx-p { font-size: 16px; color: #2e2a26; line-height: 26px; }
+.cx-warn { background: #faefd9; border: 1.5px solid #d98a2b; border-radius: 12px; padding: 12px 14px; color: #6b4300; }
+.cx-f legend { font-size: 17px; color: #1e1b18; } .cx-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cx-f label { min-height: 48px; padding: 0 14px; border: 1px solid #ddd5cb; border-radius: 12px; font-size: 18px; } .cx-f label:has(input:checked) { border: 2px solid #a65a2a; background: #fbf1ea; }
+.cx-f input { accent-color: #a65a2a; width: 20px; height: 20px; } .cx-m { font-size: 17px; } .cx-m textarea { font-size: 18px; border-color: #ddd5cb; } .cx-err { color: #a33a3a; font-size: 16px; font-weight: 700; }
+.cd-back { background: #f2eee8; min-height: 44px; }
+.cd-head, .cd-sec.w { box-shadow: inset 0 0 0 1px #ddd5cb; border-radius: 16px; }
+.cd-cal { box-shadow: 0 0 0 1px #ddd5cb; } .cd-cal .m { background: #a65a2a; } .cd-cal .d { color: #1e1b18; } .cd-when { color: #2e2a26; }
+.cd-sec.b { background: #fff; box-shadow: inset 0 0 0 1px #ddd5cb; } .cd-sec.a { background: #fff; box-shadow: inset 0 0 0 1px #ddd5cb; } .cd-sec.g { background: #fff; box-shadow: inset 0 0 0 1px #ddd5cb; }
+.cd-h { font-size: 21px; color: #1d4741 !important; }
+.cd-sec > .cd-h, .cd-sec > .tk-dh { background: #e3ece8; margin: -20px -22px 16px; padding: 12px 22px; border-radius: 16px 16px 0 0; }
+.cd-sec > .tk-dh .cd-h, .cd-sec > .tk-dh .cv-h2 { background: none; margin: 0 !important; padding: 0; font-size: 21px !important; color: #1d4741 !important; }
+.hx-mix .bar, .hx-mix .bar.empty { height: 12px; padding: 0; background: #f2eee8; } .hx-mix .lg { font-size: 16px; color: #2e2a26; }
+.cd-k, .cd-k.b, .cd-k.a, .cd-k.g { font-size: 17px; color: #1e1b18; } .cd-card { background: #faf8f5; } .cd-ok { color: #2f6b3a; }
+.cv-main, .cv-side { box-shadow: inset 0 0 0 1px #ddd5cb; border-radius: 16px; }
+.cv-cell { background: #faf8f5; } .cv-cell.ev { background: #fff; box-shadow: inset 0 0 0 1px #ddd5cb; } .cv-cell.today { box-shadow: inset 0 0 0 2px #1d4741; } .cv-cell.today .n { color: #1d4741; }
+.cv-ev { background: #2f6b3a; } .cv-ev.w { background: #86560a; } .cv-ev.g { background: #1d4741; } .cv-legend i.b { background: #2f6b3a; } .cv-legend i.w { background: #86560a; } .cv-legend i.g { background: #1d4741; } .cv-legend i.t { box-shadow: inset 0 0 0 2px #1d4741; }
+.cv-h2.g, .cv-big b { color: #2f6b3a; } .cv-h2.b { color: #1d4741; } .cv-h2.a { color: #86560a; } .cv-up b { color: #1d4741; } .cv-up.on { background: #e3ece8; box-shadow: none; } .cv-up:hover { background: #f2eee8; }
+.hm-sum { font-size: 16px; color: #5e5750; } .hm-sum b { color: #2f6b3a; }
+.tk-kpi { box-shadow: inset 0 0 0 1px #ddd5cb; border-radius: 16px; } .tk-kpi span { font-size: 17px; } .tk-kpi b { font-size: 32px; }
+.tk-kpi.g { color: #2f6b3a; } .tk-kpi.a { color: #86560a; } .tk-kpi.b { color: #1d4741; }
+.hx-hero { background: #fff; color: #1e1b18; box-shadow: inset 0 0 0 1px #ddd5cb; } .hx-hero .v { color: #2f6b3a; font-size: 32px; } .hx-hero .s { color: #86560a; font-size: 16px; }
+.hx-cat-h h3 { font-size: 21px; color: #1d4741; } .hx-cat-h .t { color: #2f6b3a; }
+.hx-g { --tone: #a65a2a; --soft: #faf8f5; --ink: #1e1b18; border-top: 0; box-shadow: inset 0 0 0 1px #ddd5cb; }
+.g-blue, .g-green, .g-purple, .g-amber, .g-grey { --tone: #a65a2a; --soft: #faf8f5; --ink: #1e1b18; }
+.hx-g-top .nm { font-size: 17px; } .hx-prog { font-size: 16px; color: #5e5750; } .hx-prog .bar { height: 10px; background: #f2eee8; }
+.hx-todo .lb { font-size: 14px; color: #5e5750; } .hx-todo span { font-size: 14px; color: #5e5750; border-color: #ddd5cb; }
+.hx-it .c { font-size: 14px; color: #5e5750; } .lr-note { font-size: 16px; color: #5e5750; background: #f2eee8; }
+/* 首頁區塊 */
+.ws-sec { background: #fff; border: 1px solid #ddd5cb; border-radius: 16px; overflow: hidden; margin-bottom: 24px; }
+.ws-h { background: #e3ece8; color: #1d4741; padding: 10px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 34px; }
+.ws-h h2 { margin: 0; font-size: 21px; line-height: 30px; font-weight: 700; }
+.ws-cnt { font-size: 15px; font-weight: 700; background: #faefd9; color: #86560a; border-radius: 999px; padding: 1px 10px; }
+.ws-next { display: flex; gap: 20px; padding: 20px; flex-wrap: wrap; align-items: flex-start; }
+.ws-cal { width: 96px; flex: none; border-radius: 12px; border: 1px solid #ddd5cb; overflow: hidden; text-align: center; }
+.ws-cal .m { background: #a65a2a; color: #fff; font-size: 16px; font-weight: 700; padding: 4px 0; } .ws-cal .d { font-size: 40px; line-height: 48px; font-weight: 700; color: #1e1b18; } .ws-cal .w { font-size: 16px; color: #5e5750; padding-bottom: 6px; }
+.ws-nb { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 6px; } .ws-nb .mx-acts { margin-top: 8px; }
+.ws-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ws-title { margin: 0; font-size: 26px; line-height: 34px; font-weight: 700; color: #1e1b18; } .ws-body { font-size: 18px; line-height: 30px; }
+.ws-cap { font-size: 16px; color: #5e5750; }
+.ws-tag { font-size: 14px; font-weight: 700; border-radius: 999px; padding: 2px 12px; white-space: nowrap; flex: none; }
+.ws-tag.g { background: #e6efe3; color: #2f6b3a; } .ws-tag.w { background: #faefd9; color: #86560a; } .ws-tag.t { background: #e3ece8; color: #1d4741; }
+.ws-list { padding: 4px 20px 8px; }
+.ws-li, .ws-up { display: flex; gap: 16px; align-items: center; padding: 14px 0; flex-wrap: wrap; }
+.ws-li + .ws-li, .ws-up + .ws-up { border-top: 1px solid #f2eee8; }
+.ws-up { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ws-up:hover .ws-ln { color: #a65a2a; text-decoration: underline; }
+.ws-lb { flex: 1; min-width: 220px; display: flex; flex-direction: column; }
+.ws-ln { border: 0; background: none; padding: 0; font: inherit; font-size: 18px; line-height: 30px; font-weight: 700; color: #1e1b18; text-align: left; cursor: pointer; }
+button.ws-ln:hover { color: #a65a2a; text-decoration: underline; }
+.ws-mini { width: 64px; flex: none; text-align: center; border: 1px solid #ddd5cb; border-radius: 10px; padding: 4px 0; display: flex; flex-direction: column; }
+.ws-mini i { font-style: normal; font-size: 14px; color: #5e5750; } .ws-mini b { font-size: 22px; line-height: 28px; color: #1e1b18; }
+.ws-ok { margin: 16px 20px; padding: 12px 14px; border-radius: 12px; background: #e6efe3; color: #2f6b3a; font-size: 17px; font-weight: 700; } .ws-ok.mute { background: #f2eee8; color: #2e2a26; font-weight: 400; }
+.ws-seg { display: inline-flex; background: #fff; border-radius: 999px; padding: 3px; gap: 2px; }
+.ws-seg button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; background: none; color: #1d4741; }
+.ws-seg button.on { background: #1d4741; color: #fff; }
+.ws-all { color: #1d4741; }
+.ws-calw { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.ws-mh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .ws-mh b { font-size: 21px; color: #1e1b18; min-width: 130px; text-align: center; }
+.ws-nav { width: 44px; height: 44px; border-radius: 999px; border: 1px solid #ddd5cb; background: #fff; font-size: 20px; cursor: pointer; color: #1e1b18; }
+.ws-lg { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; } .ws-lg i { width: 12px; height: 12px; border-radius: 999px; }
+.ws-lg i.g, .ws-day i.g { background: #2f6b3a; } .ws-lg i.w, .ws-day i.w { background: #d98a2b; }
+.ws-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.ws-wk { text-align: center; font-size: 16px; font-weight: 700; color: #5e5750; padding: 4px 0; } .ws-wk.r { color: #a33a3a; }
+.ws-day { min-height: 60px; border-radius: 12px; border: 1px solid #f2eee8; background: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #1e1b18; }
+.ws-day span { font-size: 18px; } .ws-day.ev span, .ws-day.today span { font-weight: 700; }
+.ws-day i { width: 10px; height: 10px; border-radius: 999px; }
+.ws-day.today { border: 2px solid #1d4741; } .ws-day.sel { border: 2px solid #a65a2a; background: #fbf1ea; }
+.ws-dayl { background: #faf8f5; border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; } .ws-dayl > b { font-size: 17px; color: #1e1b18; }
+.lr-tabs .tb-n, .lr-tabs .tb-b, .lr-tabs .tb-a, .lr-tabs .tb-g { background: none; color: #5e5750; }
+.lr-tabs .tb-n.on, .lr-tabs .tb-b.on, .lr-tabs .tb-a.on, .lr-tabs .tb-g.on { background: none; color: #a65a2a; border-bottom-color: #a65a2a; }
+.lr-bnav .tb-n.on, .lr-bnav .tb-b.on, .lr-bnav .tb-a.on, .lr-bnav .tb-g.on { background: none; color: #a65a2a; }
+html, body { background: #faf8f5; }
+.brandbar { background: #fff; box-shadow: inset 0 -1px 0 #ddd5cb; }
+.mc-card .mx-date { align-self: flex-start; padding: 6px 0; }
+.cx-dlg h2 { font-weight: 700; }
+@media (max-width: 680px) {
+  .ws-next { padding: 16px; } .ws-cal { width: 72px; } .ws-cal .d { font-size: 30px; line-height: 38px; } .ws-title { font-size: 21px; line-height: 30px; }
+  .ws-nb .mx-acts .mx-btn { flex: 1 1 100%; justify-content: center; } .ws-list { padding: 4px 16px 8px; } .ws-h { padding: 10px 16px; }
+  .ws-day { min-height: 44px; } .ws-day span { font-size: 16px; } .ws-grid { gap: 3px; } .ws-calw { padding: 12px; }
+  .ws-all { display: none; } .ws-mh { gap: 6px; } .ws-mh b { min-width: 0; font-size: 18px; } .ws-nav { width: 40px; height: 40px; } .ws-lg { font-size: 14px; gap: 4px; }
+  .cx-f { grid-template-columns: 1fr; } .lr-tabs button { padding: 12px 14px; }
+}
 </style>
 <script src="wcp-pages.js?v=bb39a694"></script>
 </head>
@@ -1359,7 +1471,8 @@ function readMatForm(f, done, fail) {
 <script>
 var app = document.getElementById('app');
 var me = getMe(), d = null;
-var st = { tab: 'home', filter: 'up', cview: 'list', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {} };
+var st = { tab: 'home', filter: 'up', cview: 'list', focus: '', menu: false, email: false, cal: '', month: '', day: '', det: {}, hview: '', hmonth: '', hday: '' };
+try { st.hview = localStorage.getItem('wcp_hview') === 'cal' ? 'cal' : 'list'; } catch (e) { st.hview = 'list'; }
 // 頁籤（2026-12-13 整併）：首頁＝現在要做什麼、我的課程＝我報了哪些課、時數與歷程＝我累積了多少
 // 原「任務管理」的待完成併入首頁，即將開放／已完成改掛在各課程卡；舊網址或按鈕的 tasks 會轉到首頁
 var TABS = [['home', '首頁', '⌂', 'n', '首頁'], ['courses', '我的課程', '▤', 'b', '課程'], ['hours', '時數與歷程', '★', 'g', '時數']];
@@ -1396,7 +1509,7 @@ function taskRow(t) {
     '<div class="ts">' + esc(t.title) + '</div></div><a class="lr-go" href="' + esc(t.url) + '">前往填寫</a></div>';
 }
 function tlRow(u) {
-  var st2 = u.status === 'waitlisted' ? '<span class="chip-d d-amber">候補第 ' + esc(u.waitlist_no) + ' 位</span>' : u.status === 'pending' ? '<span class="chip-d d-amber">待審核</span>' : '<span class="chip-d d-blue">已報名</span>';
+  var st2 = u.status === 'waitlisted' ? '<span class="chip-d d-amber">候補第 ' + esc(u.waitlist_no) + ' 位</span>' : u.status === 'pending' ? '<span class="chip-d d-amber">待審核</span>' : '<span class="chip-d d-green">正取</span>';
   return '<div class="lr-tl" data-focus="' + esc(u.course_id) + '"><div class="dd"><b>' + esc(md(u.date)) + '</b><span>' + esc(wk(u.date)) + '</span></div>' +
     '<div class="bd' + (u.status === 'registered' ? '' : ' w') + '"><div class="n">' + esc(u.title) + st2 + '</div>' +
     '<div class="m">' + esc(u.start_time || '') + (u.venue ? '．' + esc(u.venue) : '') + '</div></div></div>';
@@ -1474,18 +1587,68 @@ function upRow(u) {
     (u.status === 'waitlisted' ? '<i class="hm-st">候補</i>' : u.status === 'pending' ? '<i class="hm-st">待審核</i>' : '') + '</button>';
 }
 function taskName(t) { return t.kind === 'preconfirm' ? '出席確認' : '課後問卷'; }
+function wsSec(title, extra, body) { return '<section class="ws-sec"><div class="ws-h"><h2>' + title + '</h2>' + (extra || '') + '</div>' + body + '</section>'; }
+function wsTag(u) {
+  return u.status === 'waitlisted' ? '<span class="ws-tag w">候補第 ' + esc(u.waitlist_no) + ' 位</span>' : u.status === 'pending' ? '<span class="ws-tag w">待審核</span>' : '<span class="ws-tag g">正取</span>';
+}
+function wsNext() {
+  var u = uniqUpcoming()[0]; if (!u) return '';
+  var c = courseOf(u.course_id) || {}, need = c.stage === 'prep', p = String(u.date || '').split('-'), wt = whenText(u.date);
+  return wsSec('下一堂課', '', '<div class="ws-next"><div class="ws-cal"><div class="m">' + (+p[1] || '') + ' 月</div><div class="d">' + (+p[2] || '') + '</div><div class="w">' + esc(wk(u.date)) + '</div></div>' +
+    '<div class="ws-nb"><div class="ws-row">' + wsTag(u) + (wt ? '<span class="ws-cap">' + esc(wt) + '上課</span>' : '') + '</div>' +
+    '<h3 class="ws-title">' + esc(u.title) + '</h3>' +
+    '<div class="ws-body">' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + (u.venue ? '．' + esc(u.venue) : '') + '</div>' +
+    (u.status === 'registered' ? '<div class="ws-cap">請提前 30 分鐘到場，掃投影幕上的 QR Code 簽到。</div>' : '') +
+    '<div class="mx-acts">' +
+      (need ? '<a class="mx-btn pri" href="' + esc(c.preconfirm.url) + '">回覆是否出席</a>' : '') +
+      (c.reg_id ? '<button class="mx-btn ' + (need ? 'soft' : 'pri') + '" data-day="' + esc(c.reg_id) + '" data-date="' + esc(u.date) + '">查看當天課程</button>' : '') +
+      (c.reg_id && u.status === 'registered' ? '<button class="mx-btn soft" data-ics="' + esc(c.reg_id) + '">加入行事曆</button>' : '') +
+    '</div></div></div>');
+}
+function wsTasks() {
+  var n = d.tasks.length;
+  return wsSec('要完成的事', n ? '<span class="ws-cnt">' + n + ' 件</span>' : '', n ? '<div class="ws-list">' + d.tasks.map(function (t) {
+    var c = courseOf(t.course_id), soon = t.soon;
+    return '<div class="ws-li"><span class="ws-tag ' + (soon ? 'w' : 't') + '">' + (t.kind === 'preconfirm' ? '出席確認' : '課後問卷') + '</span>' +
+      '<div class="ws-lb">' + (c ? '<button class="ws-ln" data-goday="' + esc(c.reg_id) + '">' + esc(t.title) + '</button>' : '<b class="ws-ln">' + esc(t.title) + '</b>') + '<div class="ws-cap">' + dueChip(t) + '</div></div>' +
+      '<a class="mx-btn ' + (soon || t.kind === 'survey' ? 'pri' : 'soft') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '回覆是否出席' : '填寫問卷') + '</a></div>';
+  }).join('') + '</div>' : '<div class="ws-ok">✓ 目前沒有需要你處理的事</div>');
+}
+function wsUpRow(u) {
+  var c = courseOf(u.course_id), p = String(u.date || '').split('-');
+  return '<button class="ws-up" data-day="' + esc(c ? c.reg_id : '') + '" data-date="' + esc(u.date) + '"><span class="ws-mini"><i>' + (+p[1] || '') + ' 月</i><b>' + (+p[2] || '') + '</b></span>' +
+    '<span class="ws-lb"><b class="ws-ln">' + esc(u.title) + '</b><span class="ws-cap">' + esc(wk(u.date)) + ' ' + esc(u.start_time || '') + (u.end_time ? '–' + esc(u.end_time) : '') + (u.venue ? '．' + esc(u.venue) : '') + '</span></span>' + wsTag(u) + '</button>';
+}
+// 首頁月曆：有課的日期標圓點（正取綠、候補琥珀），點日期在下方列出當天的課
+function wsCal() {
+  var ym = st.hmonth || d.now.slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7), today = d.now.slice(0, 10);
+  var first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(), sel = st.hday || '';
+  if (!sel) { var nx = uniqUpcoming().filter(function (u) { return u.date.slice(0, 7) === ym; })[0]; sel = nx ? nx.date : (ym === today.slice(0, 7) ? today : ym + '-01'); }
+  var cells = [];
+  for (var i = 0; i < first; i++) cells.push('<span></span>');
+  for (var n = 1; n <= days; n++) {
+    var ymd = ym + '-' + ('0' + n).slice(-2), ev = eventsOn(ymd), w = ev.some(function (e) { return e.c.status !== 'registered'; });
+    cells.push('<button class="ws-day' + (ymd === sel ? ' sel' : '') + (ymd === today ? ' today' : '') + (ev.length ? ' ev' : '') + '" data-act="hvDay" data-v="' + ymd + '" aria-pressed="' + (ymd === sel) + '"' +
+      ' aria-label="' + m + ' 月 ' + n + ' 日' + (ev.length ? '，' + ev.length + ' 堂課' : '') + '"><span>' + n + '</span><i class="' + (ev.length ? (w ? 'w' : 'g') : '') + '"></i></button>');
+  }
+  var list = eventsOn(sel), sp = sel.split('-');
+  return '<div class="ws-calw"><div class="ws-mh"><button class="ws-nav" data-act="hvMon" data-v="-1" aria-label="上個月">‹</button><b>' + y + ' 年 ' + m + ' 月</b><button class="ws-nav" data-act="hvMon" data-v="1" aria-label="下個月">›</button>' +
+      (ym !== today.slice(0, 7) ? '<button class="lr-link" data-act="hvMon" data-v="0">回到本月</button>' : '') +
+      '<span style="flex:1"></span><span class="ws-lg"><i class="g"></i>正取</span><span class="ws-lg"><i class="w"></i>候補</span></div>' +
+    '<div class="ws-grid">' + WEEK.map(function (x, k) { return '<span class="ws-wk' + (k === 0 || k === 6 ? ' r' : '') + '">' + x + '</span>'; }).join('') + cells.join('') + '</div>' +
+    '<div class="ws-dayl"><b>' + (+sp[1]) + '/' + (+sp[2]) + '（' + WEEK[new Date(+sp[0], +sp[1] - 1, +sp[2]).getDay()] + '）' + (list.length ? '的課' : '') + '</b>' +
+      (list.length ? list.map(function (e) {
+        return '<div class="ws-li"><div class="ws-lb"><b class="ws-ln">' + esc(e.c.title) + '</b><span class="ws-cap">' + esc(e.s.start_time || '') + (e.s.end_time ? '–' + esc(e.s.end_time) : '') + (e.s.venue ? '．' + esc(e.s.venue) : '') + '</span></div>' +
+          wsTag({ status: e.c.status, waitlist_no: e.c.waitlist_no }) + '<button class="mx-btn soft" data-day="' + esc(e.c.reg_id) + '" data-date="' + esc(sel) + '">查看當天課程</button></div>';
+      }).join('') : '<div class="ws-cap">這一天沒有課。點有圓點的日期，可以看當天的課。</div>') + '</div></div>';
+}
 function homeView() {
-  var ups = uniqUpcoming(), recs = d.records.filter(function (r) { return r.year === d.year; });
-  return nextCard() +
-    '<section class="cd-sec a" style="margin-bottom:18px"><div class="tk-dh"><span class="cd-h" style="font-size:24px;margin:0">要完成的事' + (d.tasks.length ? '<span class="hm-cnt">' + d.tasks.length + ' 項</span>' : '') + '</span></div>' +
-      (d.tasks.length ? '<div class="cd-col">' + d.tasks.map(function (t) {
-        var c = courseOf(t.course_id);
-        return '<div class="tk-row hot"><span class="tk-tag ' + (t.kind === 'preconfirm' ? 'a' : 'g') + '">' + taskName(t) + '</span>' +
-          '<div style="flex:1;min-width:200px">' + (c ? '<button class="tk-name" data-goday="' + esc(c.reg_id) + '">' + esc(t.title) + '</button>' : '<b style="font-size:17px">' + esc(t.title) + '</b>') + '<div class="cd-s">' + dueChip(t) + '</div></div>' +
-          '<a class="mx-btn pri ' + (t.kind === 'preconfirm' ? 'amber' : 'green') + '" href="' + esc(t.url) + '">' + (t.kind === 'preconfirm' ? '回覆是否出席' : '填寫問卷') + '</a></div>';
-      }).join('') + '</div>' : '<div class="cv-todo" style="font-size:17px"><b>✓</b> 目前沒有需要你處理的事</div>') + '</section>' +
-    '<section class="cd-sec w" style="margin-bottom:14px"><div class="tk-dh"><span class="cd-h" style="font-size:24px;margin:0;color:#0c447c">接下來的課</span><button class="lr-link" data-tab="courses">全部課程與月曆 →</button></div>' +
-      (ups.length ? ups.slice(0, 4).map(upRow).join('') : '<div class="cd-none">目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a></div>') + '</section>' +
+  var ups = uniqUpcoming(), recs = d.records.filter(function (r) { return r.year === d.year; }), cal = st.hview === 'cal';
+  var sw = '<span style="flex:1"></span><span class="ws-seg" role="group" aria-label="顯示方式"><button data-act="hvList" aria-pressed="' + !cal + '" class="' + (cal ? '' : 'on') + '">列表</button>' +
+    '<button data-act="hvCal" aria-pressed="' + cal + '" class="' + (cal ? 'on' : '') + '">月曆</button></span><button class="lr-link ws-all" data-tab="courses">全部課程</button>';
+  return wsNext() + wsTasks() +
+    wsSec('接下來的課', sw, cal ? wsCal() : (ups.length ? '<div class="ws-list">' + ups.slice(0, 5).map(wsUpRow).join('') + '</div>'
+      : '<div class="ws-ok mute">目前沒有排定的課程．<a href="' + esc(pageUrl('home')) + '">看看報名中的課程</a></div>')) +
     '<div class="hm-sum"><span>' + esc(d.year) + ' 年度已累積 <b>' + esc(d.stats.earned) + ' 小時</b></span><span aria-hidden="true">．</span><span>今年完成 ' + recs.length + ' 門</span>' +
       '<span style="flex:1"></span><button class="lr-link" data-tab="hours">時數與歷程 →</button></div>';
 }
@@ -1499,9 +1662,9 @@ function inFilter(c, f) {
   if (f === 'done') return ['after', 'done', 'not_ok'].indexOf(c.stage) >= 0;
   return c.stage === 'cancelled';
 }
-var BADGE = { prep: ['已報名', 'd-blue'], registered: ['已報名', 'd-blue'], today: ['已報名', 'd-blue'], ongoing: ['已報名', 'd-blue'], pending: ['待審核', 'd-amber'],
+var BADGE = { prep: ['正取', 'd-green'], registered: ['正取', 'd-green'], today: ['正取', 'd-green'], ongoing: ['正取', 'd-green'], pending: ['待審核', 'd-amber'],
   waitlist: ['候補', 'd-amber'], after: ['已上課', 'd-green'], done: ['已完成', 'd-green'], not_ok: ['未達標', 'd-grey'], cancelled: ['已取消', 'd-grey'] };
-var STAGE_TEXT = { prep: '課前準備', registered: '已報名', today: '上課當天', ongoing: '進行中', pending: '待審核', waitlist: '候補', after: '課後待辦', done: '已完成', not_ok: '已結束', cancelled: '已取消' };
+var STAGE_TEXT = { prep: '課前準備', registered: '正取', today: '上課當天', ongoing: '進行中', pending: '待審核', waitlist: '候補', after: '課後待辦', done: '已完成', not_ok: '已結束', cancelled: '已取消' };
 var STRIP = { waitlist: 'c-amber', pending: 'c-amber', after: 'c-green', done: 'c-green', not_ok: 'c-grey', cancelled: 'c-grey' };
 function calRow(c) {
   var f = c.sessions.filter(function (s) { return (s.date + ' ' + (s.end_time || '23:59')) > d.now; });
@@ -1557,7 +1720,7 @@ function monthView() {
     (ym !== d.now.slice(0, 7) ? '<div style="text-align:center;margin:-6px 0 10px"><button class="lr-link" data-month="0">回到本月</button></div>' : '') +
     '<div class="cv-grid cv-wk">' + WEEK.map(function (w) { return '<span>' + w + '</span>'; }).join('') + '</div>' +
     '<div class="cv-grid">' + cells.join('') + '</div>' +
-    '<div class="cv-legend"><span><i class="b"></i>已報名的課（點一下看當天課程）</span><span><i class="w"></i>候補・審核中</span><span><i class="g"></i>已完成</span><span><i class="t"></i>今天</span></div></section>';
+    '<div class="cv-legend"><span><i class="b"></i>正取的課（點一下看當天課程）</span><span><i class="w"></i>候補・審核中</span><span><i class="g"></i>已完成</span><span><i class="t"></i>今天</span></div></section>';
 }
 // 我的課程：每門課一張卡（狀態、這門課要做的事、操作），可切換清單／月曆
 var CFILTERS = [['up', '即將上課'], ['done', '已完成'], ['cancel', '已取消']];
@@ -1592,8 +1755,8 @@ function cancelBtn(c) {
 function cancelInfo(c) {
   var q = c.cancel_req, rs = c.cancel_reason || '';
   if (c.stage === 'cancelled') {
-    var who = /^學員申請取消/.test(rs) ? '承辦人已同意您的取消申請' : rs === '學員自行取消' ? '您已自行取消報名' : /無法出席/.test(rs) ? '您回覆無法出席，已取消報名' : '承辦人已為您取消報名';
-    var why = rs && rs !== '學員自行取消' && rs !== '承辦人取消' ? rs.replace(/^學員申請取消：/, '') : '';
+    var who = /^學員申請取消/.test(rs) ? '承辦人已同意您的取消申請' : /^學員自行取消/.test(rs) ? '您已自行取消報名' : /無法出席/.test(rs) ? '您回覆無法出席，已取消報名' : '承辦人已為您取消報名';
+    var why = rs && rs !== '學員自行取消' && rs !== '承辦人取消' ? rs.replace(/^學員(申請|自行)取消：/, '') : '';
     var go = '<a class="lr-link" href="' + esc(c.course_url) + '">重新報名</a>';
     var nx = c.reopen === 'seat' ? '目前還有名額，想參加可以' + go + '。' : c.reopen === 'wait' ? '目前額滿，' + go + '會排入候補。' : c.reopen === 'full' ? '目前額滿，無法重新報名。' : '';
     return '<div class="cx-note off"><b>' + who + '</b>' + (c.cancelled_at ? '（' + esc(at5(c.cancelled_at)) + '）' : '') + (why ? '<br>取消原因：' + esc(why) : '') + (nx ? '<br>' + nx : '') + '</div>';
@@ -1608,16 +1771,17 @@ var CX = null, CX_KINDS = ['臨時公務', '身體不適', '家庭因素', '其�
 function cxPaint() {
   var ov = document.getElementById('cx-ov');
   if (!CX) { if (ov) ov.remove(); return; }
-  var c = d.courses.filter(function (x) { return x.reg_id === CX.reg; })[0] || {}, f = (c.sessions || [])[0] || {};
+  var c = d.courses.filter(function (x) { return x.reg_id === CX.reg; })[0] || {}, f = (c.sessions || [])[0] || {}, self = CX.mode === 'self', wl = c.stage === 'waitlist';
   if (!ov) { ov = document.createElement('div'); ov.id = 'cx-ov'; document.body.appendChild(ov); }
   ov.innerHTML = '<div class="cx-bg" data-cxx="1"></div><div class="cx-dlg" role="dialog" aria-modal="true" aria-labelledby="cx-t">' +
-    '<h2 id="cx-t">申請取消報名</h2><div class="cx-c"><b>' + esc(c.title || '') + '</b>' + (f.date ? '　' + esc(md(f.date)) + ' ' + esc(f.start_time || '') : '') + '</div>' +
-    '<p class="cx-p">已過自行取消期限（' + esc(at5(c.cancel_deadline)) + '），送出後由承辦人確認；<b>確認前您仍是正取</b>。</p>' +
-    '<fieldset class="cx-f"><legend>取消原因（必選）</legend>' + CX_KINDS.map(function (k) {
+    '<h2 id="cx-t">' + (self ? (wl ? '取消候補' : '取消報名') : '申請取消報名') + '</h2><div class="cx-c"><b>' + esc(c.title || '') + '</b>' + (f.date ? '　' + esc(md(f.date)) + ' ' + esc(f.start_time || '') : '') + '</div>' +
+    (self ? '<p class="cx-p cx-warn">' + (wl ? '取消後會失去候補順位；之後想參加要重新報名，排到候補最後。' : '取消後名額會釋出給候補同仁。之後想參加要重新報名，額滿時只能排候補。') + '</p>'
+      : '<p class="cx-p cx-warn">已過自行取消期限（' + esc(at5(c.cancel_deadline)) + '），送出後由承辦人確認；<b>確認前您仍是正取</b>。</p>') +
+    '<fieldset class="cx-f"><legend>取消原因' + (self ? '（選填）' : '（必選）') + '</legend>' + CX_KINDS.map(function (k) {
       return '<label><input type="radio" name="cxk" value="' + k + '"' + (CX.kind === k ? ' checked' : '') + '> ' + k + '</label>'; }).join('') + '</fieldset>' +
     '<label class="cx-m"><span>補充說明' + (CX.kind === '其他' ? '（必填）' : '（選填）') + '</span><textarea id="cx-msg" maxlength="500" rows="3" placeholder="例如：當天臨時排班">' + esc(CX.msg) + '</textarea></label>' +
     (CX.err ? '<div class="cx-err">' + esc(CX.err) + '</div>' : '') +
-    '<div class="cx-acts"><button class="mx-btn soft" data-cxx="1">先不要</button><button class="mx-btn pri" data-cxs="1"' + (CX.busy ? ' disabled' : '') + '>' + (CX.busy ? '送出中…' : '送出申請') + '</button></div></div>';
+    '<div class="cx-acts"><button class="mx-btn ghost2" data-cxx="1">先不要</button><button class="mx-btn pri" data-cxs="1"' + (CX.busy ? ' disabled' : '') + '>' + (CX.busy ? '處理中…' : self ? (wl ? '確定取消候補' : '確定取消報名') : '送出申請') + '</button></div></div>';
 }
 document.addEventListener('change', function (ev) { if (CX && ev.target.name === 'cxk') { CX.kind = ev.target.value; CX.msg = (document.getElementById('cx-msg') || {}).value || ''; CX.err = ''; cxPaint(); } });
 document.addEventListener('click', function (ev) {
@@ -1627,6 +1791,14 @@ document.addEventListener('click', function (ev) {
   if (t.dataset.cxx) { CX = null; cxPaint(); return; }
   if (t.dataset.cxs) {
     CX.msg = ((document.getElementById('cx-msg') || {}).value || '').trim();
+    if (CX.mode === 'self') {
+      if (CX.kind === '其他' && !CX.msg) { CX.err = '選「其他」請補充說明'; cxPaint(); return; }
+      var why = CX.kind ? '學員自行取消：' + CX.kind + (CX.msg ? '（' + CX.msg + '）' : '') : (CX.msg ? '學員自行取消：' + CX.msg : '');
+      CX.busy = true; CX.err = ''; cxPaint();
+      call('pub_cancelMine', me.ltoken, CX.reg, why).then(function () { CX = null; cxPaint(); toast('已取消'); load(true); },
+        function (e) { CX.busy = false; CX.err = e.message; cxPaint(); if (e.code === 'NEED_REQUEST') { CX = null; cxPaint(); toast(e.message); load(true); } });
+      return;
+    }
     if (!CX.kind) { CX.err = '請選擇取消原因'; cxPaint(); return; }
     if (CX.kind === '其他' && !CX.msg) { CX.err = '選「其他」請補充說明'; cxPaint(); return; }
     CX.busy = true; CX.err = ''; cxPaint();
@@ -1650,7 +1822,7 @@ function courseCard(c) {
       '<div class="cd-s">' + esc(f.start_time || '') + (f.end_time ? '–' + esc(f.end_time) : '') + (f.venue ? '．' + esc(f.venue) : '') + (c.sessions.length > 1 ? '．共 ' + c.sessions.length + ' 次' : '') + '</div>' +
       cTasks(c) + cancelInfo(c) +
       '<div class="mx-acts" style="margin-top:10px">' +
-        '<button class="mx-btn soft" data-day="' + esc(c.reg_id) + '" data-date="' + esc(f.date || '') + '">查看當天課程</button>' +
+        '<button class="mx-btn ' + (c.stage === 'cancelled' ? 'soft' : 'pri') + '" data-day="' + esc(c.reg_id) + '" data-date="' + esc(f.date || '') + '">查看當天課程</button>' +
         (up ? '<button class="mx-btn soft" data-ics="' + esc(c.reg_id) + '">加入行事曆</button>' : '') +
         cancelBtn(c) +
       '</div></div></article>';
@@ -1844,13 +2016,13 @@ app.addEventListener('click', function (ev) {
   if (t.dataset.month !== undefined) { var nm = +t.dataset.month; st.month = nm ? shiftYm(st.month || d.now.slice(0, 7), nm) : ''; render(); return; }
   if (t.dataset.ics) { downloadIcs(d.courses.filter(function (c) { return c.reg_id === t.dataset.ics; })[0]); return; }
   if (t.dataset.cancel) {
-    var c = d.courses.filter(function (x) { return x.reg_id === t.dataset.cancel; })[0];
-    if (!confirm('確定' + (c && c.stage === 'waitlist' ? '取消候補' : '取消報名') + '「' + (c ? c.title : '') + '」？取消後名額會釋出給候補者。')) return;
-    t.disabled = true;
-    call('pub_cancelMine', me.ltoken, t.dataset.cancel).then(function () { toast('已取消'); load(true); }, function (e) { t.disabled = false; toast(e.message); if (e.code === 'NEED_REQUEST') load(true); });
+    CX = { mode: 'self', reg: t.dataset.cancel, kind: '', msg: '', busy: false, err: '' }; cxPaint();
     return;
   }
   switch (t.dataset.act) {
+    case 'hvList': case 'hvCal': st.hview = t.dataset.act === 'hvCal' ? 'cal' : 'list'; try { localStorage.setItem('wcp_hview', st.hview); } catch (e) { /* 忽略 */ } render(); break;
+    case 'hvMon': var mv = +t.dataset.v; st.hmonth = mv ? shiftYm(st.hmonth || d.now.slice(0, 7), mv) : ''; st.hday = ''; render(); break;
+    case 'hvDay': st.hday = t.dataset.v; render(); break;
     case 'menu': st.menu = !st.menu; render(); break;
     case 'dayBack': st.day = ''; render(); break;
     case 'cvList': st.cview = 'list'; render(); break;
