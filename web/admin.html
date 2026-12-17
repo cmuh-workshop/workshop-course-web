@@ -3081,9 +3081,31 @@ app.addEventListener('click', function (ev) {
         if (!box.hidden) { box.hidden = true; break; }
         if (typeof qrcode !== 'function') { toast('QR Code 元件尚未載入，請重新整理頁面'); break; }
         var q = qrcode(0, 'M'); q.addData(el.dataset.url); q.make();
-        box.innerHTML = '<img alt="QR Code" src="' + q.createDataURL(6, 4) + '"><div class="small muted">' + esc(el.dataset.url) + '</div>';
+        box.innerHTML = '<img alt="QR Code（點一下放大）" title="點一下放大" data-act="qrZoom" data-url="' + esc(el.dataset.url) + '" style="cursor:zoom-in" src="' + q.createDataURL(6, 4) + '"><div class="small muted" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap"><span style="user-select:all">' + esc(el.dataset.url) + '</span><button class="btn sm" data-copy="' + esc(el.dataset.url) + '">複製網址</button><span>（點 QR 可放大投影）</span></div>';
         box.hidden = false;
       }
+      break;
+    case 'qrZoom':
+      (function (url) {
+        var q2 = qrcode(0, 'M'); q2.addData(url); q2.make();
+        var ov = document.createElement('div');
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'QR Code 放大');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;cursor:zoom-out';
+        ov.innerHTML = '<img alt="QR Code" src="' + q2.createDataURL(16, 2) + '" style="width:min(86vh,92vw);height:auto;image-rendering:pixelated">' +
+          '<div style="display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:0 20px"><span class="qz-url" style="font-size:20px;color:#2e2a26;word-break:break-all;text-align:center;user-select:all;cursor:text">' + esc(url) + '</span>' +
+          '<button type="button" class="btn qz-copy" style="font-size:17px;min-height:44px;padding:0 20px;cursor:pointer">複製網址</button></div>' +
+          '<div style="font-size:15px;color:#5e5750">點任意處或按 Esc 關閉</div>';
+        var close = function () { ov.remove(); document.removeEventListener('keydown', onKey); };
+        var onKey = function (e) { if (e.key === 'Escape') close(); };
+        ov.addEventListener('click', function (e) {
+          if (e.target.closest('.qz-url')) return;
+          var cb = e.target.closest('.qz-copy');
+          if (cb) { copyText(url); cb.textContent = '已複製 ✓'; setTimeout(function () { cb.textContent = '複製網址'; }, 1500); return; }
+          close();
+        });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(ov);
+      })(el.dataset.url);
       break;
     case 'linkShort':
       el.disabled = true; el.textContent = '產生中…';
