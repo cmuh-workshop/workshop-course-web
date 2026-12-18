@@ -45,6 +45,7 @@
         '<div class="pp-kp">' + kp(t.acked, '已確認', 'ok') + kp(t.unacked, '未確認', 'warn') + kp(t.failed, '寄送失敗', 'bad') + kp(t.unsent + t.pending, '未寄送／寄送中', 'mute') + '</div>' +
         '<div class="pp-row"><span class="pp-sub">共 ' + t.total + ' 人（正取＋候補），確認率 ' + pct + '%。「已寄送」不代表學員已讀，按了「我已收到」才算確認。</span></div>' +
         '<div class="pp-row"><button class="btn sm primary" data-act="ppMail">' + (t.unsent ? '寄延期通知' : '再寄一次延期通知') + '</button>' +
+        '<button class="btn sm" data-act="ppReason">修改原因</button>' +
         '<button class="btn sm" data-act="ppList">' + (P.open ? '收合名單' : '顯示名單') + '</button></div>' + people + '</div>';
     }
     if (future.length) {
@@ -107,6 +108,23 @@
     ev.preventDefault(); ev.stopPropagation();
     if (act === 'ppList') { P.open = !P.open; paint(); return; }
     if (act === 'ppMail') { window.wcpGoMail({ group: 'reg', segs: ['registered', 'waitlisted'], kind: 'postpone' }); return; }
+    if (act === 'ppReason' && P.track) {
+      var info = P.track.info || {};
+      P.reason = info.reason || '';
+      window.wcpAsk({
+        title: '修改延期原因？',
+        body: '改完後，<b>之後寄出</b>的延期通知與學員的確認頁都會用新原因；已經寄出的信不會改。原本的原因會留在異動紀錄。',
+        more: '<div class="pp-f"><label for="pp-why"><b>延期原因</b></label><textarea id="pp-why" rows="3" maxlength="200">' + e(info.reason || '') + '</textarea></div>',
+        ok: '儲存原因'
+      }, function () {
+        var reason = (P.reason || '').trim();
+        if (!reason) { window.toast('請填寫延期原因'); return; }
+        A.rpc('admin_change_reason', { p_change: Number(info.change_id), p_reason: reason }).then(function () {
+          window.toast('已更新延期原因'); load(P.cid);
+        }, function (er) { window.showError(er); });
+      });
+      return;
+    }
     if (act !== 'ppAsk') return;
     var s = (S.detail.sessions || []).filter(function (x) { return x.session_id === v; })[0]; if (!s) return;
     P.reason = ''; P.reasonKind = REASONS[0];
