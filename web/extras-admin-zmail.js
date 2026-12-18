@@ -20,9 +20,10 @@
     preconfirm: { t: '出席確認信', d: '請學員回覆會不會出席；寄過的人自動改寄提醒', g: ['reg', 'people'] },
     reminder: { t: '上課提醒', d: '下一次上課的時間地點；系統也會在上課前自動寄', g: ['reg', 'people'] },
     survey_nag: { t: '問卷提醒', d: '寄給已簽到、還沒填問卷的人；系統也會在截止前自動寄', g: ['reg', 'people'] },
+    postpone: { t: '延期通知', d: '原訂日期劃掉、新日期另行通知；學員按「我已收到」', g: ['reg', 'people'] },
     notice: { t: '自訂通知', d: '自己寫主旨與內文', g: ['unreg', 'reg', 'people'] }
   };
-  var KORDER = ['invite', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'notice'];
+  var KORDER = ['invite', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'postpone', 'notice'];
   // 系統自動寄的信：什麼時候寄（只能預覽，不從這裡寄，避免重複）
   var AUTO = [['reg_ok', '報名成功信', '學員線上報名成功時'], ['waitlist', '候補登記', '額滿後報名，排入候補時'], ['promoted', '候補轉正取', '有人取消、候補遞補上來時'],
               ['cancelled', '取消報名', '學員取消、你取消，或回覆無法出席時'], ['preconfirm', '出席確認信', '開啟自動寄送時，依出席確認的寄出時間'],
@@ -94,6 +95,7 @@
     var start = function (x) { return new Date(x.date + 'T' + String(x.start_time || '23:59').slice(0, 5) + ':00+08:00'); };
     if (k === 'reminder' && !ss.some(function (x) { return start(x) > now; })) return '沒有還沒上課的單元';
     if (k === 'survey_nag' && !ss.some(function (x) { return end(x) <= now; })) return '上課後才能寄';
+    if (k === 'postpone' && !(window.wcpPostponeOpen && window.wcpPostponeOpen(c.course_id))) return '先在課程總覽按「延期」';
     return '';
   }
   function suggest() {
@@ -469,6 +471,7 @@
     if (S.tab !== 'reg') { var t = document.querySelector('[data-tab=reg]'); if (t) { t.click(); setTimeout(top, 60); return; } }
     window.renderCourse(); top();
   }
+  window.wcpGoMail = goMail;
   function top() { var el = document.querySelector('.ra2'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   var SEGMAP = { registered: ['registered', 'reg_confirm'], waitlisted: ['waitlisted', 'notice'], att_yes: ['att_yes', 'notice'], att_none: ['att_none', 'preconfirm'],
                  att_unsent: ['att_unsent', 'preconfirm'], prereq: ['prereq', 'notice'] };

@@ -803,7 +803,7 @@ function loadMailCfg(quiet) {
   }, function (e) { st.mailCfg = { err: e.message || String(e) }; renderList(); });
 }
 var MAIL_TYPE = { preconfirm: '出席確認', d1: '上課提醒', d3: '上課提醒', survey: '課後問卷', survey_nag: '問卷催填', survey_manual: '問卷提醒', reg_ok: '報名成功',
-  waitlist: '候補通知', promoted: '遞補成功', notice_manual: '課程通知', materials_due: '講義繳交提醒', thanks: '感謝信', starting_soon: '即將開始' };
+  waitlist: '候補通知', promoted: '遞補成功', notice_manual: '課程通知', materials_due: '講義繳交提醒', thanks: '感謝信', postpone: '延期通知', starting_soon: '即將開始' };
 function mailWhen(at, rel) {
   var d = String(at || '').slice(0, 10), t = String(at || '').slice(11, 16);
   var today = (st.mailCfg && st.mailCfg.today) || ymdLocal_(new Date());

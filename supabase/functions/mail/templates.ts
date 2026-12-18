@@ -3,7 +3,7 @@
 export type Session = { session_id?: string; title?: string; date?: string | null; start_time?: string | null; end_time?: string | null; venue?: string };
 export type Course = { course_id: string; title: string; venue?: string; mode?: string; online_url?: string; cert_item?: string; cert_hours?: number | string | null };
 export type MailData = {
-  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite' | 'lec_prep' | 'reg_confirm';
+  kind: 'reg_ok' | 'waitlist' | 'promoted' | 'cancelled' | 'reminder' | 'notice' | 'survey' | 'survey_nag' | 'thanks' | 'preconfirm' | 'invite' | 'lec_prep' | 'reg_confirm' | 'postpone';
   name: string;
   course: Course;
   sessions: Session[];
@@ -17,14 +17,16 @@ export type MailData = {
   lecMail?: { lead?: string; extra?: string; note?: string } | null;  // 講師課前確認：承辦人自訂的開頭、補充、結尾
   invite?: { remind?: boolean; subject?: string; msg?: string; lead?: string; reg_close?: string | null; capacity?: number | null; quota?: { doctor?: number | string; medical?: number | string } | null };  // 開課通知／報名提醒
   edit?: MailEdit | null;  // 寄信頁「只用這一次」的修改
+  change?: { old_date?: string | null; old_start?: string; old_end?: string; reason?: string; session_title?: string } | null;  // 延期通知：原訂日期與原因
+  waitlisted?: boolean;  // 收件人是候補
 };
 // 寄信頁的一次性修改：主旨、開頭、說明、新增欄位；自訂通知另有標題與內文
 export type MailEdit = { subject?: string; lead?: string; notes?: string; ntitle?: string; nbody?: string; fields?: { icon?: string; label?: string; text?: string }[] };
 export type RenderOpts = { test?: boolean; editable?: boolean; compose?: boolean };
-export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string };
+export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string; ack?: string };
 
 export const KIND_TEXT: Record<string, string> = {
-  reg_ok: '報名成功', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知', lec_prep: '講師課前確認', reg_confirm: '報名確認',
+  reg_ok: '報名成功', postpone: '延期通知', waitlist: '候補登記', promoted: '候補轉正取', cancelled: '取消報名', test: '測試信', reminder: '上課提醒', notice: '課程公告', survey: '課後問卷', survey_nag: '問卷提醒', thanks: '感謝您', preconfirm: '課前確認單', invite: '開課通知', lec_prep: '講師課前確認', reg_confirm: '報名確認',
 };
 const WEEK = '日一二三四五六';
 
@@ -68,6 +70,7 @@ export function subjectOf(d: MailData): string {
     case 'survey': return `【課後問卷】${t}${d.sessions[0]?.title ? '｜' + d.sessions[0].title : ''}`;
     case 'survey_nag': return `【問卷提醒】${t} 課後問卷即將截止`;
     case 'thanks': return `【感謝您】${t}`;
+    case 'postpone': return `【延期通知】${t}${d.change?.old_date ? ' 原訂 ' + dateText(d.change.old_date) + ' 延期舉行' : ''}`;
     case 'lec_prep': return `【請填講師課前確認】${t}`;
     case 'reg_confirm': return confirmContent(d).subject || `【報名確認】${t} 上課通知`;
     case 'preconfirm': return `【請填課前確認單】${t}`;
@@ -622,6 +625,22 @@ function renderPoster(d: MailData, links: Links, opts: RenderOpts): { subject: s
       return poster(d, opts, { subject: subj, tag: '🙋 課前確認單', lead: E.lead('課程即將上課，請在上課前填寫課前確認單（確認是否出席與課前調查），約 1 分鐘。'),
         body: base(), btns: (links.preconfirm ? bigBtn(links.preconfirm, '📝 填寫課前確認單 ›', th.btn) : '') + lineBtn(links.my, '📋 查看或取消報名', M),
         notes: notes(['確定無法出席也請填寫，讓承辦人預先安排；已填過的話可以直接修改。']), foot: tokNote });
+    case 'postpone': {
+      const ch = d.change || {};
+      const when = `${esc(dateText(ch.old_date || null))}${ch.old_start ? ' ' + esc(ch.old_start) + (ch.old_end ? '–' + esc(ch.old_end) : '') : ''}`;
+      const rows = prow('📅', `原訂日期：<span style="text-decoration:line-through;color:#8a93a8">${when}</span>` +
+          (ch.session_title && ch.session_title !== d.course.title ? `<br><span style="font-size:14px;color:#55607a;font-weight:normal">${esc(ch.session_title)}</span>` : ''), true) +
+        prow('🗓️', `新日期：<b style="color:${M}">確定後另行通知</b>`) +
+        (ch.reason ? prow('💬', `延期原因：${esc(ch.reason)}`) : '') +
+        prow('✅', d.waitlisted ? '報名資格：候補順序保留，不需要重新報名' : '報名資格：保留，不需要重新報名') +
+        extra.join('');
+      return poster(d, opts, { subject: subj, tag: '📅 延期通知',
+        lead: E.lead(`原訂 ${hl(when)} 舉行的課程將延期舉行，${hl('當天請勿前往')}。新日期確定後會再寄信通知您。`),
+        body: infoCard(rows),
+        btns: (links.ack ? bigBtn(links.ack, '✅ 我已收到 ›', th.btn) : '') + lineBtn(links.my, '📋 查看我的報名', M),
+        notesTitle: '說明',
+        notes: notes(['原訂日期的上課提醒已停止寄送。', '若您已將原訂日期加入行事曆，請先刪除該行程。', '新日期確定後，會再寄送改期通知，屆時請您回覆是否能出席。', '請按「我已收到」讓我們知道您已收到這封通知。']) });
+    }
     case 'notice':
     default: {
       const n = d.notice || { subject: '', body: '' }, e = d.edit || {};

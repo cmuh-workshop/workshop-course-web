@@ -188,7 +188,7 @@ export async function prePreview(d: Deps, courseId: string, remind = false): Pro
 }
 
 // 寄信頁：依課程資料組一封信（預覽、測試信共用）。edit＝只用這一次的修改；noReg＝收件人沒有報名（不放查看報名按鈕）
-const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'waitlist', 'promoted', 'cancelled', 'survey'];
+const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'waitlist', 'promoted', 'cancelled', 'survey', 'postpone'];
 async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boolean; edit?: any; name?: string; noReg?: boolean }): Promise<{ data: MailData; links: any }> {
   if (!COMPOSE_KINDS.includes(kind)) throw new MailError('不支援的信件種類', true);
   const x = await d.db('wcp_compose_data', [cid]);
@@ -199,6 +199,10 @@ async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boo
   if (kind === 'preconfirm') data.remind = !!o.remind;
   if (kind === 'notice') { data.notice = { subject: String(edit?.subject || ''), body: String(edit?.nbody || '') }; data.noReg = !!o.noReg; }
   if (kind === 'cancelled') { data.by_admin = true; data.reason = '出席確認回覆無法出席'; }
+  if (kind === 'postpone') {  // 延期通知：帶這門課目前延期中的異動（原訂日期、原因）
+    const ch = await d.db('wcp_open_postpone', [cid]);
+    data.change = ch ? await d.db('wcp_change_info', [ch]) : { old_date: null, reason: '' };
+  }
   const s0 = (data.sessions || [])[0];
   if (kind === 'reminder' || kind === 'survey' || kind === 'survey_nag') {  // 示範：只列第一個單元
     data.sessions = s0 ? [s0] : [];
@@ -208,6 +212,7 @@ async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boo
   if (kind === 'survey' || kind === 'survey_nag') links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(s0?.session_id || '');
   if (kind === 'promoted' && c.pre?.on) links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   if (kind === 'preconfirm') links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
+  if (kind === 'postpone') links.ack = d.env.site + 'ack.html';
   return { data: data as MailData, links };
 }
 export async function composePreview(d: Deps, b: any): Promise<{ subject: string; html: string }> {
@@ -263,6 +268,9 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
   if (m.kind === 'preconfirm' && m.reg_id && (m.status !== 'registered' || m.pre_done || m.started)) {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.pre_done ? '已填寫課前確認單，不需寄出' : m.started ? '課程已開始，不需寄出' : '報名已取消，不需寄出' };
   }
+  if (m.kind === 'postpone' && m.reg_id && !['registered', 'waitlisted'].includes(m.status)) {
+    return { to: m.to_email, cc: '', subject: '', html: '', skip: '寄出前報名已取消，不需寄出' };
+  }
   if (m.kind === 'waitlist' && m.status !== 'waitlisted') {
     return { to: m.to_email, cc: '', subject: '', html: '', skip: m.status === 'registered' ? '寄出前已轉為正取，改寄轉正取通知' : '寄出前報名已取消，不需寄出' };
   }
@@ -278,6 +286,10 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     edit: m.extra?.edit && typeof m.extra.edit === 'object' ? m.extra.edit : null,
   };
   if (m.kind === 'notice' && !m.reg_id) (data as any).noReg = true;
+  if (m.kind === 'postpone') {
+    (data as any).change = m.extra?.change_id ? await d.db('wcp_change_info', [Number(m.extra.change_id)]) : null;
+    (data as any).waitlisted = m.status === 'waitlisted';
+  }
   const withIcs = (m.kind === 'reg_ok' || m.kind === 'promoted' || m.kind === 'reminder' || m.kind === 'reg_confirm') && !!m.reg_id;
   const links: any = { ...linksFor(d, m.course.course_id), ics: withIcs ? await icsUrl(d, m.reg_id) : undefined };
   if (m.extra?.session_id) links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(m.extra.session_id);
@@ -288,6 +300,11 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     const tok = randomToken();
     await d.db('wcp_login_link_new', [await sha256hex(tok), m.reg_id]);
     links.my = d.env.site + 'my.html?tok=' + tok;
+    if (m.kind === 'postpone' && m.extra?.change_id) {  // 「我已收到」：每人專屬連結，資料庫只存雜湊
+      const t3 = randomToken();
+      await d.db('wcp_change_ack_token', [Number(m.extra.change_id), m.reg_id, await sha256hex(t3)]);
+      links.ack = d.env.site + 'ack.html?k=' + t3;
+    }
     if (m.kind === 'preconfirm' || (m.kind === 'promoted' && m.course?.pre?.on && !m.course?.pre?.started)) {
       const t2 = randomToken();
       await d.db('wcp_login_link_new', [await sha256hex(t2), m.reg_id]);

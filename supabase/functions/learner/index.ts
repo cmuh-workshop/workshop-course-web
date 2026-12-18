@@ -57,6 +57,14 @@ async function handle(body: Record<string, unknown>) {
     return { ...me, token: await issueToken(SECRET, { emp_id: String(me.emp_id), name: String(me.name) }) };
   }
 
+  if (action === 'ack') {
+    // 延期／異動通知的「我已收到」（信中專屬連結，不需登入）
+    const k = str(body.k, 64);
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(k)) return fail('LINK_INVALID', '連結不正確，請聯絡教學部 師資培育中心');
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k))), (b) => b.toString(16).padStart(2, '0')).join('');
+    return await call('wcp_change_ack', [hash]);
+  }
+
   const who = await verifyToken(SECRET, body.token);
   if (!who) return fail('LOGIN_REQUIRED', '請重新登入');
   if (action === 'me') return { ok: true, ...who };
