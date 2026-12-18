@@ -212,7 +212,7 @@ async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boo
   if (kind === 'survey' || kind === 'survey_nag') links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(s0?.session_id || '');
   if (kind === 'promoted' && c.pre?.on) links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   if (kind === 'preconfirm') links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
-  if (kind === 'postpone') links.ack = d.env.site + 'ack.html';
+  if (kind === 'postpone') links.ack = d.env.site + 'ack.html?test=1';  // 預覽與測試信：按下去只顯示說明，不記錄
   return { data: data as MailData, links };
 }
 export async function composePreview(d: Deps, b: any): Promise<{ subject: string; html: string }> {

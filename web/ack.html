@@ -53,7 +53,12 @@
     box.innerHTML = '<span class="badge err">無法確認</span><h1>這個連結無法使用</h1><p>' + esc(msg) + '</p>' +
       '<p class="note">如有疑問，請聯絡教學部 師資培育中心。</p>';
   }
-  var k = new URLSearchParams(location.search).get('k') || '';
+  var qs = new URLSearchParams(location.search), k = qs.get('k') || '';
+  if (qs.get('test') === '1') {
+    box.innerHTML = '<span class="badge ok">測試信</span><h1>這是測試信的「我已收到」按鈕</h1>' +
+      '<p>測試信不會記錄確認。學員收到的正式信件，按鈕會是每個人專屬的連結，按下後會在這裡顯示「已確認收到」，並記在課程頁的延期通知追蹤。</p>';
+    return;
+  }
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(k)) { fail('連結不完整，請從通知信中的「我已收到」按鈕開啟。'); return; }
   fetch(CFG.url + '/functions/v1/learner', {
     method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' },
