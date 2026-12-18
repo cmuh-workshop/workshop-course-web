@@ -131,7 +131,7 @@
   }
   function cleanEdit() {
     var ed = S.mp.edit || {}, o = {};
-    ['subject', 'lead', 'notes', 'ntitle', 'nbody'].forEach(function (k) { if (ed[k] !== undefined && ed[k] !== null && String(ed[k]).trim() !== '') o[k] = String(ed[k]); });
+    ['subject', 'reason', 'lead', 'notes', 'ntitle', 'nbody'].forEach(function (k) { if (ed[k] !== undefined && ed[k] !== null && String(ed[k]).trim() !== '') o[k] = String(ed[k]); });
     var f = (ed.fields || []).filter(function (x) { return (x.label || '').trim() || (x.text || '').trim(); });
     if (f.length) o.fields = f;
     return o;

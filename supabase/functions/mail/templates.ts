@@ -21,7 +21,7 @@ export type MailData = {
   waitlisted?: boolean;  // 收件人是候補
 };
 // 寄信頁的一次性修改：主旨、開頭、說明、新增欄位；自訂通知另有標題與內文
-export type MailEdit = { subject?: string; lead?: string; notes?: string; ntitle?: string; nbody?: string; fields?: { icon?: string; label?: string; text?: string }[] };
+export type MailEdit = { subject?: string; reason?: string; lead?: string; notes?: string; ntitle?: string; nbody?: string; fields?: { icon?: string; label?: string; text?: string }[] };
 export type RenderOpts = { test?: boolean; editable?: boolean; compose?: boolean };
 export type Links = { my: string; course: string; ics?: string; survey?: string; lecturer?: string; preconfirm?: string; ack?: string };
 
@@ -631,7 +631,7 @@ function renderPoster(d: MailData, links: Links, opts: RenderOpts): { subject: s
       const rows = prow('📅', `原訂日期：<span style="text-decoration:line-through;color:#8a93a8">${when}</span>` +
           (ch.session_title && ch.session_title !== d.course.title ? `<br><span style="font-size:14px;color:#55607a;font-weight:normal">${esc(ch.session_title)}</span>` : ''), true) +
         prow('🗓️', `新日期：<b style="color:${M}">確定後另行通知</b>`) +
-        (ch.reason ? prow('💬', `延期原因：${esc(ch.reason)}`) : '') +
+        ((E.on || (d.edit as any)?.reason || ch.reason) ? prow('💬', `延期原因：${E.on ? `<span data-edit="reason">${esc((d.edit as any)?.reason || ch.reason || '')}</span>` : esc((d.edit as any)?.reason || ch.reason || '')}`) : '') +
         prow('✅', d.waitlisted ? '報名資格：候補順序保留，不需要重新報名' : '報名資格：保留，不需要重新報名') +
         extra.join('');
       return poster(d, opts, { subject: subj, tag: '📅 延期通知',
