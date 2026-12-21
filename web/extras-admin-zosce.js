@@ -94,34 +94,48 @@
   // ---------- 分場表（照 Word 分場表的樣子：病史詢問、病情解釋各一張，每間診間一欄） ----------
   var COLS = ['#8e3b45', '#9a5410', '#6e5320', '#3d5719', '#38576e'];
   function roleOf(p, slot, round) { var a = round === 0 ? [1, 2] : [3, 4]; if (slot === 1) a = [a[1], a[0]]; return p === a[0] ? 'SR' : p === a[1] ? 'Supervisor' : 'Observer'; }
+  // 依多媒體學習認知理論（CTML）設計：
+  //  分段（segmenting）＝每個時段拆成「第 1 輪／第 2 輪」兩列，輪次與時間標在最左
+  //  提示（signaling）＝這一輪要動作的 SR、Supervisor 放最上面、標籤醒目；Observer 收成一行、淡化
+  //  一致（coherence）＝去掉重複資訊（組別放在時段第一列、圖例只放一次）；空間鄰近＝角色標籤緊貼姓名
   function sheetHtml() {
     var c = cfg(), people = Z.d.people || [], rn = c.rounds || 2;
     var byG = {}; people.forEach(function (p) { if (p.g) (byG[p.g] = byG[p.g] || []).push(p); });
     var ids = Object.keys(c.rooms || {}).sort(function (a, b) { return (c.rooms[a].ord || 0) - (c.rooms[b].ord || 0); });
+    var mi = function (t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+    var hm = function (n) { return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + n % 60).slice(-2); };
+    var roundsOf = function (sl) {
+      var a = mi(sl.start), b = mi(sl.end), len = a != null && b != null ? Math.round((b - a) / rn) : 0;
+      return Array.apply(null, { length: rn }).map(function (_, i) { return a == null ? { start: '', end: '' } : { start: hm(a + len * i), end: hm(i === rn - 1 ? b : a + len * (i + 1)) }; });
+    };
     var block = function (station) {
       var rs = ids.filter(function (r) { return c.rooms[r].station === station; });
       if (!rs.length) return '';
       var mentorOf = function (r) { var g = (c.groups || []).filter(function (x) { return (x.rooms || []).indexOf(r) >= 0; })[0]; return g ? (c.mentors || {})[g.pool] || '' : ''; };
-      var head = '<tr><th class="os-sk">Classroom</th><th class="os-sk"></th>' + rs.map(function (r, i) { return '<th style="background:' + COLS[i % 5] + '">' + e(r.replace('OSCE', 'OSCE ')) + '</th>'; }).join('') + '</tr>' +
-        '<tr><th class="os-sk">Facilitator</th><th class="os-sk"></th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + COLS[i % 5] + '">' + e(c.rooms[r].fac || '（未填）') + '</td>'; }).join('') + '</tr>' +
-        '<tr><th class="os-sk">Mentor Facilitator</th><th class="os-sk"></th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + COLS[i % 5] + '">' + e(mentorOf(r)) + '</td>'; }).join('') + '</tr>';
+      var label = String((c.stations || {})[station] || station);
+      var head = '<tr><th class="os-sk os-ttl" colspan="3">' + e(label) + '</th>' + rs.map(function (r, i) { return '<th style="background:' + COLS[i % 5] + '">' + e(r.replace('OSCE', 'OSCE ')) + '</th>'; }).join('') + '</tr>' +
+        '<tr><th class="os-sk" colspan="3">Facilitator</th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + COLS[i % 5] + '">' + e(c.rooms[r].fac || '（未填）') + '</td>'; }).join('') + '</tr>' +
+        '<tr><th class="os-sk" colspan="3">Mentor Facilitator</th>' + rs.map(function (r, i) { return '<td class="os-fh os-mf" style="background:' + COLS[i % 5] + '">' + e(mentorOf(r)) + '</td>'; }).join('') + '</tr>';
       var body = (c.slots || []).map(function (sl, si) {
-        return Array.apply(null, { length: rn }).map(function (_, ri) {
-          return '<tr>' + (ri === 0 ? '<th class="os-tm" rowspan="' + rn + '">' + e(sl.start) + '<br>-<br>' + e(sl.end) + '</th><th class="os-tm" rowspan="' + rn + '">' + e(String((c.stations || {})[station] || station).replace(/^[^A-Za-z]*/, '')) + '</th>' : '') +
+        var rr = roundsOf(sl);
+        return rr.map(function (rd, ri) {
+          return '<tr class="' + (ri === 0 ? 'os-s0' : '') + '">' + (ri === 0 ? '<th class="os-tm" rowspan="' + rn + '"><b>' + e(sl.start) + '</b><br>｜<br><b>' + e(sl.end) + '</b></th>' : '') +
+            '<th class="os-rd" colspan="2">第 ' + (ri + 1) + ' 輪<small>' + e(rd.start) + (rd.end ? '–' + e(rd.end) : '') + '</small></th>' +
             rs.map(function (r, i) {
               var g = (c.groups || []).filter(function (x) { return (x.rooms || [])[si] === r; })[0];
               var ms = g ? (byG[g.g] || []).slice().sort(function (a, b) { return (a.p || 9) - (b.p || 9); }) : [];
-              return '<td style="background:' + COLS[i % 5] + '">' + (ri === 0 && g ? '<div class="os-gt">第 ' + g.g + ' 組</div>' : '') + ms.map(function (m) {
-                var ro = roleOf(m.p, si, ri);
-                return '<div class="os-l ' + ro + '"><span class="os-rl">' + (ro === 'Supervisor' ? 'SV' : ro === 'Observer' ? 'OB' : 'SR') + '</span>' + e(m.name) + '</div>';
-              }).join('') + '</td>';
+              var who = function (ro) { return ms.filter(function (m) { return roleOf(m.p, si, ri) === ro; }); };
+              var line = function (ro, tag) { return who(ro).map(function (m) { return '<div class="os-l ' + ro + '"><span class="os-rl">' + tag + '</span>' + e(m.name) + '</div>'; }).join(''); };
+              var obs = who('Observer');
+              return '<td style="background:' + COLS[i % 5] + '">' + (ri === 0 && g ? '<div class="os-gt">第 ' + g.g + ' 組</div>' : '') + line('SR', 'SR') + line('Supervisor', 'SV') +
+                (obs.length ? '<div class="os-l Observer"><span class="os-rl">OB</span>' + obs.map(function (m) { return e(m.name); }).join('・') + '</div>' : '') + '</td>';
             }).join('') + '</tr>';
         }).join('');
       }).join('');
-      return '<table class="os-sheet"><colgroup><col style="width:130px"><col style="width:110px">' + rs.map(function () { return '<col>'; }).join('') + '</colgroup><tbody>' + head + body + '</tbody></table>' +
-        '<div class="os-lg"><span class="os-l SR"><span class="os-rl">SR</span>扮演住院醫師</span><span class="os-l Supervisor"><span class="os-rl">SV</span>Supervisor</span><span class="os-l Observer"><span class="os-rl">OB</span>Observer</span></div>';
+      return '<table class="os-sheet"><colgroup><col style="width:74px"><col style="width:58px"><col style="width:58px">' + rs.map(function () { return '<col>'; }).join('') + '</colgroup><tbody>' + head + body + '</tbody></table>';
     };
-    return '<div class="os-sheets">' + block('history') + block('counseling') + '</div>';
+    return '<div class="os-sheets"><div class="os-lg"><span class="os-l SR"><span class="os-rl">SR</span>扮演住院醫師</span><span class="os-l Supervisor"><span class="os-rl">SV</span>Supervisor 臨床教練</span><span class="os-l Observer"><span class="os-rl">OB</span>Observer 觀察者</span><span class="os-lgn">每一輪只有 SR、SV 兩人上場，其他人觀察</span></div>' +
+      block('history') + block('counseling') + '</div>';
   }
   // ---------- 識別證：學員（QR → 自己的動線頁）、Facilitator（QR → 診間頁） ----------
   function badges() {
@@ -295,13 +309,16 @@
     '.os-sheets{display:flex;flex-direction:column;gap:16px;overflow-x:auto}',
     '.os-sheet{border-collapse:collapse;font-size:13px;min-width:900px}.os-sheet th,.os-sheet td{border:1px solid #6b6b6b;padding:4px 6px;vertical-align:top;color:#fff}',
     '.os-sheet th{font-size:15px;text-align:center;font-weight:700}.os-sheet .os-sk{background:#fff;color:#1e1b18;font-size:13px;white-space:nowrap}',
-    '.os-sheet .os-fh{text-align:center;font-weight:700;font-size:14px}.os-sheet .os-tm{background:#fff;color:#7a4a00;font-size:14px;vertical-align:middle;text-align:center;white-space:nowrap}',
+    '.os-sheet .os-fh{text-align:center;font-weight:700;font-size:14px}.os-sheet .os-mf{font-weight:500;font-size:13px}',
+    '.os-sheet .os-tm{background:#fff;color:#1e1b18;font-size:14px;vertical-align:middle;text-align:center;white-space:nowrap;line-height:1.3}',
+    '.os-sheet .os-ttl{font-size:15px;text-align:left;color:#7a3f1a}.os-sheet .os-rd{background:#faf8f5;color:#1e1b18;font-size:13px;vertical-align:middle;text-align:center;white-space:nowrap}.os-sheet .os-rd small{display:block;color:#5e5750;font-weight:400}',
+    '.os-sheet tr.os-s0 td,.os-sheet tr.os-s0 th{border-top:3px solid #2e2a26}',
     '.os-sheet{table-layout:fixed;width:100%}.os-sheet .os-gt{font-size:11px;opacity:.85;margin-bottom:2px}',
     '.os-l{display:flex;align-items:center;gap:6px;line-height:1.3;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.os-rl{display:inline-block;min-width:30px;text-align:center;border-radius:6px;font-size:11px;font-weight:800;padding:1px 4px;flex:none}',
     '.os-l.SR .os-rl{background:#ffe066;color:#3a2a00}.os-l.SR{font-weight:800}.os-l.Supervisor .os-rl{background:#fff;color:#1e1b18}.os-l.Supervisor{font-weight:800}',
     '.os-l.Observer .os-rl{background:rgba(255,255,255,.18);color:#fff}.os-l.Observer{opacity:.92}',
-    '.os-lg{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 0;font-size:13px;background:#5e5750;color:#fff;border-radius:8px;padding:6px 10px;width:max-content}',
+    '.os-lg{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:0;font-size:13px;background:#5e5750;color:#fff;border-radius:8px;padding:6px 10px;width:max-content;max-width:100%}.os-lgn{opacity:.85}',
     '.os-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;font-size:15px}.os-row input[type=text]{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;margin-left:6px;width:130px}'
   ].join('\n');
   document.head.appendChild(css);
