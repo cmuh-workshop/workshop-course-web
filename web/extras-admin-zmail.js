@@ -230,14 +230,15 @@
   }
   function kindHtml() {
     var m = S.mp, remind = m.aud && m.aud.remind;
-    var cards = KORDER.map(function (k) {
+    var kord = m.mode === 'recruit' ? ['invite', 'notice'] : KORDER.filter(function (k) { return k !== 'invite'; });
+    var cards = kord.map(function (k) {
       var why = kindOk(k), on = m.kind === k, t = k === 'invite' && remind ? '報名提醒' : k === 'preconfirm' && m.segs.length && m.segs.every(function (x) { return x === 'att_none'; }) ? '出席確認提醒' : KIND[k].t;
       return '<button class="mp-mc' + (on ? ' on' : '') + (why ? ' off' : '') + '" data-act="mpKind" data-v="' + k + '"' + (why ? ' aria-disabled="true" title="' + e(why) + '"' : '') + ' aria-pressed="' + on + '">' +
         '<b>' + e(t) + '</b><em>' + e(why || KIND[k].d) + '</em></button>';
     }).join('');
     var cfg = m.kind === 'reg_confirm' ? '<button class="lnk" data-act="mpCfg">設定這門課上課通知信的固定內容（配色、報到時間、課前準備、LINE 群組）</button>' : '';
     // 12/21：自動信的時間只看通知排程（排程表是時間的唯一來源）
-    var auto = '<div class="mp-auto mp-auto1">這門課什麼時候會自動寄信 → <button class="lnk" data-act="mpGoSched">看通知排程</button>' +
+    var auto = m.mode === 'recruit' ? '' : '<div class="mp-auto mp-auto1">這門課什麼時候會自動寄信 → <button class="lnk" data-act="mpGoSched">看通知排程</button>' +
       '<span class="muted">（報名成功、候補、轉正、取消這類「事情發生時」寄的信不在排程裡，照常自動寄）</span></div>';
     return '<div class="mp-step"><h3><span class="no">2</span>寄什麼<span class="mp-sub">依對象自動選好，可以改</span></h3><div class="mp-mail">' + cards + '</div>' + cfg + auto + '</div>';
   }
