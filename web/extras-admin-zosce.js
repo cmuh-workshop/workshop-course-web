@@ -268,6 +268,12 @@
     if (Z.ask === 'auto') head += '<div class="os-ask">重新自動分組會取代目前的分組（醫師、醫事分開，同一組盡量不同科別）。確定？<span class="sp"></span><button class="btn sm" data-act="osAsk" data-v="">取消</button><button class="btn sm primary" data-act="osAutoGo">重新分組</button></div>';
     head += '<div class="os-vw"><button class="' + (Z.view === 'cards' ? 'on' : '') + '" data-act="osView" data-v="cards">分組卡片（可調整）</button><button class="' + (Z.view === 'sheet' ? 'on' : '') + '" data-act="osView" data-v="sheet">分場表</button>' +
       '<span class="sp"></span>' + (Z.view === 'sheet' ? '<button class="btn sm" data-act="osPrint">列印分場表</button>' : '') + '<button class="btn sm' + (c.locked ? '' : ' os-dim') + '" data-act="osBadge" title="' + (c.locked ? '' : '確定分組後才能列印') + '">列印識別證（含 QR）</button></div>';
+    var fm = c.forms || {}, okS = function (st2) { var x = fm[st2] || {}; return (x.items || []).length && x.keys && x.keys.A && x.keys.B; };
+    var stns = Object.keys(st);
+    head += '<div class="os-sum" style="margin-top:6px">現場評量（觀察者記錄表・SR 回饋單・Answer Key）：' +
+      stns.map(function (k2) { return e(st[k2]) + (okS(k2) ? ' <b style="color:#2f6b3a">✓ 教材已載入</b>' : ' <b class="w">尚未載入教材</b>'); }).join('・') +
+      ((fm.tips || []).length ? '・回饋問句 ✓' : '') +
+      '　<button class="btn sm" data-act="osExport">匯出評量（Excel）</button></div>';
     if (Z.view === 'sheet') return '<div class="card os" id="os-card">' + head + sheetHtml() + '</div>';
     var tip = c.locked ? '' : '<div class="os-tip">手動調整：點一位學員，再點另一位，兩人互換（組別與順序一起換）。組內順序決定角色：第一站 1 號先當 SR、2 號 Supervisor，第 2 輪換 3、4 號；第二站互換。</div>';
     var grid = '<div class="os-g">' + (c.groups || []).map(function (g) {
@@ -317,6 +323,23 @@
       list.map(function (r) { var x = c.rooms[r]; return '<div class="q"><h1>' + e(r) + '</h1><p>' + e((c.stations || {})[x.station] || '') + '</p><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + x.key) + '"><p>Facilitator ' + e(x.fac || '') + ' 掃描開啟診間頁</p></div>'; }).join(''));
     w.document.close();
   }
+  // 匯出：每份記錄表一列（課後成果分析、評鑑用）
+  function exportForms() {
+    var c = cfg(), cid = Z.cid;
+    Promise.all([A.rpc('admin_osce_export', { p_course: cid }), window.wcpLoadXlsx()]).then(function (r) {
+      var rows = r[0] || [], X = r[1], st = c.stations || {};
+      if (!rows.length) { window.toast('還沒有任何評量資料'); return; }
+      var base = function (x) { return { '時段': x.slot, '輪次': x.round, '影片': x.video, '診間': x.room, '站別': st[(c.rooms[x.room] || {}).station] || '', '組別': x.group || '', '角色': x.role, '員工代號': x.emp_id, '姓名': x.name, '單位': x.unit, '職類': x.job, '狀態': x.status === 'submitted' ? '已送出' : '草稿', '送出時間': x.submitted_at }; };
+      var L5 = { 1: '1 見習', 2: '2 直接督導', 3: '3 間接督導', 4: '4 獨立執行', 5: '5 指導他人' }, L4 = { 1: '只能觀察', 2: '直接監督', 3: '間接監督', 4: '無監督' };
+      var obs = rows.filter(function (x) { return x.kind === 'obs'; }).map(function (x) { var d = x.data || {}, o = base(x);
+        o['個人督導層級(5級)'] = L5[d.lvl5] || ''; o['1 表現良好'] = d.q1g || ''; o['1 不足/錯誤'] = d.q1b || ''; o['2 優先回饋'] = d.q2 || ''; o['3 整體摘要'] = d.q3 || ''; o['4 督導層級(4級)'] = L4[d.q4] || ''; o['5 行動計畫'] = d.q5 || ''; return o; });
+      var sr = rows.filter(function (x) { return x.kind === 'sr'; }).map(function (x) { var d = x.data || {}, o = base(x); o['1 接受回饋的感受'] = d.s1 || ''; o['2 最有幫助的回饋'] = d.s2 || ''; o['3 行動計畫'] = d.s3 || ''; return o; });
+      var fac = rows.filter(function (x) { return x.kind === 'fac'; }).map(function (x) { return { '時段': x.slot, '輪次': x.round, '影片': x.video, '診間': x.room, 'Facilitator': (c.rooms[x.room] || {}).fac || '', '口說回饋': (x.data || {}).note || '' }; });
+      var wb = X.utils.book_new();
+      [['觀察者記錄表', obs], ['SR回饋單', sr], ['Facilitator回饋', fac]].forEach(function (t) { X.utils.book_append_sheet(wb, X.utils.json_to_sheet(t[1].length ? t[1] : [{ '': '（無資料）' }]), t[0]); });
+      X.writeFile(wb, '現場評量_' + cid + '.xlsx');
+    }, window.showError);
+  }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="os"]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
@@ -327,6 +350,7 @@
       badges(); return;
     }
     if (a === 'osPrint') { ev.preventDefault(); ev.stopPropagation(); printSheet(); return; }
+    if (a === 'osExport') { ev.preventDefault(); ev.stopPropagation(); exportForms(); return; }
     if (['osOn', 'osAuto', 'osAutoGo', 'osAsk', 'osLock', 'osPick', 'osCfg', 'osSaveCfg', 'osQr', 'osQrAll'].indexOf(a) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
     if (a === 'osOn') { saveCfg(Z.d.default, '已開啟分組演練（臨床教練工作坊格式）'); return; }

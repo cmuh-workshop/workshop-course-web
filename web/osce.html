@@ -41,6 +41,8 @@
   .room .sn { font-size:15px; font-weight:700; color:var(--ink); }
   .rr { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin-top:8px; font-size:16px; }
   .rr .k { color:var(--muted); } .rr b.SR { color:#a33a3a; } .rr b.Supervisor { color:#2f6b3a; } .rr b.Observer { color:var(--muted); }
+  .fl { display:block; margin:2px 0 6px; font-size:14px; font-weight:700; color:#fff; background:var(--brand); border-radius:10px; padding:6px 10px; text-decoration:none; width:max-content; }
+  .fl.ok { background:var(--ok); }
   .move { margin:8px 0 0; font-size:15px; color:var(--brand); font-weight:700; }
   table { width:100%; border-collapse:collapse; font-size:15px; }
   th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--tint); vertical-align:top; }
@@ -66,7 +68,7 @@
   'use strict';
   var CFG = window.APP_CONFIG || {}, O = window.OSCE, app = document.getElementById('app');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var qs = new URLSearchParams(location.search), k = qs.get('k') || '', D = null;
+  var qs = new URLSearchParams(location.search), k = qs.get('k') || '', D = null, FS = {};
   function rpc(fn, a) {
     return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
       .then(function (r) { return r.json(); });
@@ -94,7 +96,12 @@
     var p = d.p, rn = d.rounds || 2;
     var roleRows = function (si) {
       var rs = O.rounds(d.slots[si], rn);
-      return '<div class="rr">' + rs.map(function (r, ri) { var ro = O.roleOf(p, si, ri); return '<span class="k">第 ' + (ri + 1) + ' 輪 ' + esc(r.start) + '</span><b class="' + ro + '">' + esc(O.ROLE_TXT[ro]) + '</b>'; }).join('') + '</div>';
+      return '<div class="rr">' + rs.map(function (r, ri) {
+        var ro = O.roleOf(p, si, ri), st = FS[si + ':' + ri] || '';
+        var lk = d.locked ? '<a class="fl' + (st === 'submitted' ? ' ok' : '') + '" href="form.html?k=' + encodeURIComponent(k) + '&s=' + si + '&r=' + ri + '">' +
+          (st === 'submitted' ? '✓ ' : '') + (ro === 'SR' ? 'SR 回饋單' : '觀察者記錄表') + '・影片 ' + (ri === 0 ? 'A' : 'B') + ' ›</a>' : '';
+        return '<span class="k">第 ' + (ri + 1) + ' 輪 ' + esc(r.start) + '</span><span><b class="' + ro + '">' + esc(O.ROLE_TXT[ro]) + '</b>' + lk + '</span>';
+      }).join('') + '</div>';
     };
     var path = '<ol class="path">' + S.map(function (s, i) {
       var cls = 'st' + (i < cur ? ' done' : i === cur ? ' cur' : '') + (i === Math.max(cur, 0) ? ' w' : '');
@@ -155,6 +162,7 @@
     rpc('wcp_osce_view', { p_key: k }).then(function (d) {
       if (!d || d.ok === false) { app.innerHTML = '<div class="card"><h1>無法顯示</h1><p class="sub">' + esc((d && d.message) || '請稍後再試') + '</p></div>'; return; }
       D = d; render();
+      rpc('wcp_osce_form_status', { p_key: k }).then(function (l) { FS = {}; (l || []).forEach(function (x) { FS[x.slot + ':' + x.round] = x.status; }); render(); }, function () { /* 略過 */ });
     }, function () { if (!D) app.innerHTML = '<div class="card"><h1>連線失敗</h1><p class="sub">請稍後重新整理。</p></div>'; });
   }
   load();
