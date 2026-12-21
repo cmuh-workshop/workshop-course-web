@@ -140,13 +140,21 @@
       '<div class="z-row"><button class="btn sm" data-act="zAddRule">＋ 新增規則</button></div>' + (Z.form && Z.form.mode === 'rule' ? formHtml() : '') + '</section>';
   }
   function tplHtml(d) {
-    var cur = d.template;
-    return '<section class="z-card z-tpl"><h3>寄信模組範本</h3><div class="z-tpls">' + (Z.tpl || []).map(function (t) {
+    var cur = d.template, COLOR = { general: 'tb', workshop: 'ta', coach: 'tg' };
+    var row = function (r) {
+      var md = MODE[r.mode] || ['', ''], m = r.mail || {};
+      var who = r.mode === 'rule' ? '不寄信' : r.mode === 'todo' ? '你' : m.group === 'lect' ? '講師' : (m.segs || []).map(function (x) { return SEG[x] || x; }).join('、') || '已報名';
+      var what = r.mode === 'rule' ? (r.rules || []).map(function (x) { return RULE[x]; }).join('＋') : (r.title || KIND[m.kind] || '');
+      return '<li><span class="zt-when">' + e(anchorTxt(r)) + '</span><span class="zt-what"><b>' + e(what) + '</b><small>寄給：' + e(who) + '</small></span><span class="z-chip ' + md[1] + '">' + md[0] + '</span></li>';
+    };
+    return '<section class="z-card z-tpl"><h3>寄信模組範本 <span class="z-sub">選一個範本當起點，套用後可以逐列調整</span></h3><div class="z-tpls">' + (Z.tpl || []).map(function (t) {
       var on = t.code === cur;
-      return '<div class="z-t' + (on ? ' on' : '') + '"><b>' + e(t.name) + (on ? '<span class="z-chip z-cur">目前使用</span>' : '') + '</b><small>' + e(t.desc) + '</small>' +
-        '<button class="btn sm' + (on ? '' : ' primary') + '" data-act="zTpl" data-v="' + e(t.code) + '">' + (on ? '重新套用' : '套用') + '</button></div>';
-    }).join('') + '</div><p class="z-sub">套用會取代還沒執行的列；已寄出、已生效的列保留。</p></section>';
+      return '<div class="z-t ' + (COLOR[t.code] || 'tb') + (on ? ' on' : '') + '"><div class="zt-h"><b>' + e(t.name) + '</b>' + (on ? '<span class="z-chip z-cur">目前使用</span>' : '') + '<small>' + e(t.desc) + '</small></div>' +
+        '<ul class="zt-rows">' + (t.rows || []).map(row).join('') + '</ul>' +
+        '<button class="btn sm' + (on ? '' : ' primary') + ' zt-go" data-act="zTpl" data-v="' + e(t.code) + '">' + (on ? '重新套用' : '套用這個範本') + '</button></div>';
+    }).join('') + '</div><p class="z-sub">套用會取代還沒執行的列；已寄出、已生效的列保留。報名成功、候補、轉正、取消這類「事情發生時」寄的信不在範本裡，照常自動寄。</p></section>';
   }
+
 
   // ---------- 新增／編輯 ----------
   function blank(mode) {
@@ -415,8 +423,13 @@
     '.z-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
     '.z-rules{list-style:none;margin:0;padding:0}.z-rules li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #f2eee8;padding:8px 0;font-size:16px}.z-rules li:first-child{border-top:0}',
     '.z-rules small{display:block;color:#5e5750;font-size:14px}.z-rules .z-s{margin-left:8px}',
-    '.z-tpls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.z-t{border:1px solid #ddd5cb;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}',
-    '.z-t.on{border:2px solid #8a4a22}.z-t small{color:#5e5750;font-size:14px}',
+    '.z-tpls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:stretch}.z-t{border:1px solid #ddd5cb;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;background:#fff}',
+    '.zt-h{padding:12px 14px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.zt-h b{font-size:17px}.zt-h small{width:100%;color:#5e5750;font-size:14px}',
+    '.z-t.tb .zt-h{background:#e6f1fb}.z-t.ta .zt-h{background:#faeeda}.z-t.tg .zt-h{background:#e1f3ee}',
+    '.z-t.on{border:2.5px solid #2e2a26}',
+    '.zt-rows{list-style:none;margin:0;padding:6px 14px;flex:1}.zt-rows li{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid #f2eee8;font-size:14px}.zt-rows li:last-child{border-bottom:0}',
+    '.zt-when{color:#5e5750;font-size:13px}.zt-what b{display:block;font-weight:600}.zt-what small{color:#8a837b;font-size:12px}',
+    '.zt-go{margin:8px 14px 14px;align-self:stretch;justify-content:center}',
     '.z-form{background:#faf8f5;border:1px solid #ddd5cb;border-radius:12px;padding:12px 14px;margin-top:10px;display:flex;flex-direction:column;gap:10px}',
     '.z-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.z-f>b{min-width:72px}',
     '.z-f select,.z-f input[type=text],.z-f input[type=time],.z-f input[type=number],.z-f input[type=datetime-local],.z-f textarea{font:inherit;font-size:16px;border:1px solid #b8ad9f;border-radius:10px;padding:6px 10px}',
