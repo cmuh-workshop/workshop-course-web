@@ -48,6 +48,10 @@
   tr.mine td { background:var(--brand-tint); font-weight:700; }
   .leg { font-size:14px; color:var(--muted); margin-top:10px; line-height:1.7; }
   .wait { text-align:center; padding:28px 10px; }
+  .warn { background:#faefd9; color:#86560a; border-radius:12px; padding:10px 14px; font-weight:700; margin:0 0 14px; }
+  .sv { display:block; background:var(--brand); color:#fff; text-decoration:none; text-align:center; border-radius:14px; padding:14px; font-weight:800; font-size:18px; margin:0 0 14px; }
+  .staff { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; background:#2e2a26; color:#fff; border-radius:14px; padding:12px 14px; margin:0 0 14px; }
+  .staff span { font-size:14px; flex:1; min-width:180px; } .staff button { font:inherit; font-weight:800; border:0; border-radius:999px; padding:10px 20px; background:#ffe066; color:#3a2a00; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -114,7 +118,13 @@
     } else if (!today && !after && d.group && d.group.rooms) {
       nowBox = '<div class="now"><small>當天第一站</small><b>' + esc(d.slots[0].start) + ' ' + esc(d.group.rooms[0]) + '・' + esc(stName(d, d.group.rooms[0])) + '</b></div>';
     }
-    var head = (qs.get('ck') === '1' ? '<div class="ok">✓ 已完成報到</div>' : '') +
+    // 報到狀態、課後問卷、承辦人代為報到
+    var ckLine = d.check_in_at ? '<div class="ok">✓ 已完成報到 ' + esc(String(d.check_in_at).slice(11, 16)) + '</div>'
+      : (today ? '<div class="warn">尚未報到：請到報到處掃描現場 QR code（或請工作人員掃你的識別證）</div>' : '');
+    var endMin = O.mins(d.end_time), sv = d.session_id && d.check_in_at && today && endMin != null && now.min >= endMin - 30 || (after && d.check_in_at)
+      ? '<a class="sv" href="survey.html?session=' + encodeURIComponent(d.session_id) + '">📝 填寫課後問卷 ›</a>' : '';
+    var staff = staffTok() && !d.check_in_at && today ? '<div class="staff"><b>工作人員</b><span>你的手機已登入總控台，可以直接幫這位學員報到。</span><button id="ckBtn">完成報到</button></div>' : '';
+    var head = staff + ckLine + sv +
       '<div class="card"><div class="me">' + (d.g ? '<div class="gno"><small>第</small><b>' + d.g + '</b><small>組</small></div>' : '') +
       '<div><h1>' + esc(d.name) + ' 您好</h1><div class="sub">' + esc(d.title) + '<br>' + esc(O.md(d.date)) + '</div></div></div>' + nowBox + '</div>';
     if (!d.locked || !d.g) {
@@ -130,6 +140,16 @@
       '<div class="card"><h1 style="font-size:19px">第 ' + d.g + ' 組的角色輪換</h1>' + tbl +
       '<div class="leg">SR：扮演住院醫師・Supervisor：扮演臨床教練，練習觀察與回饋・Observer：觀察並記錄<br>表頭「1-2」＝第 1 站第 2 輪</div></div>';
   }
+  function staffTok() {
+    try { var a = JSON.parse(localStorage.getItem('wcp-admin') || 'null'); return a && a.access_token && a.expires_at > Date.now() ? a.access_token : ''; } catch (e) { return ''; }
+  }
+  app.addEventListener('click', function (ev) {
+    if (!ev.target || ev.target.id !== 'ckBtn') return;
+    ev.target.disabled = true; ev.target.textContent = '處理中…';
+    fetch(CFG.url + '/rest/v1/rpc/admin_osce_checkin', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + staffTok(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_key: k }) })
+      .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error((x && x.message) || '報到失敗'); return x; }); })
+      .then(function () { load(); }, function (er) { ev.target.disabled = false; ev.target.textContent = '完成報到'; alert(er.message); });
+  });
   if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請從報到後的畫面或「我的學習專區」開啟。</p></div>'; return; }
   function load() {
     rpc('wcp_osce_view', { p_key: k }).then(function (d) {
