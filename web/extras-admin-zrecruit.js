@@ -88,7 +88,7 @@
     '.rc-st{border-radius:12px;padding:10px 14px;font-size:15px}.rc-st.ok{background:#e6efe3;color:#2f6b3a}.rc-st.warn{background:#faefd9;color:#86560a}.rc-st.mute{background:#f2eee8;color:#5e5750}',
     // 招生分頁不放「匯出給 CFD」（那是已報名的資料，在學員報名 › 資料匯入匯出）；學員報名不放招生的寄信按鈕
     '.mod-recruit #ncs [data-act=ncCfdAsk],.mod-recruit #ncs [data-act=ncCfd]{display:none}',
-    '.mod-recruit #ncs [data-act=ncWrite][data-s=registered],.mod-recruit #ncs .t:has([data-act=ncBm]),.mod-recruit #wcp-bmp{display:none}',
+    '.mod-recruit #ncs [data-act=ncWrite][data-s=registered],.mod-recruit #ncs .t:has([data-act=ncBm]),.mod-recruit #wcp-bmp{display:none !important}',
     '.mod-reg #ncs [data-act=ncWrite]{display:none}',
     '.rc-ov{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #ddd5cb;border-radius:14px;padding:10px 14px;margin:12px 0;font-size:15px}',
     '.rc-ov>b{color:#a65a2a;font-size:16px}.rc-ov span{flex:1;min-width:240px}.rc-ov .w{color:#86560a}'
