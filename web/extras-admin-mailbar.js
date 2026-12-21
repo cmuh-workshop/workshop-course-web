@@ -43,6 +43,10 @@
       rows.push(['warn', '「' + v.title + '」有 ' + v.n + ' 位報名者沒有信箱', nm + '：收不到任何通知信。' + (v.fillable ? '其中 ' + v.fillable + ' 位可以從全院名冊補上。' : '全院名冊也沒有他們的信箱，請個別聯絡或在名單裡手動填寫。'),
         v.fillable ? '<button class="mb2-b main" data-act="mbMail" data-v="' + e(v.course_id) + '"' + (M.busy ? ' disabled' : '') + '>從名冊補上信箱</button>' : '<button class="mb2-b" data-act="mbOpenC" data-v="' + e(v.course_id) + '">開啟名單</button>']);
     });
+    // 12/21：一切正常時不佔版面，改成頂端「通知中心」旁的小標示；有異常才在首頁顯示整列
+    var okOnly = rows.length === 1 && rows[0][0] === 'ok';
+    M.chip = okOnly ? ['ok', '✓ 寄信正常・今天 ' + n(o.sent_today) + ' 封'] : ['bad', '⚠ 寄信要處理 ' + rows.filter(function (r) { return r[0] !== 'ok'; }).length + ' 項'];
+    if (okOnly && !M.ask && !M.expand) return '';
     var out = rows.map(function (r) {
       return '<div class="mb2 ' + r[0] + '"><b>' + (r[0] === 'ok' ? '✓ ' : r[0] === 'warn' ? '⏸ ' : '⚠ ') + e(r[1]) + '</b><span>' + e(r[2]) + '</span><span class="sp"></span>' + r[3] + '</div>';
     }).join('');
@@ -55,8 +59,15 @@
   function paint() {
     if (S.view !== 'list') return;
     var pg = document.querySelector('#app .pg2'); if (!pg) return;
-    var old = document.getElementById('mb2');
-    if (old) old.outerHTML = html(); else pg.insertAdjacentHTML('afterbegin', html());
+    var old = document.getElementById('mb2'), h = html();
+    if (old) { if (h) old.outerHTML = h; else old.remove(); } else if (h) pg.insertAdjacentHTML('afterbegin', h);
+    // 頂端小標示（放在「通知中心」左邊）
+    var bar = document.querySelector('.topbar2'), chip = document.getElementById('mb2-chip');
+    if (bar && M.chip) {
+      var ch = '<button id="mb2-chip" class="mb2-chip ' + M.chip[0] + '" data-act="mbChip" aria-expanded="' + !!M.expand + '" title="' + (M.chip[0] === 'ok' ? '點一下顯示寄信狀態與「暫停所有寄信」' : '寄信有狀況，詳情在下方') + '">' + e(M.chip[1]) + '</button>';
+      if (chip) chip.outerHTML = ch;
+      else { var ref = bar.querySelector('[data-act="toggleMail"]'); if (ref) ref.insertAdjacentHTML('beforebegin', ch); else bar.insertAdjacentHTML('beforeend', ch); }
+    }
   }
   var renderList0 = window.renderList;
   window.renderList = function () { var r = renderList0.apply(this, arguments); paint(); load(false); return r; };
@@ -64,8 +75,9 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="mb"]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act');
-    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet', 'mbFill', 'mbMail', 'mbOpenC'].indexOf(act) < 0) return;
+    if (['mbReload', 'mbOpen', 'mbAsk', 'mbSet', 'mbFill', 'mbMail', 'mbOpenC', 'mbChip'].indexOf(act) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
+    if (act === 'mbChip') { M.expand = !M.expand; paint(); var w = document.getElementById('mb2'); if (w) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     if (act === 'mbReload') { load(true); return; }
     if (act === 'mbAsk') { M.ask = b.getAttribute('data-v') || ''; paint(); return; }
     if (act === 'mbOpen') {
@@ -106,7 +118,7 @@
   }, true);
 
   var css = document.createElement('style');
-  css.textContent =
+  css.textContent = '.mb2-chip{border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}.mb2-chip.ok{background:#e6efe3;color:#2f6b3a}.mb2-chip.bad{background:#f7e5e3;color:#a33a3a}' +
     '.mb2-wrap{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}' +
     '.mb2{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;font-size:15px;line-height:1.6;background:#eaf3de;color:#27500a}' +
     '.mb2 b{font-size:16px}.mb2 .sp{flex:1}.mb2.warn{background:#fff6e0;color:#7a4a00;box-shadow:inset 0 0 0 1.5px #f0b45a}.mb2.bad{background:#fcebeb;color:#a32d2d;box-shadow:inset 0 0 0 1.5px #e7a3a3}' +
