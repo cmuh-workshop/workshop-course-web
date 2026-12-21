@@ -9,7 +9,7 @@
   if (!A || !window.st) return;
   var S = window.st, O = window.OSCE;
   function e(s) { return window.esc(s == null ? '' : String(s)); }
-  var Z = { cid: '', d: null, sel: null, busy: false, open: true, cfgOpen: false, ask: '' };
+  var Z = { cid: '', d: null, sel: null, busy: false, open: true, cfgOpen: false, ask: '', view: 'cards' };
   var POOL = { doctor: '醫師', medical: '醫事' };
   function poolOf(job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; }
   function dept(u) { return String(u || '').replace(/[\s　]+/g, ' ').trim().split(' ')[0] || '未填'; }
@@ -91,6 +91,45 @@
     }).catch(function (er) { window.showError({ message: er.message || String(er) }); });
   }
 
+  // ---------- 分場表（照 Word 分場表的樣子：病史詢問、病情解釋各一張，每間診間一欄） ----------
+  var COLS = ['#8e3b45', '#9a5410', '#6e5320', '#3d5719', '#38576e'];
+  function roleOf(p, slot, round) { var a = round === 0 ? [1, 2] : [3, 4]; if (slot === 1) a = [a[1], a[0]]; return p === a[0] ? 'SR' : p === a[1] ? 'Supervisor' : 'Observer'; }
+  function sheetHtml() {
+    var c = cfg(), people = Z.d.people || [], rn = c.rounds || 2;
+    var byG = {}; people.forEach(function (p) { if (p.g) (byG[p.g] = byG[p.g] || []).push(p); });
+    var ids = Object.keys(c.rooms || {}).sort(function (a, b) { return (c.rooms[a].ord || 0) - (c.rooms[b].ord || 0); });
+    var block = function (station) {
+      var rs = ids.filter(function (r) { return c.rooms[r].station === station; });
+      if (!rs.length) return '';
+      var mentorOf = function (r) { var g = (c.groups || []).filter(function (x) { return (x.rooms || []).indexOf(r) >= 0; })[0]; return g ? (c.mentors || {})[g.pool] || '' : ''; };
+      var head = '<tr><th class="os-sk">Classroom</th><th class="os-sk"></th>' + rs.map(function (r, i) { return '<th style="background:' + COLS[i % 5] + '">' + e(r.replace('OSCE', 'OSCE ')) + '</th>'; }).join('') + '</tr>' +
+        '<tr><th class="os-sk">Facilitator</th><th class="os-sk"></th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + COLS[i % 5] + '">' + e(c.rooms[r].fac || '（未填）') + '</td>'; }).join('') + '</tr>' +
+        '<tr><th class="os-sk">Mentor Facilitator</th><th class="os-sk"></th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + COLS[i % 5] + '">' + e(mentorOf(r)) + '</td>'; }).join('') + '</tr>';
+      var body = (c.slots || []).map(function (sl, si) {
+        return Array.apply(null, { length: rn }).map(function (_, ri) {
+          return '<tr>' + (ri === 0 ? '<th class="os-tm" rowspan="' + rn + '">' + e(sl.start) + '<br>-<br>' + e(sl.end) + '</th><th class="os-tm" rowspan="' + rn + '">' + e(String((c.stations || {})[station] || station).replace(/^[^A-Za-z]*/, '')) + '</th>' : '') +
+            rs.map(function (r, i) {
+              var g = (c.groups || []).filter(function (x) { return (x.rooms || [])[si] === r; })[0];
+              var ms = g ? (byG[g.g] || []).slice().sort(function (a, b) { return (a.p || 9) - (b.p || 9); }) : [];
+              return '<td style="background:' + COLS[i % 5] + '">' + (ri === 0 && g ? '<div class="os-gt">第 ' + g.g + ' 組</div>' : '') + ms.map(function (m) {
+                var ro = roleOf(m.p, si, ri);
+                return '<div class="os-l ' + ro + '">' + ro + '：' + e(m.name) + '</div>';
+              }).join('') + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+      }).join('');
+      return '<table class="os-sheet"><tbody>' + head + body + '</tbody></table>';
+    };
+    return '<div class="os-sheets">' + block('history') + block('counseling') + '</div>';
+  }
+  function printSheet() {
+    var w = window.open('', '_blank'); if (!w) { window.toast('請允許彈出視窗'); return; }
+    var css = [].map.call(document.querySelectorAll('style'), function (x) { return x.textContent; }).filter(function (t) { return t.indexOf('.os-sheet') >= 0; }).join('\n');
+    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>分場表 ' + e(S.detail.course.title) + '</title><style>body{font-family:"Microsoft JhengHei",sans-serif;margin:12px}@page{size:A4 landscape;margin:10mm}' + css +
+      '.os-sheets{gap:0}.os-sheet{page-break-after:always;width:100%}</style><h2 style="margin:0 0 8px;font-size:18px">分場表（for Facilitator）・' + e(S.detail.course.title) + '</h2>' + sheetHtml());
+    w.document.close(); setTimeout(function () { w.print(); }, 400);
+  }
+
   // ---------- 畫面 ----------
   function memberChip(p) {
     var sel = Z.sel === p.reg_id;
@@ -114,6 +153,9 @@
       '<div class="os-sum">正取 ' + people.length + ' 人：醫師 ' + cnt('doctor') + ' 人分 ' + gcount('doctor') + ' 組、醫事 ' + cnt('medical') + ' 人分 ' + gcount('medical') + ' 組' +
       (un.length ? '・<b class="w">未分組 ' + un.length + ' 人</b>' : '') + (c.locked ? '・學員與 Facilitator 已經看得到分組' : '・確定後學員與 Facilitator 才看得到') + '</div>';
     if (Z.ask === 'auto') head += '<div class="os-ask">重新自動分組會取代目前的分組（醫師、醫事分開，同一組盡量不同科別）。確定？<span class="sp"></span><button class="btn sm" data-act="osAsk" data-v="">取消</button><button class="btn sm primary" data-act="osAutoGo">重新分組</button></div>';
+    head += '<div class="os-vw"><button class="' + (Z.view === 'cards' ? 'on' : '') + '" data-act="osView" data-v="cards">分組卡片（可調整）</button><button class="' + (Z.view === 'sheet' ? 'on' : '') + '" data-act="osView" data-v="sheet">分場表</button>' +
+      (Z.view === 'sheet' ? '<span class="sp"></span><button class="btn sm" data-act="osPrint">列印分場表</button>' : '') + '</div>';
+    if (Z.view === 'sheet') return '<div class="card os" id="os-card">' + head + sheetHtml() + '</div>';
     var tip = c.locked ? '' : '<div class="os-tip">手動調整：點一位學員，再點另一位，兩人互換（組別與順序一起換）。組內順序決定角色：第一站 1 號先當 SR、2 號 Supervisor，第 2 輪換 3、4 號；第二站互換。</div>';
     var grid = '<div class="os-g">' + (c.groups || []).map(function (g) {
       var ms = (byG[g.g] || []).sort(function (a, b) { return (a.p || 9) - (b.p || 9); });
@@ -165,6 +207,8 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="os"]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
+    if (a === 'osView') { ev.preventDefault(); ev.stopPropagation(); Z.view = v; paint(); return; }
+    if (a === 'osPrint') { ev.preventDefault(); ev.stopPropagation(); printSheet(); return; }
     if (['osOn', 'osAuto', 'osAutoGo', 'osAsk', 'osLock', 'osPick', 'osCfg', 'osSaveCfg', 'osQr', 'osQrAll'].indexOf(a) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
     if (a === 'osOn') { saveCfg(Z.d.default, '已開啟分組演練（臨床教練工作坊格式）'); return; }
@@ -217,6 +261,12 @@
     '.os-un{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#faefd9;border-radius:12px;padding:8px}',
     '.os-sec{border-top:1px solid #f2eee8;padding-top:8px}.os-fold{background:none;border:0;font:inherit;font-weight:700;cursor:pointer;padding:4px 0;color:#7a3f1a}',
     '.os-t{width:100%;border-collapse:collapse;font-size:15px}.os-t th,.os-t td{padding:6px;border-bottom:1px solid #f2eee8;text-align:left}.os-t input{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;width:100%;max-width:200px}',
+    '.os-vw{display:flex;gap:6px;align-items:center;border-bottom:2px solid #efe3d9}.os-vw button{border:0;background:none;font:inherit;font-weight:700;color:#5e5750;padding:8px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}.os-vw button.on{color:#a65a2a;border-bottom-color:#a65a2a}.os-vw .sp{flex:1}',
+    '.os-sheets{display:flex;flex-direction:column;gap:16px;overflow-x:auto}',
+    '.os-sheet{border-collapse:collapse;font-size:13px;min-width:900px}.os-sheet th,.os-sheet td{border:1px solid #6b6b6b;padding:4px 6px;vertical-align:top;color:#fff}',
+    '.os-sheet th{font-size:15px;text-align:center;font-weight:700}.os-sheet .os-sk{background:#fff;color:#1e1b18;font-size:13px;white-space:nowrap}',
+    '.os-sheet .os-fh{text-align:center;font-weight:700;font-size:14px}.os-sheet .os-tm{background:#fff;color:#7a4a00;font-size:14px;vertical-align:middle;text-align:center;white-space:nowrap}',
+    '.os-sheet .os-gt{font-size:11px;opacity:.8;margin-bottom:2px}.os-l{line-height:1.55;white-space:nowrap}.os-l.SR,.os-l.Supervisor{color:#ffbf7a;font-weight:700}',
     '.os-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;font-size:15px}.os-row input[type=text]{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;margin-left:6px;width:130px}'
   ].join('\n');
   document.head.appendChild(css);
