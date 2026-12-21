@@ -138,36 +138,102 @@
     return '<div class="os-sheets"><div class="os-lg"><span class="os-l SR"><span class="os-rl">SR</span>扮演住院醫師</span><span class="os-l Supervisor"><span class="os-rl">SV</span>Supervisor 臨床教練</span><span class="os-l Observer"><span class="os-rl">OB</span>Observer 觀察者</span><span class="os-lgn">每一輪只有 SR、SV 兩人上場，其他人觀察</span></div>' +
       block('history') + block('counseling') + '</div>';
   }
-  // ---------- 識別證：學員（QR → 自己的動線頁）、Facilitator（QR → 診間頁） ----------
+  // ---------- 識別證（9 × 13 公分，正反兩面；依 CTML 設計）----------
+  //  正面：只放「我是誰」— 課名、姓名（最大）、身分、組別（提示重點，避免多餘資訊）
+  //  背面：我的分場表 — 依時間分段（兩個時段 × 兩輪），自己的角色用色塊標出（提示），
+  //        診間與站別放在同一列（空間鄰近）；最下方 QR 看即時動線與完整議程
+  //  雙面列印：背面頁左右對調，長邊翻轉時正反面對齊
+  function hexSvg(color) {
+    var hx = function (x, y, r, f) { var p = []; for (var i = 0; i < 6; i++) { var a = Math.PI / 3 * i + Math.PI / 6; p.push((x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1)); } return '<polygon points="' + p.join(' ') + '" fill="' + (f ? color : 'none') + '" fill-opacity="' + (f ? '.35' : '0') + '" stroke="' + color + '" stroke-opacity=".7" stroke-width="1.2"/>'; };
+    var cells = [[10, 10, 0], [30, 10, 1], [50, 10, 0], [20, 27, 1], [40, 27, 0], [60, 27, 0], [10, 44, 0], [30, 44, 1], [250, 160, 0], [270, 160, 1], [290, 160, 0], [260, 177, 1], [280, 177, 0], [240, 177, 0], [270, 194, 1], [290, 194, 0]];
+    return '<svg class="hx" viewBox="0 0 300 210" preserveAspectRatio="none">' + cells.map(function (c) { return hx(c[0], c[1], 10, c[2]); }).join('') + '</svg>';
+  }
   function badges() {
-    var c = cfg(), people = (Z.d.people || []).filter(function (p) { return p.g; }).sort(function (a, b) { return a.g - b.g || a.p - b.p; });
-    var w = window.open('', '_blank'); if (!w) { window.toast('請允許彈出視窗'); return; }
-    var st = c.stations || {}, title = S.detail.course.title;
-    var stn = function (r) { return String(st[(c.rooms[r] || {}).station] || '').replace(/\s+[A-Za-z].*$/, ''); };
-    var cards = people.map(function (p) {
+    var c = cfg(), title = S.detail.course.title, st = c.stations || {};
+    var people = (Z.d.people || []).filter(function (p) { return p.g; }).sort(function (a, b) { return a.g - b.g || a.p - b.p; });
+    var byG = {}; people.forEach(function (p) { (byG[p.g] = byG[p.g] || []).push(p); });
+    var stName = function (r) { return String(st[(c.rooms[r] || {}).station] || ''); };
+    var stEn = function (r) { return stName(r).replace(/^[^A-Za-z]*/, ''); }, stZh = function (r) { return stName(r).replace(/\s*[A-Za-z].*$/, ''); };
+    var mi = function (t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+    var hm = function (n) { return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + n % 60).slice(-2); };
+    var rn = c.rounds || 2;
+    var rounds = function (sl) { var a = mi(sl.start), b = mi(sl.end), len = Math.round((b - a) / rn); return Array.apply(null, { length: rn }).map(function (_, i) { return hm(a + len * i); }); };
+    var RT = { SR: 'SR', Supervisor: 'Supervisor', Observer: 'Observer' };
+    var front = function (name, sub, kind, big) {
+      return '<div class="b fr ' + kind + '">' + hexSvg('#8fd3d6') + '<div class="ft">' + e(title) + '</div><div class="fn">' + e(name || '　') + '</div><div class="fs">' + e(sub || '') + '</div>' +
+        (big ? '<div class="fg">' + e(big) + '</div>' : '') + '<div class="rb">' + (kind === 'fac' ? 'FACILITATOR' : 'PARTICIPANT') + '</div></div>';
+    };
+    var stationBlock = function (r, si, roleRows) {
+      var sl = c.slots[si], fac = (c.rooms[r] || {}).fac || '';
+      return '<div class="sb ' + e((c.rooms[r] || {}).station) + '"><div class="sh"><span class="tm">' + e(sl.start) + '–' + e(sl.end) + '</span><span class="rm">' + e(r) + '</span></div>' +
+        '<div class="sn">' + e(stZh(r)) + ' <small>' + e(stEn(r)) + '</small>' + (fac ? '<span class="fc">Facilitator：' + e(fac) + '</span>' : '') + '</div>' + roleRows + '</div>';
+    };
+    // 精簡議程（演練時段以外的項目；演練時段由下方個人分場表說明）
+    var agenda = ((c.agenda || {}).learner || []).filter(function (a) { return a.time && !/病史|病情|History|Counseling/.test(a.topic || ''); });
+    var agHtml = agenda.length ? '<div class="ag">' + agenda.map(function (a) { return '<span><b>' + e(String(a.time).split('-')[0]) + '</b> ' + e(String(a.topic).replace(/[（(].*?[）)]/g, '').replace(/^(.{9}).+$/, '$1…')) + '</span>'; }).join('') + '</div>' : '';
+    var backLearner = function (p) {
       var g = (c.groups || []).filter(function (x) { return x.g === p.g; })[0] || { rooms: [] };
-      return '<div class="b"><div class="t">' + e(title) + '</div><div class="row"><div class="info"><div class="n">' + e(p.name) + '</div><div class="u">' + e(p.unit) + '</div>' +
-        '<div class="g">第 ' + p.g + ' 組</div><div class="r">' + g.rooms.map(function (r, i) { return '<span>' + (i ? '→ ' : '') + e(r) + ' ' + e(stn(r)) + '</span>'; }).join('') + '</div></div>' +
-        '<div class="q"><img src="' + window.qrDataUrl(site() + 'osce.html?k=' + p.key) + '"><small>手機掃描<br>看動線與角色</small></div></div></div>';
+      var mates = (byG[p.g] || []).slice().sort(function (a, b) { return a.p - b.p; });
+      var blocks = g.rooms.map(function (r, si) {
+        var rr = rounds(c.slots[si]).map(function (t, ri) {
+          var me = roleOf(p.p, si, ri), sr = mates.filter(function (m) { return roleOf(m.p, si, ri) === 'SR'; })[0], sv = mates.filter(function (m) { return roleOf(m.p, si, ri) === 'Supervisor'; })[0];
+          return '<div class="rd"><span class="rt">第' + (ri + 1) + '輪 ' + t + '</span><span class="me ' + me + '">我：' + RT[me] + '</span>' +
+            (me === 'Observer' ? '<span class="ot">看 ' + e(sr ? sr.name : '') + '（SR）・' + e(sv ? sv.name : '') + '（SV）</span>' : '') + '</div>';
+        }).join('');
+        return stationBlock(r, si, rr);
+      }).join('<div class="mv">⬇ 茶敘後換到對面診間</div>');
+      return '<div class="b bk"><div class="bh"><b>我的分場表</b><span>第 ' + p.g + ' 組・' + e(p.name) + '</span></div>' + agHtml + blocks +
+        '<div class="qr"><img src="' + window.qrDataUrl(site() + 'osce.html?k=' + p.key) + '"><div><b>手機掃描</b><br>即時動線・完整議程・組員角色・課後問卷</div></div></div>';
+    };
+    var backFac = function (r) {
+      var blocks = [0, 1].map(function (si) {
+        var g = (c.groups || []).filter(function (x) { return (x.rooms || [])[si] === r; })[0];
+        var ms = g ? (byG[g.g] || []).slice().sort(function (a, b) { return a.p - b.p; }) : [];
+        var rr = rounds(c.slots[si]).map(function (t, ri) {
+          var sr = ms.filter(function (m) { return roleOf(m.p, si, ri) === 'SR'; })[0], sv = ms.filter(function (m) { return roleOf(m.p, si, ri) === 'Supervisor'; })[0];
+          return '<div class="rd"><span class="rt">第' + (ri + 1) + '輪 ' + t + '</span><span class="me SR">SR ' + e(sr ? sr.name : '') + '</span><span class="me Supervisor">SV ' + e(sv ? sv.name : '') + '</span></div>';
+        }).join('');
+        return stationBlock(r, si, (g ? '<div class="gl">第 ' + g.g + ' 組</div>' : '') + rr);
+      }).join('');
+      return '<div class="b bk"><div class="bh"><b>診間分場表</b><span>' + e(r) + '・' + e(stZh(r)) + '</span></div>' + blocks +
+        '<div class="qr"><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + c.rooms[r].key) + '"><div><b>手機掃描</b><br>即時報到人數・目前第幾輪・學員角色</div></div></div>';
+    };
+    var items = people.map(function (p) {
+      var g = (c.groups || []).filter(function (x) { return x.g === p.g; })[0] || { rooms: [] };
+      return { f: front(p.name, p.unit, 'lp', '第 ' + p.g + ' 組　' + g.rooms.join(' → ')), b: backLearner(p) };
     });
     var ids = Object.keys(c.rooms).sort(function (a, b) { return c.rooms[a].ord - c.rooms[b].ord; });
-    cards = cards.concat(ids.map(function (r) {
-      var x = c.rooms[r];
-      return '<div class="b f"><div class="t">' + e(title) + '</div><div class="row"><div class="info"><div class="role">Facilitator</div><div class="n">' + e(x.fac || '　') + '</div>' +
-        '<div class="g">' + e(r) + '</div><div class="r"><span>' + e(stn(r)) + '</span></div></div>' +
-        '<div class="q"><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + x.key) + '"><small>手機掃描<br>看診間學員與角色</small></div></div></div>';
-    }));
-    // 識別證尺寸：寬 9 公分 × 長 13 公分（直式），A4 一頁 4 張（2 × 2）
-    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>識別證</title><style>@page{size:A4;margin:8mm 10mm}body{margin:0;font-family:"Microsoft JhengHei",sans-serif}' +
-      '.grid{display:grid;grid-template-columns:repeat(2,90mm);grid-auto-rows:130mm;gap:6mm 8mm;justify-content:center}' +
-      '.b{width:90mm;height:130mm;border:1px dashed #999;border-radius:4mm;box-sizing:border-box;page-break-inside:avoid;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;border-top:14mm solid #a65a2a;padding:0 6mm 6mm}' +
-      '.b.f{border-top-color:#2e2a26}.t{font-size:10pt;color:#fff;margin-top:-11mm;height:9mm;line-height:9mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80mm}' +
-      '.row{display:flex;flex-direction:column;align-items:center;gap:3mm;flex:1;justify-content:center;width:100%}.info{width:100%}' +
-      '.n{font-size:30pt;font-weight:800;line-height:1.2;margin-top:2mm}.u{font-size:10pt;color:#5e5750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.role{font-size:13pt;font-weight:800;color:#a65a2a;letter-spacing:1px}' +
-      '.g{display:inline-block;margin-top:3mm;background:#a65a2a;color:#fff;border-radius:3mm;padding:1.5mm 5mm;font-size:20pt;font-weight:800}.f .g{background:#2e2a26}' +
-      '.r{font-size:11pt;margin-top:2mm;line-height:1.6}.r span{display:block}.q img{width:42mm;height:42mm}.q small{display:block;font-size:9pt;color:#5e5750;line-height:1.3}</style>' +
-      '<div class="grid">' + cards.join('') + '</div>');
-    w.document.close(); setTimeout(function () { w.print(); }, 600);
+    items = items.concat(ids.map(function (r) { return { f: front(c.rooms[r].fac, '', 'fac', r + '　' + stZh(r)), b: backFac(r) }; }));
+    // 每頁 4 張（2×2）：正面一頁、背面一頁（左右對調）
+    var pages = '';
+    for (var i = 0; i < items.length; i += 4) {
+      var grp = items.slice(i, i + 4); while (grp.length < 4) grp.push({ f: '<div class="b blank"></div>', b: '<div class="b blank"></div>' });
+      pages += '<div class="pg">' + grp.map(function (x) { return x.f; }).join('') + '</div>' +
+        '<div class="pg">' + [grp[1], grp[0], grp[3], grp[2]].map(function (x) { return x.b; }).join('') + '</div>';
+    }
+    var w = window.open('', '_blank'); if (!w) { window.toast('請允許彈出視窗'); return; }
+    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>識別證（雙面）</title><style>' +
+      '@page{size:A4;margin:0}body{margin:0;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.pg{width:210mm;height:297mm;display:grid;grid-template-columns:repeat(2,90mm);grid-template-rows:repeat(2,130mm);gap:12mm 10mm;justify-content:center;align-content:center;page-break-after:always;box-sizing:border-box}' +
+      '.b{width:90mm;height:130mm;box-sizing:border-box;border:.3mm dashed #bbb;position:relative;overflow:hidden}.blank{border-color:transparent}' +
+      '.fr{background:#3e5c78;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6mm}.fr.fac{background:#2e2a26}' +
+      '.hx{position:absolute;inset:0;width:100%;height:100%}.fr>*:not(.hx){position:relative}' +
+      '.ft{font-size:15pt;font-weight:800;letter-spacing:1px;margin-bottom:6mm}.fn{font-size:40pt;font-weight:900;line-height:1.15;letter-spacing:2px}' +
+      '.fs{font-size:10pt;opacity:.85;margin-top:2mm;max-width:76mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.fg{margin-top:6mm;background:#fff;color:#1e1b18;border-radius:2.5mm;padding:1.5mm 4mm;font-size:13pt;font-weight:800}' +
+      '.rb{position:absolute!important;right:0;bottom:24mm;background:#fff;color:#3e5c78;font-weight:900;font-size:13pt;letter-spacing:1.5px;padding:2mm 5mm 2mm 7mm;border-radius:2mm 0 0 2mm}.fac .rb{color:#2e2a26}' +
+      '.bk{background:#fff;color:#1e1b18;padding:4mm 4.5mm 3.5mm;display:flex;flex-direction:column;gap:1.6mm}' +
+      '.bh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.6mm solid #3e5c78;padding-bottom:1.5mm}.bh b{font-size:13pt}.bh span{font-size:9pt;color:#5e5750}' +
+      '.sb{border-radius:2mm;padding:1.4mm 2.5mm;border-left:2mm solid #2b6a9b;background:#e9f1f8}.sb.counseling{border-left-color:#5b3fa8;background:#f0ecf9}' +
+      '.sh{display:flex;justify-content:space-between;align-items:baseline}.tm{font-size:9.5pt;font-weight:700}.rm{font-size:13.5pt;font-weight:900}' +
+      '.sn{font-size:9.5pt;font-weight:700}.sn small{font-weight:400;color:#5e5750}.fc{display:block;font-weight:400;font-size:8.5pt;color:#5e5750}.gl{font-size:8.5pt;color:#5e5750;margin-top:.5mm}' +
+      '.rd{display:flex;flex-wrap:wrap;align-items:center;gap:.6mm 2mm;margin-top:.8mm;font-size:8.3pt}.rt{color:#5e5750;min-width:19mm}' +
+      '.me{font-weight:900;border-radius:1.2mm;padding:.1mm 1.6mm;font-size:9pt}.me.SR{background:#b42318;color:#fff}.me.Supervisor{background:#1f4e79;color:#fff}.me.Observer{background:#ddd5cb;color:#2e2a26}' +
+      '.ot{color:#5e5750;font-size:7.8pt}.mv{text-align:center;font-size:7.8pt;color:#a65a2a;font-weight:700;margin:-1.2mm 0}' +
+      '.ag{display:grid;grid-template-columns:1fr 1fr;gap:.2mm 3mm;font-size:7.2pt;white-space:nowrap;overflow:hidden;color:#2e2a26;background:#faf8f5;border-radius:1.5mm;padding:1.5mm 2mm}.ag b{color:#3e5c78}' +
+      '.qr{margin-top:auto;display:flex;gap:3mm;align-items:center;border-top:.3mm solid #ddd5cb;padding-top:1.5mm}.qr img{width:21mm;height:21mm}.qr div{font-size:8.5pt;color:#5e5750;line-height:1.5}.qr b{font-size:11pt;color:#1e1b18}' +
+      '</style>' + pages);
+    w.document.close(); setTimeout(function () { w.print(); }, 700);
   }
   function printSheet() {
     var w = window.open('', '_blank'); if (!w) { window.toast('請允許彈出視窗'); return; }
