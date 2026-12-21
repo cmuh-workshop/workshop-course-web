@@ -59,7 +59,7 @@
   function applyPre(p) {
     var m = S.mp;
     m.group = p.group || ''; m.segs = (p.segs || []).slice(); m.lists = (p.lists || []).slice(); m.todo = !!p.todo;
-    m.emps = []; m.manual = []; m.edit = {}; m.kind = ''; m.aud = null;
+    m.emps = []; m.manual = []; m.edit = p.edit ? Object.assign({}, p.edit) : {}; m.kind = ''; m.aud = null;
     m.autoKind = true;
     if (p.kind && kindOk(p.kind) === '') { m.kind = p.kind; m.autoKind = false; } else autoPick();
     refresh();
