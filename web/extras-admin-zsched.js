@@ -54,7 +54,13 @@
     if (r.state === 'paused') return '<em class="z-s mute">已暫停</em>';
     if (r.state === 'awaiting') return '<em class="z-s warn">等你處理</em>';
     if (r.state === 'failed') return '<em class="z-s bad" title="' + e(x.error || '') + '">失敗</em>';
-    if (r.state === 'done') return '<em class="z-s ok">' + (x.count ? '已寄 ' + x.count + ' 封' : e(x.note || (x.count === 0 ? '沒有對象' : '完成'))) + '</em>';
+    if (r.state === 'done' && r.dlv) {  // 實際寄送結果（不是「排入」數字）
+      var d = r.dlv, h = d.waiting ? '<em class="z-s warn">' + (d.paused ? '已暫停 ' : '寄送中 ') + d.sent + '/' + d.total + '</em>' : '<em class="z-s ok">已寄出 ' + d.sent + ' 封</em>';
+      if (d.failed) h += '<em class="z-s bad">失敗 ' + d.failed + '</em>';
+      if (d.skipped) h += '<small class="z-k">略過 ' + d.skipped + '</small>';
+      return h;
+    }
+    if (r.state === 'done') return '<em class="z-s ok">' + e(x.note || (x.count === 0 ? '沒有對象' : '完成')) + '</em>';
     return tsOf(r.at_iso) <= Date.now() ? '<em class="z-s mute">即將執行</em>' : '<em class="z-s mute">排定</em>';
   }
   function phase(r, first) {
@@ -84,9 +90,15 @@
       k('自動遞補到', d.promote_until ? when(d.promote_until) : '—', '之後空位由你決定') + '</div></section>';
   }
   function layer2(rows) {
-    var due = rows.filter(function (r) { return r.state === 'awaiting' || r.state === 'failed'; });
+    var bad = function (r) { return r.state === 'done' && r.dlv && r.dlv.failed > 0 && !(r.result || {}).fail_ok; };
+    var due = rows.filter(function (r) { return r.state === 'awaiting' || r.state === 'failed' || bad(r); });
     if (!due.length) return '<section class="z-card calm"><h3>② 要你處理</h3><p class="z-ok">✓ 目前沒有要你處理的排程。</p></section>';
     return '<section class="z-card hot"><h3>② 要你處理 <span class="z-cnt">' + due.length + '</span></h3>' + due.map(function (r) {
+      if (bad(r)) {
+        return '<div class="z-due"><div class="z-due-t"><b>' + task(r) + '：' + r.dlv.failed + ' 封寄送失敗</b><span class="z-sub">' + e(when(r.at)) + '｜已寄出 ' + r.dlv.sent + ' / ' + r.dlv.total + ' 封。失敗多半是信箱錯誤或院內信箱暫時無法寄送。</span></div>' +
+          '<div class="z-due-a"><button class="btn sm primary" data-act="zRetry" data-v="' + r.sched_id + '">只重寄失敗的 ' + r.dlv.failed + ' 封</button>' +
+          '<button class="btn sm" data-act="zFailLog">看是哪些人</button><button class="btn sm" data-act="zFailOk" data-v="' + r.sched_id + '">不重寄</button></div></div>';
+      }
       var mail = !!r.mail, note = (r.result || {}).note || (r.result || {}).error || '';
       return '<div class="z-due"><div class="z-due-t"><b>' + task(r) + '</b><span class="z-sub">' + e(when(r.at)) + '｜' + target(r) + (note ? '｜' + e(note) : '') + '</span></div>' +
         '<div class="z-due-a">' + (mail ? '<button class="btn sm primary" data-act="zSend" data-v="' + r.sched_id + '">' + (r.state === 'failed' ? '重新寄出' : '確認寄出') + '</button>' +
@@ -322,7 +334,7 @@
 
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="z"]'); if (!b || b.disabled) return;
-    var a = b.getAttribute('data-act'); if (['zSend', 'zPreview', 'zSkip', 'zDone', 'zEdit', 'zPause', 'zResume', 'zDel', 'zAdd', 'zAddTodo', 'zAddRule', 'zSave', 'zCancel', 'zTpl'].indexOf(a) < 0) return;
+    var a = b.getAttribute('data-act'); if (['zSend', 'zPreview', 'zSkip', 'zDone', 'zEdit', 'zPause', 'zResume', 'zDel', 'zAdd', 'zAddTodo', 'zAddRule', 'zRetry', 'zFailOk', 'zFailLog', 'zSave', 'zCancel', 'zTpl'].indexOf(a) < 0) return;
     var v = b.getAttribute('data-v') || '', r = find(v);
     ev.preventDefault(); ev.stopPropagation();
     if (a === 'zAdd') { window.wcpGoMail({ group: 'reg', segs: ['registered'], kind: 'reminder', sched: {} }); return; }
@@ -344,6 +356,9 @@
       }, function (er) { Z.busy = false; paint(); window.showError(er); });
       return;
     }
+    if (a === 'zRetry') return act(v, 'retry', '已重新排入失敗的信');
+    if (a === 'zFailOk') return act(v, 'failok', '已標示不重寄');
+    if (a === 'zFailLog') { window.wcpGoMail({ group: 'reg', segs: ['failed'], kind: 'notice' }); window.toast('名單上標紅色、「寄信失敗」群組裡的就是寄送失敗的人', 6000); return; }
     if (a === 'zPause') return act(v, 'pause', '已暫停');
     if (a === 'zResume') return act(v, 'resume', '已恢復');
     if (a === 'zDone') return act(v, 'done', '已標示完成');
@@ -358,7 +373,7 @@
     }
     if (a === 'zSend' && r) {
       window.wcpAsk({ title: '寄出「' + e(r.title || KIND[r.mail.kind]) + '」？', body: '寄給 <b>' + target(r) + '</b>。名單以按下的這一刻為準；寄出後可在學員報名 › 寄信的「寄信紀錄」看進度。', ok: '確認寄出' },
-        function () { act(v, 'send', '已寄出'); });
+        function () { act(v, 'send', '已開始寄送'); });
       return;
     }
     if (a === 'zDel' && r) {
@@ -394,7 +409,7 @@
     '.z-k,.z-n{display:block;font-size:13px;color:#5e5750}',
     '.z-chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;white-space:nowrap}',
     '.z-auto{background:#e6efe3;color:#2f6b3a}.z-conf{background:#eeeaf4;color:#5b4a78}.z-todo{background:#e4ecf4;color:#23415e}.z-rule{background:#f3e7d6;color:#6b4318}.z-cur{background:#a65a2a;color:#fff;margin-left:6px}',
-    '.z-s{font-style:normal;font-size:14px;white-space:nowrap}.z-s.ok{color:#2f6b3a}.z-s.warn{color:#86560a;font-weight:600}.z-s.bad{color:#a33a3a;font-weight:600}.z-s.mute{color:#5e5750}',
+    '.z-s{font-style:normal;font-size:14px;white-space:nowrap;display:block}.z-s.ok{color:#2f6b3a}.z-s.warn{color:#86560a;font-weight:600}.z-s.bad{color:#a33a3a;font-weight:600}.z-s.mute{color:#5e5750}',
     '.z-ops{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}.z-del{color:#a33a3a}',
     '.z-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
     '.z-rules{list-style:none;margin:0;padding:0}.z-rules li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #f2eee8;padding:8px 0;font-size:16px}.z-rules li:first-child{border-top:0}',
