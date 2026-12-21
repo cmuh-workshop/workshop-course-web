@@ -52,7 +52,7 @@
   .note textarea { flex:1; min-height:70px; font:inherit; font-size:15px; border:1.5px solid #b8ad9f; border-radius:10px; padding:8px; }
   .mic { width:42px; height:42px; border-radius:50%; border:0; background:#e8eef4; font-size:20px; cursor:pointer; flex:none; }
   .mic.on { background:#b42318; color:#fff; }
-  .ns { font-size:12px; color:var(--muted); }
+  .ns { font-size:13px; color:#86560a; }
   .wh { font-size:13px; color:var(--muted); }
   .upd { font-size:13px; color:var(--muted); text-align:right; }
 </style>
@@ -64,6 +64,7 @@
 </main>
 <script src="config.js"></script>
 <script src="osce-common.js"></script>
+<script src="speech.js"></script>
 <script>
 (function () {
   'use strict';
@@ -112,19 +113,17 @@
     }
     if (b.dataset.mic) mic(b.dataset.mic);
   });
-  var SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
   function mic(id) {
-    if (!SRc) { alert('這支手機的瀏覽器不支援語音轉文字。請點文字框，用鍵盤上的麥克風（🎤）說話。'); return; }
     if (recog) { var same = recKey === id; recog.stop(); if (same) return; }
-    var base = notes[id] ? notes[id].replace(/\s*$/, '') + '\n' : '';
-    recog = new SRc(); recog.lang = 'zh-TW'; recog.continuous = true; recog.interimResults = true; recKey = id; render();
-    recog.onresult = function (ev) {
-      var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
-      notes[id] = base + t; var ta = document.querySelector('[data-note="' + id + '"]'); if (ta) ta.value = notes[id]; saveNote(id);
-    };
-    recog.onerror = function (ev) { if (ev.error === 'not-allowed') alert('請允許使用麥克風'); };
-    recog.onend = function () { recog = null; recKey = ''; saveNote(id); render(); };
-    try { recog.start(); } catch (err) { recog = null; recKey = ''; render(); }
+    recKey = id; render();
+    var ns = function (m) { noteSaved[id] = m; var e = document.querySelector('[data-ns="' + id + '"]'); if (e) e.textContent = m; };
+    recog = window.WCPSpeech.start({
+      base: (notes[id] || '').replace(/\s*$/, ''),
+      onText: function (t) { notes[id] = t; var ta = document.querySelector('[data-note="' + id + '"]'); if (ta) ta.value = t; saveNote(id); },
+      onStatus: ns,
+      onEnd: function (got) { recog = null; recKey = ''; if (got) saveNote(id); render(); }
+    });
+    if (!recog) { recKey = ''; render(); }
   }
   function rpc(fn, a) {
     return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a) })

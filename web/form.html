@@ -34,6 +34,7 @@
   .mic { position:absolute; right:8px; top:8px; width:40px; height:40px; border-radius:50%; border:0; background:var(--brand-tint); font-size:20px; cursor:pointer; }
   .mic.on { background:#b42318; color:#fff; animation:pl 1s infinite; }
   @keyframes pl { 50% { box-shadow:0 0 0 8px rgba(180,35,24,.2); } }
+  .mh { margin-top:6px; font-size:14px; color:#86560a; background:#faefd9; border-radius:10px; padding:6px 10px; }
   .two { display:grid; grid-template-columns:1fr; gap:12px; }
   @media (min-width:620px) { .two { grid-template-columns:1fr 1fr; } }
   .opts { display:flex; flex-direction:column; gap:8px; }
@@ -67,6 +68,7 @@
 <main id="app"><div class="card">載入中…</div></main>
 <div class="bar" id="bar" hidden><div class="in"><span class="msg" id="msg"></span><span id="btns"></span></div></div>
 <script src="config.js"></script>
+<script src="speech.js"></script>
 <script>
 (function () {
   'use strict';
@@ -86,7 +88,7 @@
   function field(id, label, hint, rows) {
     return '<div class="card"><p class="q">' + label + '</p>' + (hint ? '<p class="hint">' + hint + '</p>' : '') +
       '<div class="ta"><textarea data-f="' + id + '" rows="' + (rows || 4) + '"' + (locked() ? ' readonly' : '') + '>' + esc(data[id] || '') + '</textarea>' +
-      (locked() ? '' : '<button class="mic" data-mic="' + id + '" aria-label="用說的">🎤</button>') + '</div></div>';
+      (locked() ? '' : '<button class="mic" data-mic="' + id + '" aria-label="用說的">🎤</button>') + '</div><div class="mh" data-mh="' + id + '" hidden></div></div>';
   }
   function locked() { return D && D.kind === 'obs' && D.released && D.status === 'submitted'; }
   function formObs() {
@@ -178,7 +180,7 @@
     if (t.dataset.tab) { tab = t.dataset.tab; stopMic(); render(); window.scrollTo(0, 0); return; }
     if (t.dataset.lv5) { data.lvl5 = t.dataset.lv5; changed(); render(); return; }
     if (t.dataset.q4) { data.q4 = t.dataset.q4; changed(); render(); return; }
-    if (t.dataset.mic) { toggleMic(t.dataset.mic, t); return; }
+    if (t.dataset.mic) { toggleMic(t.dataset.mic); return; }
     if (t.id === 'submit') {
       var miss = missing();
       if (miss.length && !confirm2('還有 ' + miss.join('、') + ' 沒填，仍要送出嗎？', t)) return;
@@ -194,24 +196,21 @@
   }
 
   // ---------- 語音轉文字（手機瀏覽器內建；只存文字，不存錄音） ----------
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function stopMic() { if (recog) { try { recog.stop(); } catch (e) { /* 略過 */ } } }
-  function toggleMic(id, btn) {
-    if (!SR) { alert('這支手機的瀏覽器不支援語音轉文字。請點文字框，用鍵盤上的麥克風（🎤）說話，效果一樣。'); var ta = document.querySelector('textarea[data-f="' + id + '"]'); if (ta) ta.focus(); return; }
-    if (recog && recTarget === id) { stopMic(); return; }
+  function micBtn(id) { return document.querySelector('[data-mic="' + id + '"]'); }
+  function setHint(id, m) { var e = document.querySelector('[data-mh="' + id + '"]'); if (e) { e.textContent = m || ''; e.hidden = !m; } }
+  function stopMic() { if (recog) recog.stop(); }
+  function toggleMic(id) {
+    if (recog && recTarget === id) { recog.stop(); return; }
     stopMic();
-    var ta2 = document.querySelector('textarea[data-f="' + id + '"]'); if (!ta2) return;
-    var base = ta2.value ? ta2.value.replace(/\s*$/, '') + (/[。！？\n]$/.test(ta2.value.trim()) ? '' : '，') : '';
-    recog = new SR(); recog.lang = 'zh-TW'; recog.continuous = true; recog.interimResults = true; recTarget = id;
-    btn.classList.add('on'); btn.textContent = '■';
-    recog.onresult = function (e) {
-      var fin = '', tmp = '';
-      for (var i = 0; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else tmp += e.results[i][0].transcript; }
-      ta2.value = base + fin + tmp; data[id] = base + fin; changed();
-    };
-    recog.onerror = function (e) { if (e.error === 'not-allowed') alert('請允許使用麥克風'); };
-    recog.onend = function () { data[id] = ta2.value; changed(); btn.classList.remove('on'); btn.textContent = '🎤'; recog = null; recTarget = null; };
-    try { recog.start(); } catch (e) { btn.classList.remove('on'); btn.textContent = '🎤'; }
+    var ta = document.querySelector('textarea[data-f="' + id + '"]'); if (!ta) return;
+    var b = micBtn(id); recTarget = id; if (b) { b.classList.add('on'); b.textContent = '■'; }
+    recog = window.WCPSpeech.start({
+      base: ta.value.replace(/\s*$/, ''),
+      onText: function (t) { var x = document.querySelector('textarea[data-f="' + id + '"]'); if (x) x.value = t; data[id] = t; changed(); },
+      onStatus: function (m) { setHint(id, m); },
+      onEnd: function () { var b2 = micBtn(id); if (b2) { b2.classList.remove('on'); b2.textContent = '🎤'; } recog = null; recTarget = null; }
+    });
+    if (!recog && b) { b.classList.remove('on'); b.textContent = '🎤'; recTarget = null; }
   }
 
   function load() {
