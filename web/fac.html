@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Facilitator 診間｜師資培育中心</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a65a2a">
+<meta name="robots" content="noindex">
+<style>
+  :root { --surface:#faf8f5; --card:#fff; --tint:#f2eee8; --line:#ddd5cb; --ink:#1e1b18; --body:#2e2a26; --muted:#5e5750;
+          --brand:#a65a2a; --brand-tint:#f6e9df; --ok:#2f6b3a; --ok-bg:#e6efe3; --his:#2b6a9b; --his-bg:#e3eef8; --cou:#5b3fa8; --cou-bg:#ece6fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface); color:var(--body); font:17px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:18px 14px 48px; }
+  .brand { font-size:14px; color:var(--muted); margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin:0 0 14px; }
+  .hd { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .rn { border-radius:16px; padding:10px 16px; font-size:28px; font-weight:800; }
+  .rn.history { background:var(--his-bg); color:var(--his); } .rn.counseling { background:var(--cou-bg); color:var(--cou); }
+  h1 { font-size:20px; color:var(--ink); margin:0; } .sub { color:var(--muted); font-size:15px; }
+  .cnt { margin-left:auto; text-align:center; background:var(--ok-bg); color:var(--ok); border-radius:16px; padding:8px 16px; }
+  .cnt b { font-size:30px; line-height:1.1; display:block; } .cnt small { font-size:13px; }
+  .slot { border:1px solid var(--line); border-radius:16px; padding:14px; margin:0 0 12px; }
+  .slot.cur { border:2.5px solid var(--brand); box-shadow:0 0 0 4px var(--brand-tint); }
+  .slot h2 { font-size:18px; margin:0 0 8px; display:flex; gap:8px; flex-wrap:wrap; align-items:baseline; color:var(--ink); }
+  .tag { font-size:13px; border-radius:999px; padding:1px 10px; background:var(--brand); color:#fff; font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:16px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--tint); vertical-align:middle; }
+  th { color:var(--muted); font-size:14px; font-weight:600; }
+  th.cur { color:var(--brand); }
+  td.cur { background:var(--brand-tint); }
+  .in { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; background:#cfc6bb; }
+  .in.y { background:var(--ok); }
+  .r { font-weight:700; } .r.SR { color:#a33a3a; } .r.Supervisor { color:#2f6b3a; } .r.Observer { color:var(--muted); font-weight:500; }
+  .unit { display:block; font-size:13px; color:var(--muted); }
+  .leg { font-size:14px; color:var(--muted); margin-top:8px; }
+  .upd { font-size:13px; color:var(--muted); text-align:right; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand">中國醫藥大學附設醫院 教學部 師資培育中心・Facilitator</p>
+  <div id="app" aria-live="polite"><div class="card">載入中…</div></div>
+</main>
+<script src="config.js"></script>
+<script src="osce-common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.APP_CONFIG || {}, O = window.OSCE, app = document.getElementById('app');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var k = new URLSearchParams(location.search).get('k') || '', D = null, at = '';
+  function rpc(fn, a) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
+      .then(function (r) { return r.json(); });
+  }
+  function render() {
+    var d = D, now = O.nowTP(), today = now.date === d.date, rn = d.rounds || 2;
+    var curSlot = -1, curRound = -1;
+    (d.slots || []).forEach(function (s, i) { if (today && now.min >= O.mins(s.start) && now.min < O.mins(s.end)) { curSlot = i; O.rounds(s, rn).forEach(function (r, ri) { if (now.min >= O.mins(r.start)) curRound = ri; }); } });
+    var sg = (d.slots_groups || []).slice().sort(function (a, b) { return a.slot - b.slot; });
+    // 目前（或下一個）時段在診間的人數
+    var focus = curSlot >= 0 ? curSlot : (today && sg.length && now.min >= O.mins(d.slots[0].end) ? 1 : 0);
+    var fg = sg.filter(function (x) { return x.slot === focus; })[0] || { members: [] };
+    var inN = fg.members.filter(function (m) { return m.in; }).length;
+    var station = (d.stations || {})[d.station] || d.station;
+    var head = '<div class="card"><div class="hd"><div class="rn ' + esc(d.station) + '">' + esc(d.room) + '</div><div><h1>' + esc(station) + '</h1>' +
+      '<div class="sub">' + esc(d.fac ? d.fac + ' 老師' : 'Facilitator') + '・' + esc(d.title) + '・' + esc(O.md(d.date)) + '</div>' +
+      (d.mentors && (d.mentors.doctor || d.mentors.medical) ? '<div class="sub">Mentor Facilitator：' + esc([d.mentors.doctor, d.mentors.medical].filter(Boolean).join('、')) + '</div>' : '') + '</div>' +
+      '<div class="cnt"><b>' + inN + ' / ' + fg.members.length + '</b><small>第 ' + (focus + 1) + ' 時段已報到</small></div></div></div>';
+    if (!d.locked) { app.innerHTML = head + '<div class="card">分組尚未確定，確定後會顯示每個時段的學員與角色。</div>'; return; }
+    var body = sg.map(function (x) {
+      var s = d.slots[x.slot], rs = O.rounds(s, rn), cur = x.slot === curSlot;
+      var mem = x.members.slice().sort(function (a, b) { return a.p - b.p; });
+      return '<div class="slot' + (cur ? ' cur' : '') + '"><h2>' + esc(s.start) + '–' + esc(s.end) + '　第 ' + x.g + ' 組' + (cur ? '<span class="tag">進行中</span>' : '') + '</h2>' +
+        '<table><thead><tr><th>學員</th>' + rs.map(function (r, ri) { return '<th class="' + (cur && ri === curRound ? 'cur' : '') + '">第 ' + (ri + 1) + ' 輪 ' + esc(r.start) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        mem.map(function (m) {
+          return '<tr><td><span class="in' + (m.in ? ' y' : '') + '" title="' + (m.in ? '已報到' : '未報到') + '"></span>' + esc(m.name) + '<span class="unit">' + esc(m.unit) + '</span></td>' +
+            rs.map(function (r, ri) { var ro = O.roleOf(m.p, x.slot, ri); return '<td class="' + (cur && ri === curRound ? 'cur' : '') + '"><span class="r ' + ro + '">' + ro + '</span></td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    }).join('');
+    app.innerHTML = head + '<div class="card">' + body + '<div class="leg">● 綠點＝已報到　SR：扮演住院醫師・Supervisor：扮演臨床教練，練習觀察與回饋・Observer：觀察並記錄</div>' +
+      '<div class="upd">每 15 秒自動更新・最後更新 ' + esc(at) + '</div></div>';
+  }
+  if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請掃描診間的 QR code 開啟。</p></div>'; return; }
+  function load() {
+    rpc('wcp_osce_fac', { p_key: k }).then(function (d) {
+      if (!d || d.ok === false) { app.innerHTML = '<div class="card"><h1>無法顯示</h1><p class="sub">' + esc((d && d.message) || '請稍後再試') + '</p></div>'; return; }
+      D = d; at = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }); render();
+    }, function () { /* 網路斷線時保留上一次的畫面 */ });
+  }
+  load();
+  setInterval(function () { if (document.visibilityState === 'visible') load(); }, 15000);
+})();
+</script>
+</body>
+</html>

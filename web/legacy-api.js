@@ -148,6 +148,8 @@
       return (r.list || []).filter(function (x) { return x.course_id === courseId && x.status !== 'cancelled'; })[0] || null;
     });
   };
+  // 有分組演練的課：我的分組與動線連結
+  API.pub_osceMine = function () { var t = myToken(); if (!t) return Promise.resolve([]); return learner('osce', { token: t }).then(function (r) { return r.list || []; }); };
   // 報名受阻時通知承辦人
   API.pub_inquiryCtx = function (courseId) { return learner('inquiry_ctx', { token: myToken(), course_id: courseId }); };
   API.pub_inquirySend = function (courseId, kind, message, email) {
@@ -307,7 +309,15 @@
     return r;
   }
   API.pub_checkin = function (s, m, t, empId, name, pin) {
-    return rpc('checkin_scan', { p_session: s, p_mode: m, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(ckResult);
+    return rpc('checkin_scan', { p_session: s, p_mode: m, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(ckResult).then(function (r) {
+      // 有分組演練的課（例：臨床教練工作坊）：報到後轉到「我的分組與動線」
+      if (m !== 'out') {
+        rpc('wcp_osce_by_checkin', { p_session: s, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(function (o) {
+          if (o && o.ok && o.key) setTimeout(function () { location.href = 'osce.html?k=' + encodeURIComponent(o.key) + '&ck=1'; }, 1800);
+        }, function () { /* 沒有分組就停在報到成功畫面 */ });
+      }
+      return r;
+    });
   };
   API.pub_walkin = function (s, m, t, input) {
     return rpc('checkin_walkin', { p_session: s, p_mode: m, p_tok: t, p: input || {} }).then(ckResult);

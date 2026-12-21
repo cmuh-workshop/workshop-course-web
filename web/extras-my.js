@@ -9,6 +9,7 @@
     '.my-ics{margin-left:8px;background:#fff!important;color:#0c447c!important;box-shadow:inset 0 0 0 1.5px #c9dcef!important}' +
     '.my-steps{display:block;font-size:12px;font-weight:700;color:#8a8780;margin-top:4px;white-space:normal;line-height:1.6}' +
     '.my-steps .ok{color:#3d7a5e}.my-steps .nx{color:#a65f00}' +
+    '.my-osce{display:flex;flex-direction:column;gap:2px;background:#fdf0d8;border:1.5px solid #e6c08a;color:#5a3a10;border-radius:14px;padding:12px 16px;margin:0 0 12px;text-decoration:none}.my-osce b{font-size:16px}.my-osce span{font-size:14px}' +
     '.my-linked{display:inline-flex;gap:8px;align-items:center;background:#1f6b33;color:#fff;border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px;margin:0 0 10px}';
   document.head.appendChild(css);
 
@@ -45,11 +46,23 @@
   render = function () {
     _render();
     var flag = ''; try { flag = sessionStorage.getItem('wcp-linked') || ''; } catch (e) { /* 忽略 */ }
+    if (d && st.tab === 'home') osceCard();
     if (flag && d && st.tab === 'home') {
       var bb = app.querySelector('.brandbar');
       if (bb && !app.querySelector('.my-linked')) bb.insertAdjacentHTML('afterend', '<div class="my-linked" role="status">✓ 已從通知信的按鈕登入（3 天內有效）</div>');
     }
   };
+  // ⑩ 有分組演練的課（例：臨床教練工作坊）：我的分組與動線
+  var OS = null;
+  function osceCard() {
+    if (OS === null) { OS = []; if (WCP_API.pub_osceMine) WCP_API.pub_osceMine().then(function (l) { OS = l || []; if (OS.length) render(); }, function () { /* 略過 */ }); return; }
+    var bb = app.querySelector('.brandbar'); if (!bb || app.querySelector('.my-osce') || !OS.length) return;
+    bb.insertAdjacentHTML('afterend', OS.map(function (x) {
+      var c = (d.courses || []).filter(function (y) { return y.course_id === x.course_id; })[0] || {};
+      return '<a class="my-osce" href="osce.html?k=' + encodeURIComponent(x.key) + '"><b>🧭 ' + esc(c.title || '分組演練') + '：我的分組與動線</b><span>' +
+        (x.locked && x.g ? '第 ' + x.g + ' 組・兩個時段的診間與每一輪的角色 ›' : '分組尚未公布，公布後可在這裡查看 ›') + '</span></a>';
+    }).join(''));
+  }
   app.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-my-ics]'); if (!b) return;
     ev.stopPropagation();

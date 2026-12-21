@@ -1,0 +1,223 @@
+// 12/21 學員出席：分組演練（OSCE，臨床教練工作坊格式）
+// - 自動分組：醫師、醫事分開；同一組盡量不同科別（從單位判斷）；組內順序決定每一輪的角色
+// - 手動調整：點一位學員、再點另一位，兩人互換
+// - 確定分組後：學員在學習專區與報到後看得到自己的組別、動線與角色；Facilitator 用診間 QR 開啟自己的診間頁
+// - 議程：上傳學員版／教師版 Word，在瀏覽器讀出「時間／主題／講員」表格後存起來
+(function () {
+  'use strict';
+  var A = window.WCP_ADMIN;
+  if (!A || !window.st) return;
+  var S = window.st, O = window.OSCE;
+  function e(s) { return window.esc(s == null ? '' : String(s)); }
+  var Z = { cid: '', d: null, sel: null, busy: false, open: true, cfgOpen: false, ask: '' };
+  var POOL = { doctor: '醫師', medical: '醫事' };
+  function poolOf(job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; }
+  function dept(u) { return String(u || '').replace(/[\s　]+/g, ' ').trim().split(' ')[0] || '未填'; }
+  function site() { return location.href.replace(/admin\.html.*$/, ''); }
+
+  function load(cid) {
+    Z.cid = cid;
+    return A.rpc('admin_osce_get', { p_course: cid }).then(function (d) { if (Z.cid === cid) { Z.d = d; paint(); } }, function (er) { if (Z.cid === cid) { Z.d = { error: (er && er.message) || '讀取失敗' }; paint(); } });
+  }
+  function cfg() { return Z.d && Z.d.cfg; }
+
+  // ---------- 自動分組 ----------
+  function autoGroups() {
+    var c = cfg(), out = [], people = Z.d.people || [];
+    ['doctor', 'medical'].forEach(function (pool) {
+      var gs = (c.groups || []).filter(function (g) { return g.pool === pool; }).map(function (g) { return g.g; });
+      var ps = people.filter(function (p) { return poolOf(p.job) === pool; });
+      if (!gs.length) return;
+      // 依科別排序後輪流發到各組 → 同一科別的人分散到不同組
+      ps.sort(function (a, b) { return dept(a.unit) < dept(b.unit) ? -1 : dept(a.unit) > dept(b.unit) ? 1 : String(a.name) < String(b.name) ? -1 : 1; });
+      var fill = gs.map(function () { return 0; });
+      ps.forEach(function (p, i) { var gi = i % gs.length; fill[gi]++; out.push({ reg_id: p.reg_id, g: gs[gi], p: fill[gi] }); });
+    });
+    people.filter(function (p) { return !poolOf(p.job); }).forEach(function (p) { out.push({ reg_id: p.reg_id, g: '', p: '' }); });
+    return out;
+  }
+  function save(rows, msg) {
+    Z.busy = true; paint();
+    return A.rpc('admin_osce_assign', { p_course: Z.cid, p_rows: rows }).then(function () { Z.busy = false; Z.sel = null; if (msg) window.toast(msg); return load(Z.cid); },
+      function (er) { Z.busy = false; paint(); window.showError(er); });
+  }
+  function saveCfg(c, msg) {
+    return A.rpc('admin_osce_save', { p_course: Z.cid, p_cfg: c }).then(function () { if (msg) window.toast(msg); return load(Z.cid); }, window.showError);
+  }
+
+  // ---------- 議程 Word：瀏覽器內解壓 docx，讀出議程表 ----------
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function unzipEntry(buf, name) {
+    var b = new Uint8Array(buf), eocd = -1;
+    for (var i = b.length - 22; i >= 0; i--) if (u32(b, i) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return Promise.reject(new Error('不是 Word（.docx）檔'));
+    var n = u16(b, eocd + 10), off = u32(b, eocd + 16);
+    for (var k = 0; k < n; k++) {
+      var nl = u16(b, off + 28), el = u16(b, off + 30), cl = u16(b, off + 32), method = u16(b, off + 10), csize = u32(b, off + 20), lho = u32(b, off + 42);
+      var fname = new TextDecoder().decode(b.subarray(off + 46, off + 46 + nl));
+      if (fname === name) {
+        var start = lho + 30 + u16(b, lho + 26) + u16(b, lho + 28), data = b.subarray(start, start + csize);
+        if (method === 0) return Promise.resolve(new TextDecoder().decode(data));
+        var ds = new DecompressionStream('deflate-raw');
+        return new Response(new Blob([data]).stream().pipeThrough(ds)).text();
+      }
+      off += 46 + nl + el + cl;
+    }
+    return Promise.reject(new Error('Word 檔裡找不到內容'));
+  }
+  function parseAgenda(xml) {
+    var doc = new DOMParser().parseFromString(xml, 'application/xml'), NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    var cellText = function (tc) { return Array.prototype.map.call(tc.getElementsByTagNameNS(NS, 'p'), function (p) { return Array.prototype.map.call(p.getElementsByTagNameNS(NS, 't'), function (t) { return t.textContent; }).join('').trim(); }).filter(Boolean).join('\n'); };
+    var best = [];
+    Array.prototype.forEach.call(doc.getElementsByTagNameNS(NS, 'tbl'), function (tbl) {
+      var rows = [];
+      Array.prototype.forEach.call(tbl.getElementsByTagNameNS(NS, 'tr'), function (tr) {
+        var cells = Array.prototype.filter.call(tr.childNodes, function (n) { return n.localName === 'tc'; }).map(cellText);
+        var t = (cells[0] || '').replace(/\s+/g, '').replace(/：/g, ':');
+        if (/^\d{1,2}:\d{2}/.test(t)) rows.push({ time: t.replace(/^(\d{1,2}:\d{2})-?(\d{1,2})(\d{2})$/, '$1-$2:$3'), min: cells[1] || '', topic: (cells[2] || '').replace(/\n/g, '／'), speaker: (cells[3] || '').replace(/\n/g, '、') });
+        else if (rows.length && !t && cells[2]) rows.push({ time: '', min: '', topic: cells[2].replace(/\n/g, '／'), speaker: (cells[3] || '').replace(/\n/g, '、') });
+      });
+      if (rows.filter(function (r) { return r.time; }).length > best.filter(function (r) { return r.time; }).length) best = rows;
+    });
+    return best;
+  }
+  function uploadAgenda(kind, file) {
+    file.arrayBuffer().then(function (buf) { return unzipEntry(buf, 'word/document.xml'); }).then(function (xml) {
+      var rows = parseAgenda(xml);
+      if (!rows.length) throw new Error('這份 Word 找不到「時間｜分鐘｜主題｜講員」的議程表');
+      var c = JSON.parse(JSON.stringify(cfg())); c.agenda = c.agenda || {}; c.agenda[kind] = rows;
+      return saveCfg(c, '已讀入' + (kind === 'learner' ? '學員版' : '教師版') + '議程 ' + rows.length + ' 列');
+    }).catch(function (er) { window.showError({ message: er.message || String(er) }); });
+  }
+
+  // ---------- 畫面 ----------
+  function memberChip(p) {
+    var sel = Z.sel === p.reg_id;
+    return '<button class="os-m' + (sel ? ' sel' : '') + '" data-act="osPick" data-v="' + e(p.reg_id) + '"' + (cfg().locked ? ' disabled' : '') + '>' +
+      '<span class="os-p">' + (p.p || '–') + '</span><span class="os-n"><b>' + e(p.name) + '</b><small>' + e(dept(p.unit)) + '</small></span>' + (p.in ? '<span class="os-in" title="已報到">●</span>' : '') + '</button>';
+  }
+  function html() {
+    if (!Z.d) return '<div class="card os" id="os-card">分組演練載入中…</div>';
+    if (Z.d.error) return '<div class="card os" id="os-card"><div class="alert err">' + e(Z.d.error) + '</div></div>';
+    var c = cfg();
+    if (!c) return '<div class="card os os-off" id="os-card"><b>分組演練（OSCE）</b><span class="muted">需要把學員分組、輪站演練時使用（例：臨床教練工作坊）。</span><span class="sp"></span>' +
+      '<button class="btn sm" data-act="osOn">用臨床教練工作坊格式開啟</button></div>';
+    var people = Z.d.people || [], st = (c.stations || {});
+    var byG = {}; people.forEach(function (p) { if (p.g) (byG[p.g] = byG[p.g] || []).push(p); });
+    var un = people.filter(function (p) { return !p.g; });
+    var cnt = function (pool) { return people.filter(function (p) { return poolOf(p.job) === pool; }).length; };
+    var gcount = function (pool) { return (c.groups || []).filter(function (g) { return g.pool === pool; }).length; };
+    var head = '<div class="os-h"><h2>分組演練（OSCE）</h2>' + (c.locked ? '<span class="os-tag ok">✓ 已確定' + (c.locked_at ? ' ' + e(String(c.locked_at).slice(5)) : '') + '</span>' : '<span class="os-tag">尚未確定</span>') +
+      '<span class="sp"></span>' + (c.locked ? '<button class="btn sm" data-act="osLock" data-v="0">解除確定</button>'
+        : '<button class="btn sm" data-act="osAuto"' + (Z.busy ? ' disabled' : '') + '>自動分組</button><button class="btn sm primary" data-act="osLock" data-v="1"' + (un.length === people.length ? ' disabled' : '') + '>確定分組</button>') + '</div>' +
+      '<div class="os-sum">正取 ' + people.length + ' 人：醫師 ' + cnt('doctor') + ' 人分 ' + gcount('doctor') + ' 組、醫事 ' + cnt('medical') + ' 人分 ' + gcount('medical') + ' 組' +
+      (un.length ? '・<b class="w">未分組 ' + un.length + ' 人</b>' : '') + (c.locked ? '・學員與 Facilitator 已經看得到分組' : '・確定後學員與 Facilitator 才看得到') + '</div>';
+    if (Z.ask === 'auto') head += '<div class="os-ask">重新自動分組會取代目前的分組（醫師、醫事分開，同一組盡量不同科別）。確定？<span class="sp"></span><button class="btn sm" data-act="osAsk" data-v="">取消</button><button class="btn sm primary" data-act="osAutoGo">重新分組</button></div>';
+    var tip = c.locked ? '' : '<div class="os-tip">手動調整：點一位學員，再點另一位，兩人互換（組別與順序一起換）。組內順序決定角色：第一站 1 號先當 SR、2 號 Supervisor，第 2 輪換 3、4 號；第二站互換。</div>';
+    var grid = '<div class="os-g">' + (c.groups || []).map(function (g) {
+      var ms = (byG[g.g] || []).sort(function (a, b) { return (a.p || 9) - (b.p || 9); });
+      var rr = (g.rooms || []).map(function (r) { var s2 = (c.rooms[r] || {}).station; return '<span class="os-r ' + e(s2) + '">' + e(r) + '</span>'; }).join('<span class="os-ar">→</span>');
+      return '<div class="os-gc ' + g.pool + '"><div class="os-gh"><b>第 ' + g.g + ' 組</b><small>' + POOL[g.pool] + '・' + ms.length + ' 人</small></div><div class="os-rooms">' + rr + '</div>' + ms.map(memberChip).join('') + '</div>';
+    }).join('') + '</div>';
+    var unBox = un.length ? '<div class="os-un"><b>未分組</b>' + un.map(memberChip).join('') + '</div>' : '';
+    // 診間與 Facilitator、議程
+    var roomIds = Object.keys(c.rooms || {}).sort(function (a, b) { return (c.rooms[a].ord || 0) - (c.rooms[b].ord || 0); });
+    var rooms = '<div class="os-sec"><button class="os-fold" data-act="osCfg" aria-expanded="' + Z.cfgOpen + '">' + (Z.cfgOpen ? '▾' : '▸') + ' 診間、Facilitator 與議程</button>' + (Z.cfgOpen ?
+      '<div class="table-wrap"><table class="os-t"><thead><tr><th>診間</th><th>站別</th><th>Facilitator</th><th>Facilitator 專屬連結</th></tr></thead><tbody>' + roomIds.map(function (r) {
+        var x = c.rooms[r], url = site() + 'fac.html?k=' + x.key;
+        return '<tr><td><b>' + e(r) + '</b></td><td>' + e(st[x.station] || x.station) + '</td><td><input type="text" class="os-fac" data-room="' + e(r) + '" value="' + e(x.fac || '') + '" placeholder="姓名"></td>' +
+          '<td><button class="btn sm" data-copy="' + e(url) + '">複製連結</button> <button class="btn sm" data-act="osQr" data-v="' + e(r) + '">QR</button></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="os-row"><label>Mentor（醫師）<input type="text" class="os-men" data-pool="doctor" value="' + e((c.mentors || {}).doctor || '') + '"></label>' +
+      '<label>Mentor（醫事）<input type="text" class="os-men" data-pool="medical" value="' + e((c.mentors || {}).medical || '') + '"></label>' +
+      '<label>演練時段 <input type="text" class="os-slot" data-i="0" value="' + e(c.slots[0].start + '-' + c.slots[0].end) + '" style="width:120px"></label>' +
+      '<label><input type="text" class="os-slot" data-i="1" value="' + e(c.slots[1].start + '-' + c.slots[1].end) + '" style="width:120px"></label>' +
+      '<button class="btn sm primary" data-act="osSaveCfg">儲存</button><button class="btn sm" data-act="osQrAll">列印全部診間 QR</button></div>' +
+      '<div class="os-row"><span>議程：學員版 <b>' + ((c.agenda || {}).learner || []).length + '</b> 列、教師版 <b>' + ((c.agenda || {}).teacher || []).length + '</b> 列</span>' +
+      '<label class="btn sm">上傳學員版議程 Word<input type="file" accept=".docx" class="os-ag" data-k="learner" hidden></label>' +
+      '<label class="btn sm">上傳教師版議程 Word<input type="file" accept=".docx" class="os-ag" data-k="teacher" hidden></label>' +
+      (people[0] && people[0].key ? '<a class="btn sm" target="_blank" rel="noopener" href="' + e(site() + 'osce.html?k=' + people[0].key) + '">預覽學員畫面</a>' : '') + '</div>' : '') + '</div>';
+    return '<div class="card os" id="os-card">' + head + tip + grid + unBox + rooms + '</div>';
+  }
+  function paint() {
+    if (S.view !== 'course' || !S.detail || S.tab !== 'attend') return;
+    var body = document.querySelector('.mod-body'); if (!body) return;
+    var old = document.getElementById('os-card'), h = html();
+    if (old) old.outerHTML = h; else body.insertAdjacentHTML('afterbegin', h);
+    [].forEach.call(document.querySelectorAll('.os-ag'), function (f) { f.onchange = function () { if (f.files[0]) uploadAgenda(f.getAttribute('data-k'), f.files[0]); }; });
+  }
+  var renderCourse0 = window.renderCourse;
+  window.renderCourse = function () {
+    var r = renderCourse0.apply(this, arguments);
+    try {
+      if (S.detail && S.tab === 'attend') { var cid = S.detail.course.course_id; if (Z.cid !== cid) { Z.d = null; Z.sel = null; load(cid); } paint(); }
+    } catch (er) { if (window.console) console.warn('分組演練', er); }
+    return r;
+  };
+  function qrWin(list) {
+    var w = window.open('', '_blank'); if (!w) { window.toast('請允許彈出視窗'); return; }
+    var c = cfg();
+    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>診間 QR</title><style>body{font-family:"Microsoft JhengHei",sans-serif;margin:0}.q{width:48%;display:inline-block;text-align:center;padding:24px 0;page-break-inside:avoid;border:1px dashed #ccc;margin:1%}h1{margin:0;font-size:36px}p{margin:4px 0;font-size:18px}img{width:260px}</style>' +
+      list.map(function (r) { var x = c.rooms[r]; return '<div class="q"><h1>' + e(r) + '</h1><p>' + e((c.stations || {})[x.station] || '') + '</p><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + x.key) + '"><p>Facilitator ' + e(x.fac || '') + ' 掃描開啟診間頁</p></div>'; }).join(''));
+    w.document.close();
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act^="os"]'); if (!b || b.disabled) return;
+    var a = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
+    if (['osOn', 'osAuto', 'osAutoGo', 'osAsk', 'osLock', 'osPick', 'osCfg', 'osSaveCfg', 'osQr', 'osQrAll'].indexOf(a) < 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (a === 'osOn') { saveCfg(Z.d.default, '已開啟分組演練（臨床教練工作坊格式）'); return; }
+    if (a === 'osCfg') { Z.cfgOpen = !Z.cfgOpen; paint(); return; }
+    if (a === 'osAsk') { Z.ask = v; paint(); return; }
+    if (a === 'osAuto') { if ((Z.d.people || []).some(function (p) { return p.g; })) { Z.ask = 'auto'; paint(); return; } save(autoGroups(), '已自動分組，請檢查後按「確定分組」'); return; }
+    if (a === 'osAutoGo') { Z.ask = ''; save(autoGroups(), '已重新分組'); return; }
+    if (a === 'osLock') {
+      var lock = v === '1';
+      window.wcpAsk({ title: lock ? '確定分組？' : '解除確定？', body: lock ? '確定後，學員在學習專區與報到後會看到自己的組別、動線與角色；Facilitator 的診間頁也會顯示學員。之後要調整請先「解除確定」。' : '解除後可以再調整分組；學員與 Facilitator 會暫時看不到分組。', ok: lock ? '確定分組' : '解除確定' },
+        function () { A.rpc('admin_osce_lock', { p_course: Z.cid, p_lock: lock }).then(function () { window.toast(lock ? '已確定分組' : '已解除確定'); load(Z.cid); }, window.showError); });
+      return;
+    }
+    if (a === 'osPick') {
+      if (!Z.sel) { Z.sel = v; paint(); return; }
+      if (Z.sel === v) { Z.sel = null; paint(); return; }
+      var P = Z.d.people, x = P.filter(function (p) { return p.reg_id === Z.sel; })[0], y = P.filter(function (p) { return p.reg_id === v; })[0];
+      if (x && y && poolOf(x.job) !== poolOf(y.job)) window.toast('注意：' + x.name + ' 與 ' + y.name + ' 的職類不同（醫師／醫事）', 5000);
+      save([{ reg_id: x.reg_id, g: y.g || '', p: y.p || '' }, { reg_id: y.reg_id, g: x.g || '', p: x.p || '' }], '已互換 ' + x.name + ' 與 ' + y.name);
+      return;
+    }
+    if (a === 'osSaveCfg') {
+      var c = JSON.parse(JSON.stringify(cfg()));
+      [].forEach.call(document.querySelectorAll('.os-fac'), function (i) { c.rooms[i.getAttribute('data-room')].fac = i.value.trim(); });
+      [].forEach.call(document.querySelectorAll('.os-men'), function (i) { c.mentors = c.mentors || {}; c.mentors[i.getAttribute('data-pool')] = i.value.trim(); });
+      var bad = false;
+      [].forEach.call(document.querySelectorAll('.os-slot'), function (i) { var m = /^(\d{1,2}:\d{2})\s*[-–~]\s*(\d{1,2}:\d{2})$/.exec(i.value.trim()); if (!m) { bad = true; return; } c.slots[+i.getAttribute('data-i')] = { start: m[1], end: m[2] }; });
+      if (bad) { window.toast('演練時段請寫成 14:30-15:50'); return; }
+      saveCfg(c, '已儲存'); return;
+    }
+    if (a === 'osQr') { qrWin([v]); return; }
+    if (a === 'osQrAll') { var c2 = cfg(); qrWin(Object.keys(c2.rooms).sort(function (p, q) { return c2.rooms[p].ord - c2.rooms[q].ord; })); }
+  }, true);
+
+  var css = document.createElement('style');
+  css.textContent = [
+    '.os{display:flex;flex-direction:column;gap:10px}.os-off{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}.os .sp,.os-off .sp{flex:1}',
+    '.os-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.os-h h2{margin:0;font-size:18px}',
+    '.os-tag{font-size:13px;border-radius:999px;padding:2px 10px;background:#faefd9;color:#86560a;font-weight:700}.os-tag.ok{background:#e6efe3;color:#2f6b3a}',
+    '.os-sum{font-size:15px;color:#5e5750}.os-sum .w{color:#86560a}',
+    '.os-ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#faefd9;border-radius:12px;padding:10px 14px;font-size:15px}',
+    '.os-tip{font-size:14px;color:#5e5750;background:#faf8f5;border-radius:10px;padding:8px 12px}',
+    '.os-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}',
+    '.os-gc{border:1px solid #ddd5cb;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px;background:#fff}.os-gc.doctor{border-top:4px solid #2b6a9b}.os-gc.medical{border-top:4px solid #2f6b3a}',
+    '.os-gh{display:flex;justify-content:space-between;align-items:baseline}.os-gh b{font-size:16px}.os-gh small{color:#5e5750}',
+    '.os-rooms{display:flex;align-items:center;gap:4px;margin:0 0 4px}.os-r{font-size:12px;font-weight:700;border-radius:8px;padding:1px 6px}.os-r.history{background:#e3eef8;color:#2b6a9b}.os-r.counseling{background:#ece6fa;color:#5b3fa8}.os-ar{color:#8a837b;font-size:12px}',
+    '.os-m{display:flex;align-items:center;gap:8px;border:1px solid #f2eee8;background:#faf8f5;border-radius:10px;padding:5px 8px;font:inherit;text-align:left;cursor:pointer}.os-m:hover:not(:disabled){border-color:#a65a2a}.os-m:disabled{cursor:default}',
+    '.os-m.sel{border:2px solid #a65a2a;background:#f6e9df}.os-p{width:22px;height:22px;border-radius:50%;background:#2e2a26;color:#fff;display:inline-grid;place-items:center;font-size:12px;flex:none}',
+    '.os-n{display:flex;flex-direction:column;line-height:1.3;flex:1;min-width:0}.os-n b{font-size:15px}.os-n small{font-size:12px;color:#5e5750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.os-in{color:#2f6b3a;font-size:12px}',
+    '.os-un{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#faefd9;border-radius:12px;padding:8px}',
+    '.os-sec{border-top:1px solid #f2eee8;padding-top:8px}.os-fold{background:none;border:0;font:inherit;font-weight:700;cursor:pointer;padding:4px 0;color:#7a3f1a}',
+    '.os-t{width:100%;border-collapse:collapse;font-size:15px}.os-t th,.os-t td{padding:6px;border-bottom:1px solid #f2eee8;text-align:left}.os-t input{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;width:100%;max-width:200px}',
+    '.os-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;font-size:15px}.os-row input[type=text]{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;margin-left:6px;width:130px}'
+  ].join('\n');
+  document.head.appendChild(css);
+})();

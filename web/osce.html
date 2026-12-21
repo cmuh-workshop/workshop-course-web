@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>我的分組與動線｜師資培育中心</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a65a2a">
+<meta name="robots" content="noindex">
+<style>
+  :root { --surface:#faf8f5; --card:#fff; --tint:#f2eee8; --line:#ddd5cb; --ink:#1e1b18; --body:#2e2a26; --muted:#5e5750;
+          --brand:#a65a2a; --brand-tint:#f6e9df; --ok:#2f6b3a; --ok-bg:#e6efe3; --his:#2b6a9b; --his-bg:#e3eef8; --cou:#5b3fa8; --cou-bg:#ece6fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface); color:var(--body); font:17px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  main { max-width:620px; margin:0 auto; padding:20px 14px 48px; }
+  .brand { font-size:14px; color:var(--muted); margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin:0 0 14px; }
+  h1 { font-size:22px; color:var(--ink); margin:0 0 4px; line-height:1.35; }
+  .sub { color:var(--muted); font-size:15px; }
+  .ok { background:var(--ok-bg); color:var(--ok); border-radius:12px; padding:10px 14px; font-weight:700; margin:0 0 14px; }
+  .me { display:flex; gap:14px; align-items:center; }
+  .gno { background:var(--brand); color:#fff; border-radius:16px; min-width:76px; padding:8px 10px; text-align:center; }
+  .gno small { display:block; font-size:13px; opacity:.9; } .gno b { font-size:30px; line-height:1.1; }
+  .now { border-radius:14px; padding:14px 16px; margin:14px 0 0; background:var(--brand-tint); }
+  .now small { color:var(--muted); font-size:14px; display:block; } .now b { font-size:20px; color:var(--ink); }
+  /* 動線 */
+  .path { list-style:none; margin:0; padding:0; position:relative; }
+  .path:before { content:""; position:absolute; left:23px; top:8px; bottom:8px; width:4px; background:var(--tint); border-radius:4px; }
+  .st { position:relative; padding:8px 0 14px 62px; }
+  .st .dot { position:absolute; left:14px; top:12px; width:22px; height:22px; border-radius:50%; background:#fff; border:4px solid var(--line); }
+  .st.done .dot { background:var(--line); }
+  .st.cur .dot { border-color:var(--brand); background:var(--brand); }
+  .st .t { font-size:14px; color:var(--muted); } .st .n { font-size:17px; font-weight:700; color:var(--ink); }
+  .st.done .n, .st.done .t { color:#9a928a; }
+  .walker { position:absolute; left:8px; top:2px; font-size:30px; line-height:1; animation:bob 1.4s ease-in-out infinite; z-index:1; }
+  .st.w .dot { opacity:0; }
+  @keyframes bob { 50% { transform:translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .walker { animation:none; } }
+  .room { border-radius:14px; padding:12px 14px; margin:8px 0 0; }
+  .room.history { background:var(--his-bg); } .room.counseling { background:var(--cou-bg); }
+  .room .rn { font-size:22px; font-weight:800; } .room.history .rn { color:var(--his); } .room.counseling .rn { color:var(--cou); }
+  .room .sn { font-size:15px; font-weight:700; color:var(--ink); }
+  .rr { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin-top:8px; font-size:16px; }
+  .rr .k { color:var(--muted); } .rr b.SR { color:#a33a3a; } .rr b.Supervisor { color:#2f6b3a; } .rr b.Observer { color:var(--muted); }
+  .move { margin:8px 0 0; font-size:15px; color:var(--brand); font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--tint); vertical-align:top; }
+  th { color:var(--muted); font-size:14px; font-weight:600; }
+  tr.mine td { background:var(--brand-tint); font-weight:700; }
+  .leg { font-size:14px; color:var(--muted); margin-top:10px; line-height:1.7; }
+  .wait { text-align:center; padding:28px 10px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand">中國醫藥大學附設醫院 教學部 師資培育中心</p>
+  <div id="app" aria-live="polite"><div class="card">載入中…</div></div>
+</main>
+<script src="config.js"></script>
+<script src="osce-common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.APP_CONFIG || {}, O = window.OSCE, app = document.getElementById('app');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var qs = new URLSearchParams(location.search), k = qs.get('k') || '', D = null;
+  function rpc(fn, a) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
+      .then(function (r) { return r.json(); });
+  }
+  function stName(d, id) { var st = (d.rooms[id] || {}).station; return (d.stations || {})[st] || st || ''; }
+  // 動線：議程的每一列；兩個演練時段換成自己的診間
+  function steps(d) {
+    var g = d.group || {}, slots = d.slots || [], out = [];
+    var ag = (d.agenda || []).filter(function (a) { return O.mins(a.time) != null; });
+    if (!ag.length) ag = [{ time: '', topic: '報到' }].concat(slots.map(function (s) { return { time: s.start + '-' + s.end, topic: '情境演練' }; }), [{ time: '', topic: '總結' }]);
+    ag.forEach(function (a) {
+      var st = O.mins(a.time), si = -1;
+      slots.forEach(function (s, i) { if (O.mins(s.start) === st) si = i; });
+      var end = /-\s*(\d{1,2}:\d{2})/.exec(a.time || '');
+      if (si >= 0 && g.rooms) out.push({ slot: si, start: st, end: O.mins(end ? end[1] : slots[si].end), room: g.rooms[si], time: a.time });
+      else if (!/情境演練/.test(a.topic || '') || !(a.time || '').trim()) out.push({ start: st, end: end ? O.mins(end[1]) : null, name: a.topic, time: a.time });
+    });
+    return out;
+  }
+  function render() {
+    var d = D, now = O.nowTP(), today = now.date === d.date, after = d.date && now.date > d.date;
+    var S = steps(d), cur = -1;
+    S.forEach(function (s, i) { if (s.start != null && (!today ? false : now.min >= s.start)) cur = i; });
+    if (after) cur = S.length - 1;
+    var p = d.p, rn = d.rounds || 2;
+    var roleRows = function (si) {
+      var rs = O.rounds(d.slots[si], rn);
+      return '<div class="rr">' + rs.map(function (r, ri) { var ro = O.roleOf(p, si, ri); return '<span class="k">第 ' + (ri + 1) + ' 輪 ' + esc(r.start) + '</span><b class="' + ro + '">' + esc(O.ROLE_TXT[ro]) + '</b>'; }).join('') + '</div>';
+    };
+    var path = '<ol class="path">' + S.map(function (s, i) {
+      var cls = 'st' + (i < cur ? ' done' : i === cur ? ' cur' : '') + (i === Math.max(cur, 0) ? ' w' : '');
+      var walker = (i === Math.max(cur, 0)) ? '<span class="walker" aria-hidden="true">🧍</span>' : '';
+      if (s.room) {
+        var station = (d.rooms[s.room] || {}).station;
+        var next = s.slot === 0 && d.group.rooms[1] ? '<div class="move">➜ ' + esc(d.slots[0].end) + ' 茶敘後移動到 ' + esc(d.group.rooms[1]) + '</div>' : '';
+        return '<li class="' + cls + '">' + walker + '<span class="dot"></span><div class="t">' + esc(s.time) + '・第 ' + (s.slot + 1) + ' 站</div>' +
+          '<div class="room ' + esc(station) + '"><div class="rn">' + esc(s.room) + '</div><div class="sn">' + esc(stName(d, s.room)) + '</div>' + (p ? roleRows(s.slot) : '') + '</div>' + next + '</li>';
+      }
+      return '<li class="' + cls + '">' + walker + '<span class="dot"></span><div class="t">' + esc(s.time) + '</div><div class="n">' + esc(s.name) + '</div></li>';
+    }).join('') + '</ol>';
+    // 現在要去哪裡
+    var nowBox = '';
+    if (today && cur >= 0) {
+      var c = S[cur], nx = S[cur + 1];
+      if (c.room) {
+        var ri = -1; O.rounds(d.slots[c.slot], rn).forEach(function (r, i) { if (now.min >= O.mins(r.start)) ri = i; });
+        nowBox = '<div class="now"><small>現在</small><b>' + esc(c.room) + '・' + esc(stName(d, c.room)) + '</b>' + (ri >= 0 && p ? '<br>第 ' + (ri + 1) + ' 輪：你是 <b>' + esc(O.roleOf(p, c.slot, ri)) + '</b>' : '') + '</div>';
+      } else nowBox = '<div class="now"><small>現在</small><b>' + esc(c.name) + '</b>' + (nx ? '<br><small>接下來 ' + esc(nx.time.split('-')[0]) + '：' + esc(nx.room ? nx.room + ' ' + stName(d, nx.room) : nx.name) + '</small>' : '') + '</div>';
+    } else if (!today && !after && d.group && d.group.rooms) {
+      nowBox = '<div class="now"><small>當天第一站</small><b>' + esc(d.slots[0].start) + ' ' + esc(d.group.rooms[0]) + '・' + esc(stName(d, d.group.rooms[0])) + '</b></div>';
+    }
+    var head = (qs.get('ck') === '1' ? '<div class="ok">✓ 已完成報到</div>' : '') +
+      '<div class="card"><div class="me">' + (d.g ? '<div class="gno"><small>第</small><b>' + d.g + '</b><small>組</small></div>' : '') +
+      '<div><h1>' + esc(d.name) + ' 您好</h1><div class="sub">' + esc(d.title) + '<br>' + esc(O.md(d.date)) + '</div></div></div>' + nowBox + '</div>';
+    if (!d.locked || !d.g) {
+      app.innerHTML = head + '<div class="card wait"><h1>分組尚未公布</h1><p class="sub">承辦人確定分組後，這裡會顯示你的組別、兩個時段的診間與每一輪的角色。</p></div>';
+      return;
+    }
+    var mem = (d.members || []).slice().sort(function (a, b) { return a.p - b.p; });
+    var tbl = '<table><thead><tr><th>組員</th>' + d.slots.map(function (s, si) { return O.rounds(s, rn).map(function (r, ri) { return '<th>' + (si + 1) + '-' + (ri + 1) + '<br>' + esc(r.start) + '</th>'; }).join(''); }).join('') + '</tr></thead><tbody>' +
+      mem.map(function (m) {
+        return '<tr class="' + (m.me ? 'mine' : '') + '"><td>' + esc(m.name) + (m.me ? '（我）' : '') + '</td>' + d.slots.map(function (s, si) { return O.rounds(s, rn).map(function (r, ri) { return '<td>' + O.roleOf(m.p, si, ri) + '</td>'; }).join(''); }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
+    app.innerHTML = head + '<div class="card"><h1 style="font-size:19px">我的動線</h1>' + path + '</div>' +
+      '<div class="card"><h1 style="font-size:19px">第 ' + d.g + ' 組的角色輪換</h1>' + tbl +
+      '<div class="leg">SR：扮演住院醫師・Supervisor：扮演臨床教練，練習觀察與回饋・Observer：觀察並記錄<br>表頭「1-2」＝第 1 站第 2 輪</div></div>';
+  }
+  if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請從報到後的畫面或「我的學習專區」開啟。</p></div>'; return; }
+  function load() {
+    rpc('wcp_osce_view', { p_key: k }).then(function (d) {
+      if (!d || d.ok === false) { app.innerHTML = '<div class="card"><h1>無法顯示</h1><p class="sub">' + esc((d && d.message) || '請稍後再試') + '</p></div>'; return; }
+      D = d; render();
+    }, function () { if (!D) app.innerHTML = '<div class="card"><h1>連線失敗</h1><p class="sub">請稍後重新整理。</p></div>'; });
+  }
+  load();
+  setInterval(function () { if (D) render(); }, 30000);  // 每 30 秒更新「現在」的位置
+  setInterval(load, 300000);
+})();
+</script>
+</body>
+</html>
