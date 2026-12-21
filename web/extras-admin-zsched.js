@@ -290,6 +290,8 @@
 
   var css = document.createElement('style');
   css.textContent = [
+    // 分頁顏色：通知排程＝紫（與「確認後寄出」同色系），選取時深底白字
+    '.mod-sched{--mod:#5b4a78;--mod-soft:#eeeaf4;--mod-tint:#eeeaf4;--mod-ink:#4a3c63}',
     '#z-wrap{display:flex;flex-direction:column;gap:14px}',
     '.z-card{background:#fff;border:1px solid #ddd5cb;border-radius:16px;padding:16px 18px}.z-card h3{margin:0 0 10px;font-size:18px;color:#1e1b18;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}',
     '.z-card.hot{border:1.5px solid #a65a2a;background:#fbf6f1}.z-card.calm{background:#faf8f5}.z-ok{margin:0;color:#2f6b3a;font-size:16px}',
