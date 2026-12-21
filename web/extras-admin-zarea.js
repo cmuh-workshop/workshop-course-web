@@ -50,8 +50,10 @@
   }
 
   /* ---------- 學員報名四區 ---------- */
-  var AREAS = [['list', '名單'], ['pre', '出席確認'], ['mail', '寄信'], ['add', '資料匯入匯出']];
+  // 12/21：出席確認併入名單（時間在通知排程），報名連結移到「招生」分頁
+  var AREAS = [['list', '名單'], ['mail', '寄信'], ['add', '資料匯入匯出']];
   function areaOf() {
+    if (S.regArea === 'pre') S.regArea = 'list';
     if (S.regImport) return 'add';  // 手動新增一位在「名單」區（報名名單的「＋ 手動新增」）
     if (S.regEdit) return 'list';
     return S.regArea || 'list';
@@ -68,8 +70,7 @@
       return '<button role="tab" aria-selected="' + (a === x[0]) + '" class="' + (a === x[0] ? 'on' : '') + '" data-act="raSet" data-v="' + x[0] + '">' + x[1] + (badge !== '' ? '<small>' + e(badge) + '</small>' : '') + '</button>';
     }).join('') + '</div>';
     var undo = window.wcpUndoBar ? window.wcpUndoBar(c) : '';
-    if (a === 'pre') return tabs + (window.pcwPanel ? window.pcwPanel(c, all) : '');
-    if (a === 'mail' && window.wcpMailPage) return tabs + undo + window.wcpMailPage();
+    if (a === 'mail' && window.wcpMailPage) return tabs + undo + window.wcpMailPage('reg');
     if (a === 'mail') {
       return tabs + undo + '<div class="ra2-tip">' + (selRows.length ? '下方的信會寄給你在「名單」勾選的 <b>' + selRows.length + '</b> 位（' + e(selRows.slice(0, 6).map(function (r) { return r.name; }).join('、')) + (selRows.length > 6 ? ' 等' : '') + '）。'
         : '還沒有勾選收件人時，依下方卡片的設定寄送；要寄給特定幾位，先到「名單」勾選。') + '</div>' + window.noticeCard(selRows);
@@ -85,7 +86,7 @@
     var keep = { regForm: window.regForm, importCard: window.importCard, pcwPanel: window.pcwPanel, noticeCard: window.noticeCard };
     window.importCard = function () { return ''; };
     window.noticeCard = function () { return ''; };
-    window.pcwPanel = function (cc) { return window.wcpUndoBar ? window.wcpUndoBar(cc) : ''; };
+    window.pcwPanel = function (cc) { return (window.wcpUndoBar ? window.wcpUndoBar(cc) : '') + (keep.pcwPanel ? keep.pcwPanel.apply(this, arguments) : ''); };
     if (!S.regEdit) window.regForm = function () { return ''; };
     var h;
     try { h = regTab0.apply(this, arguments); } finally { Object.keys(keep).forEach(function (k) { window[k] = keep[k]; }); }
@@ -104,7 +105,8 @@
       // 「報名連結與宣傳」與匯出給 CFD／CBME 放資料匯入匯出區（寄信改由寄信頁處理）
       var tabsEl = document.querySelector('.ra2'), ar = areaOf(), ncsBox = ncs && (ncs.closest('.card') || ncs);
       if (ncs) ncs.classList.add('in-data');
-      [[lk, 'add', null], [ncsBox, 'add', document.querySelector('.ra2-add') || lk]].forEach(function (x) {
+      if (lk) lk.style.display = 'none';  // 報名連結與宣傳 → 招生分頁
+      [[ncsBox, 'add', document.querySelector('.ra2-add')]].forEach(function (x) {
         var n = x[0]; if (!n) return;
         if (ar !== x[1]) { n.style.display = 'none'; return; }
         n.style.display = '';
@@ -178,8 +180,8 @@
     if (act === 'raSet') { S.regArea = b.getAttribute('data-v'); S.regEdit = null; S.regImport = null; window.renderCourse(); return; }
     if (act === 'nxPend') { S.regSt = 'pending'; goReg('list', function () { flash('.rg2'); }); return; }
     if (act === 'nxFail') { S.regSt = ''; goReg('list', function () { flash('.rg2'); }); return; }
-    if (act === 'nxNo') { goReg('pre', function () { flash('.pcw-list', '.pcw'); }); return; }
-    if (act === 'nxPre') { goReg('pre', function () { flash('.pcw'); }); return; }
+    if (act === 'nxNo') { goReg('list', function () { flash('.pcw-list', '.pcw'); }); return; }
+    if (act === 'nxPre') { goReg('list', function () { flash('.pcw'); }); return; }
     if (act === 'nxSeen') {
       A.rpc('admin_events_seen', { p_ids: (NX.ev || []).map(function (x) { return Number(x.id); }) }).then(function () { NX.ev = []; repaint(); }, window.showError);
       return;

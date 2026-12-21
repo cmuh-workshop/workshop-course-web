@@ -682,7 +682,7 @@
     if (!S.detail) return;
     // 原「寄公告信」改由「寫通知」處理
     var old = document.querySelector('.topbar2 [data-act="wcpNotice"]'); if (old) old.remove();
-    if (S.tab && S.tab !== 'overview' && S.tab !== 'reg') return;
+    if (S.tab && S.tab !== 'overview' && S.tab !== 'reg' && S.tab !== 'recruit') return;
     loadSummary();
     var body = document.querySelector('.mod-body');
     var h = summaryHtml();

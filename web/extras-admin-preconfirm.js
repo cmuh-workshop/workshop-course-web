@@ -172,7 +172,7 @@
         '<span><em>上課</em><b>' + e(g.first_txt) + '</b></span>' +
         '<button class="btn sm" data-act="pcwGoSched">到通知排程修改時間</button></div>' +
         '<div class="pcw-sub" style="margin:4px 0 12px">目前已寄 ' + (st.sent || 0) + ' 位、未寄 ' + unsent + ' 位' + (st.reminded ? '、已寄逾期提醒 ' + st.reminded + ' 位' : '') + '。之後才報名的人，報名當天會補寄。</div>';
-      grid = c4;
+      grid = '';  // 「回覆無法出席」怎麼處理：見通知排程的「停止自行取消」規則
     }
     // 預覽
     var pv = '';

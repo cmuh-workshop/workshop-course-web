@@ -9,7 +9,10 @@
   var A = window.WCP_ADMIN;
   if (!A || !window.st) return;
   var S = window.st;
-  if (window.TABS && !window.TABS.some(function (t) { return t[0] === 'sched'; })) window.TABS.splice(1, 0, ['sched', '通知排程']);
+  if (window.TABS && !window.TABS.some(function (t) { return t[0] === 'sched'; })) {
+    var ti = window.TABS.map(function (t) { return t[0]; }).indexOf('recruit');
+    window.TABS.splice(ti >= 0 ? ti + 1 : 1, 0, ['sched', '通知排程']);
+  }
 
   function e(s) { return window.esc(s == null ? '' : String(s)); }
   var Z = { cid: '', data: null, tpl: null, loading: false, form: null, busy: false };
@@ -23,8 +26,8 @@
   var SEG = { registered: '正取', waitlisted: '候補', att_yes: '會出席', att_no: '回覆無法出席', att_none: '出席確認未回覆', att_unsent: '還沒寄出席確認',
               prereq: '線上課程未完成', survey_todo: '問卷未填', failed: '寄信失敗' };
   var RULE = { pre_due: '出席確認截止', stop_self_cancel: '停止自行取消', stop_auto_promote: '停止自動遞補' };
-  var RULE_D = { pre_due: '之後學員不能再回覆出席確認（回覆期限）', stop_self_cancel: '之後學員不能自己取消，只能「申請取消」由你處理',
-                 stop_auto_promote: '之後有人取消不自動遞補，空位由你決定要不要補' };
+  var RULE_D = { pre_due: '之後學員不能再回覆出席確認（回覆期限）', stop_self_cancel: '之後學員不能自己取消，只能「申請取消」由你處理；出席確認回覆「無法出席」也一樣（期限前直接取消，期限後改為申請取消）',
+                 stop_auto_promote: '之後有人取消（含回覆無法出席）不自動遞補，空位由你決定要不要補' };
   var MODE = { auto: ['自動寄出', 'z-auto'], confirm: ['確認後寄出', 'z-conf'], todo: ['待辦', 'z-todo'], rule: ['自動生效', 'z-rule'] };
 
   function anchorTxt(r) {

@@ -37,8 +37,10 @@
   function preOn() { var c = course(); return !!(c && window.preNeeded_ && window.preNeeded_(c)); }
   function M() {
     var c = course(); if (!c) return null;
-    if (!S.mp || S.mp.cid !== c.course_id) {
-      S.mp = { cid: c.course_id, group: '', segs: [], lists: [], todo: false, emps: [], manual: [], kind: '', edit: {}, pv: null, aud: null,
+    var mode = S.mpMode || 'reg';
+    if (!S.mp || S.mp.cid !== c.course_id || S.mp.mode !== mode) {
+      if (S.mp && S.mp.ask) { S.mp.ask = null; askDraw(); }
+      S.mp = { mode: mode, cid: c.course_id, group: '', segs: [], lists: [], todo: false, emps: [], manual: [], kind: '', edit: {}, pv: null, aud: null,
                q: '', hits: null, mName: '', mMail: '', err: '', when: 'now', at: '', log: null, nc: null, showAuto: false };
       loadMeta();
     }
@@ -211,10 +213,13 @@
         '<div class="mp-hint">手動輸入的信箱只用在這次寄信，不會存進名冊；只能寄自訂通知。</div>' : '') +
       (ppl ? '<div class="mp-chips">' + ppl + '</div>' : '') +
       (full ? '<div class="mp-hint">已滿 10 位；人多請用群組。</div>' : '');
-    return '<div class="mp-step"><h3><span class="no">1</span>寄給誰<span class="mp-sub">同一封信只能選一組</span></h3>' +
-      grpBox('unreg', '還沒報名', '已建置的名單與群組，可選多個；重複的人只算一次', unreg) +
+    // 12/21 分流：招生分頁只寄給還沒報名的人（＋指定人員）；學員報名分頁只寄給已報名的人（＋個別寄件）
+    if (m.mode === 'recruit') return '<div class="mp-step"><h3><span class="no">1</span>寄給誰<span class="mp-sub">還沒報名的人；已報名的人會自動略過</span></h3>' +
+      grpBox('unreg', '上課族群與名單', '已建置的名單與群組，可選多個；重複的人只算一次', unreg) +
+      grpBox('people', '指定人員', '邀請特定的人報名，最多 10 位', people) + '</div>';
+    return '<div class="mp-step"><h3><span class="no">1</span>寄給誰<span class="mp-sub">已報名的人；要招生請到「招生」分頁</span></h3>' +
       grpBox('reg', '已報名', '可複選；名單勾選的人也在這裡', reg) +
-      grpBox('people', '個別寄件', '不在這門課名單上的人也可以，最多 10 位', people) + '</div>';
+      grpBox('people', '個別寄件', '已報名的人或外部人員（例如講師），最多 10 位', people) + '</div>';
   }
   function ngHtml(g) {
     return '<div class="mp-ng"><div class="mp-hint" style="margin:0 0 6px">新增群組：取名字，貼上員工代號（空白、逗號或換行隔開）。存好後之後寄信都能選。</div>' +
@@ -235,6 +240,14 @@
     var auto = '<div class="mp-auto mp-auto1">這門課什麼時候會自動寄信 → <button class="lnk" data-act="mpGoSched">看通知排程</button>' +
       '<span class="muted">（報名成功、候補、轉正、取消這類「事情發生時」寄的信不在排程裡，照常自動寄）</span></div>';
     return '<div class="mp-step"><h3><span class="no">2</span>寄什麼<span class="mp-sub">依對象自動選好，可以改</span></h3><div class="mp-mail">' + cards + '</div>' + cfg + auto + '</div>';
+  }
+  // 招生信只在「報名中」可以寄（草稿可以先預覽、寄測試信）
+  function recruitGate() {
+    var c = course(); if (!c) return '';
+    if (c.status === 'draft') return '課程還是草稿：開放報名後才能寄招生信（現在可以先預覽、寄測試信給自己）';
+    if (c.status !== 'open') return '報名已截止或課程已開始，不能再寄招生信；下方保留寄信紀錄';
+    if (c.reg_close_at && new Date(c.reg_close_at) < new Date()) return '已過報名截止時間，不能再寄招生信';
+    return '';
   }
   /* ---------- ④ 排進通知排程（12/21）：時間以課程日期為準，名單在寄出那一刻才計算 ---------- */
   function sfBlank() { return { sched_id: '', anchor: 'before_start', offset_days: 3, at_time: '09:00', start_h: 48, fixed_at: '', mode: 'auto', title: '' }; }
@@ -289,9 +302,11 @@
   function sendHtml() {
     var m = S.mp, a = m.aud, n = a ? a.count : null, ready = m.group && m.kind && a && !a.error && n > 0 && m.pv && m.pv.html;
     var note = !m.group ? '先在 ① 選寄給誰' : !m.kind ? '在 ② 選要寄哪一種信' : a && a.error ? a.error : m.err ? m.err : !a ? '計算人數中…' : !n ? '這群人目前沒有可寄的對象' + (a.skipped && a.skipped.length ? '（' + a.skipped.length + ' 位被略過）' : '') : '';
+    var rc = m.mode === 'recruit', gate = rc ? recruitGate() : '';
+    if (gate) { ready = false; note = gate; }
     var radios = '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-when" value="now"' + (m.when === 'now' ? ' checked' : '') + '> 立即寄出</label>' +
       '<label class="mp-when"><input type="radio" name="mp-when" value="at"' + (m.when === 'at' ? ' checked' : '') + '> 指定時間寄一次</label>' +
-      '<label class="mp-when"><input type="radio" name="mp-when" value="sched"' + (m.when === 'sched' ? ' checked' : '') + '> 排進通知排程</label>' +
+      (rc ? '' : '<label class="mp-when"><input type="radio" name="mp-when" value="sched"' + (m.when === 'sched' ? ' checked' : '') + '> 排進通知排程</label>') +
       (m.when === 'at' ? '<input type="datetime-local" id="mp-at" value="' + e(m.at) + '" style="max-width:230px">' : '') + '</div>';
     var head = '<div class="mp-step" style="margin-bottom:0"><h3><span class="no">3</span>什麼時候寄' + (m.sf && m.sf.sched_id ? '<span class="mp-sub">正在編輯通知排程的一列</span>' : '') + '</h3>';
     if (m.when === 'sched') return head + radios + sfHtml() + '</div>';
@@ -322,7 +337,8 @@
     var m = S.mp, L = m.log;
     if (!L) return '<div class="card mp-log"><h3>寄信紀錄</h3><div class="mp-hint">載入中…</div></div>';
     var kname = function (b) { return b.kind === 'invite' ? (b.remind ? '報名提醒' : '開課通知') : (KIND[b.kind] || { t: b.kind }).t; };
-    var rows = (L.batches || []).map(function (b) {
+    var isRc = function (b) { return b.kind === 'invite' || ['unreg', 'todo', 'group'].indexOf(b.seg) >= 0; };
+    var rows = (L.batches || []).filter(function (b) { return m.mode === 'recruit' ? isRc(b) : !isRc(b); }).map(function (b) {
       var st = b.state === 'cancelled' ? '<span class="mp-pill">已取消</span>' : b.state === 'paused' ? '<span class="mp-pill w">已暫停</span>'
         : b.waiting ? '<span class="mp-pill w">寄送中 ' + num(b.sent) + '/' + num(b.total) + '</span>' : '<span class="mp-pill ok">已寄出 ' + num(b.sent) + '</span>';
       var act = b.state === 'active' && b.waiting ? '<button class="lnk" data-act="mpBatch" data-v="' + b.batch_id + ':pause">暫停</button>'
@@ -331,7 +347,7 @@
         (b.subject ? '<div class="small muted">' + e(b.subject) + '</div>' : '') + '</td><td class="nw">' + num(b.total) + '</td><td class="nw">' + st +
         (b.failed ? ' <span class="mp-pill r">失敗 ' + num(b.failed) + '</span>' : '') + (b.skipped ? ' <span class="small muted">略過 ' + num(b.skipped) + '</span>' : '') + '</td><td class="nw">' + act + '</td></tr>';
     }).join('');
-    var auto = (L.auto || []);
+    var auto = m.mode === 'recruit' ? (L.auto || []).filter(function (x) { return x.kind === 'invite'; }) : (L.auto || []).filter(function (x) { return x.kind !== 'invite'; });
     var autoRows = auto.map(function (x) {
       return '<tr><td class="nw">' + e(x.day.slice(5).replace('-', '/')) + '</td><td>系統自動</td><td>' + e(x.label) + '</td><td class="nw">' + num(x.total) + '</td><td class="nw">' +
         (x.waiting ? '<span class="mp-pill w">待寄 ' + num(x.waiting) + '</span> ' : '') + '<span class="mp-pill ok">已寄出 ' + num(x.sent) + '</span>' + (x.failed ? ' <span class="mp-pill r">失敗 ' + num(x.failed) + '</span>' : '') + '</td><td></td></tr>';
@@ -341,7 +357,8 @@
       (rows || (m.showAuto && autoRows) ? '<div class="table-wrap"><table class="mp-t"><thead><tr><th>時間</th><th>寄給</th><th>信件</th><th>人數</th><th>狀態</th><th></th></tr></thead><tbody>' +
         rows + (m.showAuto ? autoRows : '') + '</tbody></table></div>' : '<div class="mp-hint">還沒有從這裡寄過信。</div>') + '</div>';
   }
-  window.wcpMailPage = function () {
+  window.wcpMailPage = function (mode) {
+    S.mpMode = mode === 'recruit' ? 'recruit' : 'reg';
     var m = M(); if (!m) return '';
     var cfg = m.cfg && S.rcf && S.rcf.edit ? '<div class="mp-cfg"><div class="mp-row"><b>上課通知信的固定內容</b><span class="mp-sub">存起來以後，每次寄上課通知信都會用</span></div>' + window.noticeCard([]) + '</div>' : '';
     return '<div class="mp"><div class="card mp-l">' + whoHtml() + kindHtml() + sendHtml() + '</div>' + pvHtml() + '</div>' + cfg + logHtml();
@@ -529,6 +546,9 @@
 
   /* ---------- 點擊 ---------- */
   function goMail(pre) {
+    if (pre && pre.group === 'unreg') {  // 招生信 → 招生分頁
+      S.mpPre = pre; var tr = document.querySelector('[data-tab=recruit]'); if (tr) { tr.click(); return; }
+    }
     S.mpPre = pre || null; S.regArea = 'mail'; S.regEdit = null; S.regImport = null;
     if (S.tab !== 'reg') { var t = document.querySelector('[data-tab=reg]'); if (t) { t.click(); setTimeout(top, 60); return; } }
     window.renderCourse(); top();
@@ -640,6 +660,8 @@
   window.renderCourse = function () {
     renderCourse0.apply(this, arguments);
     if (S.view === 'course' && S.tab === 'reg' && S.regArea === 'mail' && S.mp) { bindFrame(); bindInputs(); }
+  };
+  window.wcpMailBind = function () { if (S.mp) { bindFrame(); bindInputs(); } 
   };
   var openCourse0 = window.openCourse;
   window.openCourse = function () { if (S.mp && S.mp.ask) { S.mp.ask = null; askDraw(); } S.mp = null; return openCourse0.apply(this, arguments); };
