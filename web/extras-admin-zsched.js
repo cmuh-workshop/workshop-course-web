@@ -151,12 +151,7 @@
   function opt(v, t, cur) { return '<option value="' + e(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + e(t) + '</option>'; }
   function formHtml() {
     var f = Z.form, rule = f.mode === 'rule';
-    var timeH = f.anchor === 'fixed' ? '<input type="datetime-local" data-zf="fixed_at" value="' + e(f.fixed_at) + '">'
-      : f.anchor === 'start' ? '<label class="z-in">開課前 <input type="number" min="0" max="720" data-zf="start_h" value="' + e(f.start_h) + '"> 小時</label>'
-      : (f.anchor === 'prev_workday' ? '' : '<label class="z-in">' + (f.anchor === 'after_end' ? '課後' : '開課前') + ' <input type="number" min="0" max="120" data-zf="offset_days" value="' + e(f.offset_days) + '"> 天</label>') +
-        '<input type="time" data-zf="at_time" value="' + e(f.at_time) + '">';
-    var h = '<div class="z-form"><div class="z-f"><b>什麼時候</b><select data-zf="anchor">' + opt('before_start', '開課前 N 天', f.anchor) + opt('prev_workday', '開課前一個工作日', f.anchor) +
-      opt('start', '開課前 N 小時', f.anchor) + opt('after_end', '最後一次上課後 N 天', f.anchor) + opt('fixed', '指定日期時間', f.anchor) + '</select>' + timeH + '</div>';
+    var h = '<div class="z-form"><div class="z-f" style="align-items:flex-start"><b>什麼時候</b>' + window.wcpCal.html(f, 'zf') + '</div>';
     if (rule) {
       h += '<div class="z-f"><b>規則</b>' + Object.keys(RULE).map(function (k) {
         return '<label class="z-cb"><input type="checkbox" data-zr="' + k + '"' + (f.rules.indexOf(k) >= 0 ? ' checked' : '') + '> ' + RULE[k] + '<small>' + RULE_D[k] + '</small></label>';
@@ -191,6 +186,99 @@
     var y = window.scrollY; b.innerHTML = body(); window.scrollTo(0, y);
   }
   window.wcpWhen = when;
+
+  /* ---------- 月曆選日期（12/21）：點日期就好，系統自動換算成「開課前 N 天」，改上課日期會跟著移動 ---------- */
+  var CAL_WK = '日一二三四五六';
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dOf(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function dayDiff(a, b) { return Math.round((a - b) / 86400000); }
+  function md(d) { return (d.getMonth() + 1) + '/' + d.getDate() + '（' + CAL_WK.charAt(d.getDay()) + '）'; }
+  function calInfo() {
+    var ss = ((S.detail && S.detail.sessions) || []).filter(function (x) { return x.date; }).map(function (x) { return x.date; }).sort();
+    var first = ss.length ? dOf(ss[0]) : null, last = ss.length ? dOf(ss[ss.length - 1]) : null;
+    var due = S.pcw && S.pcw.info && S.pcw.info.cfg && S.pcw.info.cfg.due_at ? dOf(S.pcw.info.cfg.due_at) : null;
+    var c = S.detail && S.detail.course, close = c && c.reg_close_at ? dOf(window.WCP_tp ? window.WCP_tp(c.reg_close_at) : c.reg_close_at) : null;
+    return { first: first, last: last, due: due, close: close, days: ss };
+  }
+  function prevWork(d) { var x = new Date(d); x.setDate(x.getDate() - 1); while (x.getDay() === 0 || x.getDay() === 6) x.setDate(x.getDate() - 1); return x; }
+  function calDate(f, I) {  // 這一列現在對應的日期
+    if (f.anchor === 'fixed') return dOf(f.fixed_at);
+    if (f.anchor === 'after_due') return I.due;
+    if (!I.first) return null;
+    var x = new Date(I.first);
+    if (f.anchor === 'before_start') { x.setDate(x.getDate() - (Number(f.offset_days) || 0)); return x; }
+    if (f.anchor === 'after_end') { x = new Date(I.last); x.setDate(x.getDate() + (Number(f.offset_days) || 0)); return x; }
+    if (f.anchor === 'prev_workday') return prevWork(I.first);
+    if (f.anchor === 'start') { x.setHours(12); x.setTime(x.getTime() - (Number(f.start_h) || 0) * 3600000); return new Date(x.getFullYear(), x.getMonth(), x.getDate()); }
+    return null;
+  }
+  function calSay(f, I) {
+    var d = calDate(f, I), tm = String(f.at_time || '').slice(0, 5);
+    var base = f.anchor === 'before_start' ? (Number(f.offset_days) ? '開課前 ' + f.offset_days + ' 天' : '開課當天')
+      : f.anchor === 'after_end' ? '最後一次上課後 ' + f.offset_days + ' 天' : f.anchor === 'prev_workday' ? '開課前一個工作日'
+      : f.anchor === 'start' ? '開課前 ' + f.start_h + ' 小時' : f.anchor === 'after_due' ? '出席確認截止時' : '指定日期';
+    var moves = f.anchor === 'fixed' ? '固定在這一天，改上課日期不會移動' : '改上課日期會自動跟著移動';
+    return (d ? '<b>' + md(d) + (f.anchor === 'start' || f.anchor === 'after_due' ? '' : ' ' + e(tm)) + '</b>　＝　' : '') + e(base) + '<span>（' + moves + '）</span>';
+  }
+  window.wcpCal = {
+    html: function (f, ns) {
+      var I = calInfo(), sel = calDate(f, I), today = new Date(); today.setHours(0, 0, 0, 0);
+      var ym = f.calYM || ymd(sel || I.first || today).slice(0, 7);
+      var y = +ym.slice(0, 4), mo = +ym.slice(5, 7) - 1, start = new Date(y, mo, 1); start.setDate(1 - start.getDay());
+      var mark = {}; I.days.forEach(function (x) { mark[x] = (mark[x] || '') + ' c-class'; });
+      if (I.due) mark[ymd(I.due)] = (mark[ymd(I.due)] || '') + ' c-due';
+      if (I.close) mark[ymd(I.close)] = (mark[ymd(I.close)] || '') + ' c-close';
+      var cells = '';
+      for (var i = 0; i < 42; i++) {
+        var d = new Date(start); d.setDate(start.getDate() + i);
+        var k = ymd(d), cls = 'c-d' + (d.getMonth() !== mo ? ' c-out' : '') + (d.getDay() === 0 || d.getDay() === 6 ? ' c-we' : '') + (mark[k] || '') +
+          (+d === +today ? ' c-today' : '') + (sel && +d === +sel ? ' c-sel' : '') + (d < today ? ' c-past' : '');
+        var tip = (mark[k] || '').indexOf('c-class') >= 0 ? '上課日' : (mark[k] || '').indexOf('c-due') >= 0 ? '出席確認截止' : (mark[k] || '').indexOf('c-close') >= 0 ? '報名截止' : '';
+        cells += '<button type="button" class="' + cls + '" data-act="calDay" data-ns="' + ns + '" data-v="' + k + '"' + (tip ? ' title="' + tip + '"' : '') + (d < today ? ' disabled' : '') + '>' + d.getDate() + '</button>';
+      }
+      var q = function (a, t) { return '<button type="button" class="c-q' + (f.anchor === a ? ' on' : '') + '" data-act="calQuick" data-ns="' + ns + '" data-v="' + a + '">' + t + '</button>'; };
+      var time = f.anchor === 'start' ? '<label class="c-tm">開課前 <input type="number" min="0" max="720" data-' + ns + '="start_h" value="' + e(f.start_h) + '" style="width:72px"> 小時</label>'
+        : f.anchor === 'after_due' ? '' : '<label class="c-tm">時間 <input type="time" data-' + ns + '="at_time" value="' + e(f.at_time || '09:00') + '"></label>';
+      return '<div class="c-wrap"><div class="c-cal"><div class="c-h"><b>' + y + ' 年 ' + (mo + 1) + ' 月</b><span class="sp"></span>' +
+        '<button type="button" data-act="calNav" data-ns="' + ns + '" data-v="-1" aria-label="上個月">▲</button><button type="button" data-act="calNav" data-ns="' + ns + '" data-v="1" aria-label="下個月">▼</button></div>' +
+        '<div class="c-g">' + CAL_WK.split('').map(function (w) { return '<span class="c-w">' + w + '</span>'; }).join('') + cells + '</div>' +
+        '<div class="c-lg"><span><i class="c-class"></i>上課日</span>' + (I.due ? '<span><i class="c-due"></i>出席確認截止</span>' : '') + (I.close ? '<span><i class="c-close"></i>報名截止</span>' : '') + '<span><i class="c-sel"></i>選定</span></div></div>' +
+        '<div class="c-side">' + time +
+        '<div class="c-qs"><small>或依課程時間點</small>' + q('prev_workday', '開課前一個工作日') + q('start', '開課前 N 小時') + (I.due ? q('after_due', '出席確認截止時') : '') + '</div>' +
+        '<div class="c-say">' + calSay(f, I) + '</div>' + (I.first ? '' : '<div class="c-say w">上課日期未定：點的日期會固定不動。</div>') + '</div></div>';
+    }
+  };
+  function calForm(ns) { return ns === 'sf' ? (S.mp && S.mp.sf) : Z.form; }
+  function calRedraw(ns) { if (ns === 'zf') paint(); else { var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y); } }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act^="cal"]'); if (!b) return;
+    var ns = b.getAttribute('data-ns'), f = calForm(ns); if (!f) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var a = b.getAttribute('data-act'), v = b.getAttribute('data-v'), I = calInfo();
+    if (a === 'calNav') {
+      var ym = f.calYM || ymd(calDate(f, I) || I.first || new Date()).slice(0, 7), d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + Number(v), 1);
+      f.calYM = ymd(d).slice(0, 7);
+    } else if (a === 'calQuick') {
+      f.anchor = v; if (v === 'prev_workday' && !f.at_time) f.at_time = '17:00'; if (v === 'start' && !Number(f.start_h)) f.start_h = 48;
+    } else if (a === 'calDay') {
+      var d2 = dOf(v);
+      if (I.first && d2 <= I.first) { f.anchor = 'before_start'; f.offset_days = dayDiff(I.first, d2); }
+      else if (I.last && d2 > I.last) { f.anchor = 'after_end'; f.offset_days = dayDiff(d2, I.last); }
+      else { f.anchor = 'fixed'; f.fixed_at = v + 'T' + String(f.at_time || '09:00').slice(0, 5); }
+      if (!f.at_time) f.at_time = '09:00';
+    }
+    calRedraw(ns);
+  }, true);
+  // 指定日期的列：改時間時一併改 fixed_at
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || !t.getAttribute) return;
+    ['sf', 'zf'].forEach(function (ns) {
+      if (t.getAttribute('data-' + ns) !== 'at_time') return;
+      var f = calForm(ns); if (f && f.anchor === 'fixed' && f.fixed_at) f.fixed_at = String(f.fixed_at).slice(0, 10) + 'T' + t.value;
+      if (f) f.at_time = t.value;
+      calRedraw(ns);
+    });
+  }, true);
   window.wcpSchedReload = function () { if (Z.cid) load(Z.cid); };
 
   var renderCourse0 = window.renderCourse;
@@ -315,6 +403,23 @@
     '.z-f input[type=text],.z-f textarea{flex:1;min-width:240px}.z-f input[type=number]{width:80px}.z-in{display:inline-flex;gap:6px;align-items:center}',
     '.z-cb{display:flex;flex-direction:column;font-size:16px;width:100%}.z-cb small{color:#5e5750;font-size:14px;margin-left:24px}.z-cb.in{display:inline-flex;flex-direction:row;gap:4px;width:auto}',
     '.z-segs{display:flex;gap:4px 14px;flex-wrap:wrap}',
+    '.c-wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}',
+    '.c-cal{background:#2b2724;color:#f2eee8;border-radius:14px;padding:12px 12px 10px;width:300px}',
+    '.c-h{display:flex;align-items:center;gap:6px;margin:0 4px 8px}.c-h b{font-size:16px}.c-h .sp{flex:1}.c-h button{background:none;border:0;color:#cfc6bb;font-size:14px;cursor:pointer;padding:4px 6px;border-radius:6px}.c-h button:hover{background:#3d3834}',
+    '.c-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.c-w{text-align:center;font-size:13px;color:#cfc6bb;padding:4px 0;font-weight:700}',
+    '.c-d{background:none;border:0;color:#f2eee8;font:inherit;font-size:15px;height:36px;border-radius:50%;cursor:pointer;position:relative}.c-d:hover:not(:disabled){background:#3d3834}',
+    '.c-d.c-out{color:#7d756c}.c-d.c-we{color:#e7b9a0}.c-d.c-out.c-we{color:#7d756c}.c-d.c-past{color:#5e5750;cursor:default}',
+    '.c-d.c-today{box-shadow:inset 0 0 0 2px #6ab7e8}.c-d.c-class{background:#a65a2a;color:#fff;font-weight:700}',
+    '.c-d.c-due:after,.c-d.c-close:after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%}',
+    '.c-d.c-due:after{background:#b9a6e0}.c-d.c-close:after{background:#f0c98a}',
+    '.c-d.c-sel{background:#5b4a78;color:#fff;font-weight:700;box-shadow:0 0 0 2px #b9a6e0}',
+    '.c-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 4px 0;font-size:12px;color:#cfc6bb}.c-lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}',
+    '.c-lg .c-class{background:#a65a2a}.c-lg .c-due{background:#b9a6e0}.c-lg .c-close{background:#f0c98a}.c-lg .c-sel{background:#5b4a78;box-shadow:0 0 0 1px #b9a6e0}',
+    '.c-side{display:flex;flex-direction:column;gap:12px;min-width:220px;flex:1}',
+    '.c-tm{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:700}.c-tm input{font:inherit;font-size:16px;border:1px solid #b8ad9f;border-radius:10px;padding:6px 10px;background:#fff}',
+    '.c-qs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.c-qs small{width:100%;color:#5e5750;font-size:13px}',
+    '.c-q{border:1px solid #ddd5cb;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}.c-q.on{background:#5b4a78;border-color:#5b4a78;color:#fff}',
+    '.c-say{font-size:15px;line-height:1.6}.c-say b{font-size:17px}.c-say span{display:block;font-size:13px;color:#5e5750}.c-say.w{color:#86560a;font-size:14px}',
     '@media (max-width:760px){.z-kps,.z-tpls{grid-template-columns:1fr}}'
   ].join('\n');
   document.head.appendChild(css);

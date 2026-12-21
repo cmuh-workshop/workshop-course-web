@@ -263,13 +263,7 @@
   }
   function sfHtml() {
     var m = S.mp, f = m.sf || (m.sf = sfBlank()), why = sfWhy();
-    var t = f.anchor === 'fixed' ? '<input type="datetime-local" data-sf="fixed_at" value="' + e(f.fixed_at) + '" style="max-width:230px">'
-      : f.anchor === 'start' ? '<label class="mp-when">開課前 <input type="number" min="0" max="720" data-sf="start_h" value="' + e(f.start_h) + '" style="width:76px"> 小時</label>'
-      : (f.anchor === 'prev_workday' ? '' : '<label class="mp-when">' + (f.anchor === 'after_end' ? '課後' : '開課前') + ' <input type="number" min="0" max="120" data-sf="offset_days" value="' + e(f.offset_days) + '" style="width:70px"> 天</label>') +
-        '<input type="time" data-sf="at_time" value="' + e(f.at_time) + '" style="max-width:140px">';
-    return '<div class="mp-sf">' +
-      '<div class="mp-row"><select data-sf="anchor" style="max-width:230px">' + sfOpt('before_start', '開課前 N 天', f.anchor) + sfOpt('prev_workday', '開課前一個工作日', f.anchor) +
-        sfOpt('start', '開課前 N 小時', f.anchor) + sfOpt('after_end', '最後一次上課後 N 天', f.anchor) + sfOpt('after_due', '出席確認截止時', f.anchor) + sfOpt('fixed', '指定日期時間', f.anchor) + '</select>' + (f.anchor === 'after_due' ? '' : t) + '</div>' +
+    return '<div class="mp-sf">' + (window.wcpCal ? window.wcpCal.html(f, 'sf') : '') +
       '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-sfm" value="auto"' + (f.mode === 'auto' ? ' checked' : '') + '> 自動寄出</label>' +
         '<label class="mp-when"><input type="radio" name="mp-sfm" value="confirm"' + (f.mode === 'confirm' ? ' checked' : '') + '> 確認後寄出（時間到先提醒我，我看過再寄）</label></div>' +
       '<div class="mp-row"><input type="text" data-sf="title" maxlength="120" value="' + e(f.title) + '" placeholder="名稱（選填，顯示在通知排程的時間軸）"></div>' +
