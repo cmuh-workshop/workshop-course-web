@@ -124,7 +124,8 @@
     if (w.msg) asks += '<div class="pcw-msg">' + w.msg + '</div>';
     // 時間軸
     var steps = [
-      { when: g.auto ? g.send_txt : '手動寄出', what: g.auto ? '自動寄出出席確認' : '按「立即寄出」', on: true },
+      Z && Z.send[0] ? { when: window.wcpWhen ? window.wcpWhen(Z.send[0].at) : Z.send[0].at, what: Z.send[0].state === 'paused' ? '出席確認信（排程已暫停）' : '出席確認信（通知排程）', on: Z.send[0].state !== 'paused' }
+        : { when: g.auto ? g.send_txt : '手動寄出', what: g.auto ? '自動寄出出席確認' : '按「立即寄出」', on: true },
       { when: g.due_txt, what: '回覆期限', on: true },
       { when: g.remind ? g.due_txt + ' 後' : '—', what: g.remind ? '寄提醒給未回覆者' : '不自動提醒', on: g.remind },
       { when: g.remind ? g.due2_txt : '—', what: '最後回覆期限', on: g.remind },
