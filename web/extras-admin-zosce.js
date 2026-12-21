@@ -200,7 +200,7 @@
       (un.length ? '・<b class="w">未分組 ' + un.length + ' 人</b>' : '') + (c.locked ? '・學員與 Facilitator 已經看得到分組' : '・確定後學員與 Facilitator 才看得到') + '</div>';
     if (Z.ask === 'auto') head += '<div class="os-ask">重新自動分組會取代目前的分組（醫師、醫事分開，同一組盡量不同科別）。確定？<span class="sp"></span><button class="btn sm" data-act="osAsk" data-v="">取消</button><button class="btn sm primary" data-act="osAutoGo">重新分組</button></div>';
     head += '<div class="os-vw"><button class="' + (Z.view === 'cards' ? 'on' : '') + '" data-act="osView" data-v="cards">分組卡片（可調整）</button><button class="' + (Z.view === 'sheet' ? 'on' : '') + '" data-act="osView" data-v="sheet">分場表</button>' +
-      '<span class="sp"></span>' + (Z.view === 'sheet' ? '<button class="btn sm" data-act="osPrint">列印分場表</button>' : '') + '<button class="btn sm" data-act="osBadge"' + (c.locked ? '' : ' disabled title="確定分組後才能列印"') + '>列印識別證（含 QR）</button></div>';
+      '<span class="sp"></span>' + (Z.view === 'sheet' ? '<button class="btn sm" data-act="osPrint">列印分場表</button>' : '') + '<button class="btn sm' + (c.locked ? '' : ' os-dim') + '" data-act="osBadge" title="' + (c.locked ? '' : '確定分組後才能列印') + '">列印識別證（含 QR）</button></div>';
     if (Z.view === 'sheet') return '<div class="card os" id="os-card">' + head + sheetHtml() + '</div>';
     var tip = c.locked ? '' : '<div class="os-tip">手動調整：點一位學員，再點另一位，兩人互換（組別與順序一起換）。組內順序決定角色：第一站 1 號先當 SR、2 號 Supervisor，第 2 輪換 3、4 號；第二站互換。</div>';
     var grid = '<div class="os-g">' + (c.groups || []).map(function (g) {
@@ -254,7 +254,11 @@
     var b = ev.target.closest && ev.target.closest('[data-act^="os"]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';
     if (a === 'osView') { ev.preventDefault(); ev.stopPropagation(); Z.view = v; paint(); return; }
-    if (a === 'osBadge') { ev.preventDefault(); ev.stopPropagation(); if (!b.disabled) badges(); return; }
+    if (a === 'osBadge') {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!cfg().locked) { window.toast('識別證要先「確定分組」才能列印（學員的 QR 會連到確定後的分組）；議程、Facilitator 沒填也可以先印學員的', 7000); return; }
+      badges(); return;
+    }
     if (a === 'osPrint') { ev.preventDefault(); ev.stopPropagation(); printSheet(); return; }
     if (['osOn', 'osAuto', 'osAutoGo', 'osAsk', 'osLock', 'osPick', 'osCfg', 'osSaveCfg', 'osQr', 'osQrAll'].indexOf(a) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -308,7 +312,7 @@
     '.os-un{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#faefd9;border-radius:12px;padding:8px}',
     '.os-sec{border-top:1px solid #f2eee8;padding-top:8px}.os-fold{background:none;border:0;font:inherit;font-weight:700;cursor:pointer;padding:4px 0;color:#7a3f1a}',
     '.os-t{width:100%;border-collapse:collapse;font-size:15px}.os-t th,.os-t td{padding:6px;border-bottom:1px solid #f2eee8;text-align:left}.os-t input{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;width:100%;max-width:200px}',
-    '.os-vw{display:flex;gap:6px;align-items:center;border-bottom:2px solid #efe3d9}.os-vw button{border:0;background:none;font:inherit;font-weight:700;color:#5e5750;padding:8px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}.os-vw button.on{color:#a65a2a;border-bottom-color:#a65a2a}.os-vw .sp{flex:1}',
+    '.os-dim{opacity:.55}.os-vw{display:flex;gap:6px;align-items:center;border-bottom:2px solid #efe3d9}.os-vw button{border:0;background:none;font:inherit;font-weight:700;color:#5e5750;padding:8px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}.os-vw button.on{color:#a65a2a;border-bottom-color:#a65a2a}.os-vw .sp{flex:1}',
     '.os-sheets{display:flex;flex-direction:column;gap:16px;overflow-x:auto}',
     '.os-sheet{border-collapse:collapse;font-size:13px;min-width:900px}.os-sheet th,.os-sheet td{border:1px solid #6b6b6b;padding:4px 6px;vertical-align:top;color:#fff}',
     '.os-sheet th{font-size:15px;text-align:center;font-weight:700}.os-sheet .os-sk{background:#fff;color:#1e1b18;font-size:13px;white-space:nowrap}',
