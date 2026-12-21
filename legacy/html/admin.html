@@ -473,13 +473,17 @@ function attTable(t, showGroup) {
     '<span class="sm-chip st-in">已簽到 <b>' + n.in + '</b></span><span class="sm-chip st-out">已簽退 <b>' + n.out + '</b></span><span class="sm-chip st-absent">未簽到 <b>' + n.absent + '</b></span>' +
     '<span class="sm-chip jd-ok">✓ 達標 <b>' + n.ok + '</b></span><span class="sm-chip jd-no">△ 未達標 <b>' + n.not_ok + '</b></span>' +
     '<span class="small muted">' + esc(s.date || '') + ' ' + esc(s.start_time || '') + '–' + esc(s.end_time || '') + (need ? '．達標＝在場 ≥ ' + need + ' 分鐘（表定 80%）' : '') + '</span></div>';
-  var body = t.rows.map(function (r) {
+  // 有醫師／醫事分流名額的課：依職類分組（與學員報名名單相同）
+  var quota = st.detail.course.audience_rule && st.detail.course.audience_rule.quota;
+  var poolOf = function (job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; };
+  var cols = showGroup ? 10 : 9;
+  var rowHtml = function (r) {
     var c = r.cells[sid], stx = attStatus(c), na = c.state === 'na';
     var editing = st.attEdit && st.attEdit.reg === r.reg_id && st.attEdit.sid === sid;
     var row = '<tr class="' + (editing ? 'editing' : '') + '">' +
       '<td class="ck">' + (na ? '' : '<input type="checkbox" class="att-ck" data-s="' + esc(sid) + '" value="' + esc(r.reg_id) + '"' + (c.state === 'ok' ? ' checked' : '') + ' aria-label="' + esc(r.name) + ' 全程出席" title="勾＝全程出席">') + '</td>' +
       '<td class="who"><div class="nm">' + esc(r.name) + '</div><div class="sub">' + esc(r.emp_id) + '</div></td>' +
-      '<td class="unit">' + esc(r.unit) + '</td>' + (showGroup ? '<td>' + groupSelect(r, t.rows) + '</td>' : '') +
+      '<td class="unit uj"><b>' + esc(r.unit || '—') + '</b><span>' + esc(String(r.job_category || '').replace(/（.*）$/, '')) + '</span></td>' + (showGroup ? '<td>' + groupSelect(r, t.rows) + '</td>' : '') +
       '<td><span class="sm-chip ' + stx[1] + '">' + stx[0] + '</span></td>' +
       '<td class="tm">' + (hmOf(c.check_in_at) || '<span class="muted">—</span>') + '</td>' +
       '<td class="tm">' + (hmOf(c.check_out_at) || '<span class="muted">—</span>') + '</td>' +
@@ -495,10 +499,16 @@ function attTable(t, showGroup) {
         '<span class="small muted">簽退可先空白；兩個都清空＝刪除這筆出席紀錄</span></div></td></tr>';
     }
     return row;
+  };
+  var body = !quota ? t.rows.map(rowHtml).join('') : [['doctor', '醫師'], ['medical', '醫事'], ['', '未分類']].map(function (g) {
+    var part = t.rows.filter(function (r) { return poolOf(r.job_category) === g[0]; });
+    if (!part.length) return '';
+    var inN = part.filter(function (r) { var c = r.cells[sid]; return c.state !== 'na' && c.state !== 'absent'; }).length;
+    return '<tr class="att-grp"><th colspan="' + cols + '">' + g[1] + '　' + part.length + ' 人・已簽到 ' + inN + (g[0] ? '' : '（名冊判斷不出職類）') + '</th></tr>' + part.map(rowHtml).join('');
   }).join('');
   return tabs + sum + '<div class="table-wrap"><table class="att-table att-v2"><thead><tr>' +
     '<th class="ck"><input type="checkbox" class="att-all" data-s="' + esc(sid) + '"' + (allOk ? ' checked' : '') + (can.length ? '' : ' disabled') + ' title="全部勾選為全程出席" aria-label="全部勾選為全程出席"></th>' +
-    '<th>姓名</th><th>單位</th>' + (showGroup ? '<th>組別</th>' : '') + '<th>狀態</th><th>簽到</th><th>簽退</th><th>在場</th><th>判定</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    '<th>姓名</th><th>單位・職類</th>' + (showGroup ? '<th>組別</th>' : '') + '<th>狀態</th><th>簽到</th><th>簽退</th><th>在場</th><th>判定</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>';
 }
 function attPollStart() {
   clearInterval(st.attTimer);
