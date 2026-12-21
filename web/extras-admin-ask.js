@@ -114,7 +114,7 @@
   var css = document.createElement('style');
   css.textContent =
     '.wa-ov{position:fixed;inset:0;background:rgba(32,27,22,.42);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}' +
-    '.wa-steps{display:flex;gap:6px;font-size:13px}.wa-steps span{padding:3px 10px;border-radius:999px;background:#f3efe8;color:#7a6a58}.wa-steps span.on{background:#e3ece8;color:#1f5b55;font-weight:700}' +
+    '.wa-steps{display:flex;gap:6px;font-size:13px}.wa-steps span{padding:3px 10px;border-radius:999px;background:#f3efe8;color:#7a6a58}.wa-steps span.on{background:#efe3d9;color:#a65a2a;font-weight:700}' +
     '.wa-mail{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.wa-msg{font-size:14px;color:#5f5243}' +
     '.wa-pv{display:flex;flex-direction:column;gap:6px}.wa-pv-s{font-size:14px}.wa-pv iframe{width:100%;height:46vh;border:1px solid #e2d5c2;border-radius:10px;background:#fff}' +
     '#wa-ov .wa-card:has(.wa-pv:not([hidden])){max-width:760px}' +

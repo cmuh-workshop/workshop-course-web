@@ -167,12 +167,12 @@
   var css = document.createElement('style');
   css.textContent =
     '.pq{display:flex;flex-direction:column;gap:12px}.pq-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pq-h h2{margin:0}.pq-h .sp{flex:1}' +
-    '.pq-tag{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:#e3ece8;color:#1f5b55}.pq-tag.past{background:#fff6e0;color:#86560a}' +
+    '.pq-tag{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:#efe3d9;color:#a65a2a}.pq-tag.past{background:#fff6e0;color:#86560a}' +
     '.pq-cfg{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}.pq-cfg label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:700;color:#2e2a26}' +
     '.pq-cfg input{box-sizing:border-box;height:48px;min-width:240px;padding:0 14px;border:1.5px solid #cfc3b3;border-radius:12px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:#1e1b18}' +
-    '.pq-cfg input:focus{outline:none;border-color:#1f5b55;box-shadow:0 0 0 3px rgba(31,91,85,.15)}.pq-cfg .btn{height:48px;padding:0 22px}' +
+    '.pq-cfg input:focus{outline:none;border-color:#a65a2a;box-shadow:0 0 0 3px rgba(166,90,42,.15)}.pq-cfg .btn{height:48px;padding:0 22px}' +
     '.pq-sum{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}.pq-sum>div{background:#faf8f5;border-radius:12px;padding:10px 16px;min-width:130px}.pq-sum>div.warn{background:#fff6e0}' +
-    '.pq-sum b{display:block;font-size:26px;color:#1f5b55}.pq-sum .warn b{color:#86560a}.pq-sum span{font-size:14px;color:#5f5243}.pq-sum p{flex-basis:100%;margin:0}' +
+    '.pq-sum b{display:block;font-size:26px;color:#a65a2a}.pq-sum .warn b{color:#86560a}.pq-sum span{font-size:14px;color:#5f5243}.pq-sum p{flex-basis:100%;margin:0}' +
     '.pq-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pq-list b{margin-right:6px}.pq-n{background:#fff6e0;color:#7a4a00;border-radius:999px;padding:3px 12px;font-size:14px}.pq-n small{margin-left:6px;color:#a33a3a}' +
     '.pq-up summary{cursor:pointer;font-weight:700;font-size:15px}.pq-up[open]{display:flex;flex-direction:column;gap:8px}';
   document.head.appendChild(css);

@@ -40,7 +40,7 @@
     '.ov-line{font-size:13px;font-weight:700;margin-top:6px}.ov-line.ok{color:#27500a}.ov-line.bad{color:#b3261e}.ov-line.info{color:#0c447c}',
     // 名單 v2
     '.rg2-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:12px}',
-    '.rg2-now{background:#fff;border:2px solid #cfe3cf;border-radius:22px;padding:16px 18px;cursor:pointer}.rg2-now.can{border-color:#1f5b55;box-shadow:0 0 0 3px rgba(31,91,85,.12)}.rg2-now:focus-visible{outline:3px solid #1f5b55}',
+    '.rg2-now{background:#fff;border:2px solid #cfe3cf;border-radius:22px;padding:16px 18px;cursor:pointer}.rg2-now.can{border-color:#a65a2a;box-shadow:0 0 0 3px rgba(166,90,42,.12)}.rg2-now:focus-visible{outline:3px solid #a65a2a}',
     '.rg2-now .h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}.rg2-now .h .sp{flex:1}',
     '.rg2-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;background:#e3f1e3;color:#27500a}',
     '.rg2-tag.open{background:#faeeda;color:#8a4d00}.rg2-tag.full{background:#fdecea;color:#b3261e}',
@@ -53,10 +53,10 @@
     '@media(max-width:860px){.rg2-top{grid-template-columns:1fr 1fr}.rg2-now{grid-column:1/-1}}',
     // 人數分配長條（人群定義 12/14）
     '.rd{background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px 20px;margin-bottom:12px}',
-    '.rd-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-h h2{font-size:16px;margin:0}.rd-h .sp{flex:1}.rd-h .big{font-size:14px;color:var(--muted)}.rd-h .big b{font-size:24px;color:#1f5b55;margin-right:2px}',
-    '.rd-all{border:1px solid transparent;background:none;border-radius:12px;padding:2px 10px;cursor:pointer;font:inherit}.rd-all:hover,.rd-all.on{border-color:#1f5b55;background:#e6f1ef}.rd-all:focus-visible{outline:3px solid #1f5b55}',
+    '.rd-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-h h2{font-size:16px;margin:0}.rd-h .sp{flex:1}.rd-h .big{font-size:14px;color:var(--muted)}.rd-h .big b{font-size:24px;color:#a65a2a;margin-right:2px}',
+    '.rd-all{border:1px solid transparent;background:none;border-radius:12px;padding:2px 10px;cursor:pointer;font:inherit}.rd-all:hover,.rd-all.on{border-color:#a65a2a;background:#f6e9df}.rd-all:focus-visible{outline:3px solid #a65a2a}',
     '.rd-sep{width:1px;align-self:stretch;background:var(--line);margin:2px 4px}',
-    'button.pc-act{border:0;cursor:pointer;font:inherit}button.pc-act:hover{filter:brightness(.95);box-shadow:0 0 0 2px rgba(31,91,85,.25)}button.pc-act:focus-visible{outline:3px solid #1f5b55}',
+    'button.pc-act{border:0;cursor:pointer;font:inherit}button.pc-act:hover{filter:brightness(.95);box-shadow:0 0 0 2px rgba(166,90,42,.25)}button.pc-act:focus-visible{outline:3px solid #a65a2a}',
     '.rd-pool{margin-top:12px}.rd-pool .pl{display:flex;gap:8px;align-items:baseline;font-size:13px;color:#5c4a3a;margin-bottom:4px}.rd-pool .pl b{font-size:14px;color:#201b16}',
     '.rd-bar{display:flex;height:30px;border-radius:10px;overflow:hidden;background:#f1ece4;margin-top:10px}',
     '.rd-bar button{border:0;padding:0;margin:0;cursor:pointer;color:#fff;font:600 12px/30px inherit;white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:4px}',
@@ -64,11 +64,11 @@
     '.rd-bar.dim button:not(.on):not(.vac){opacity:.35}',
     '.rd-leg{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:10px}',
     '.rd-c{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer;color:#201b16}',
-    '.rd-c i{width:10px;height:10px;border-radius:3px;display:inline-block}.rd-c b{font-weight:700}.rd-c.on{border-color:#1f5b55;background:#e6f1ef;box-shadow:0 0 0 2px rgba(31,91,85,.15)}',
+    '.rd-c i{width:10px;height:10px;border-radius:3px;display:inline-block}.rd-c b{font-weight:700}.rd-c.on{border-color:#a65a2a;background:#f6e9df;box-shadow:0 0 0 2px rgba(166,90,42,.15)}',
     '.rd-c.st{cursor:default}.rd-c.warn{background:#fff6e0;border-color:#f0d9a8;color:#7a4a00}.rd-c.bad{background:#fdeeee;border-color:#f3c9c9;color:#a33a3a}',
-    '.rd-c:focus-visible{outline:3px solid #1f5b55;outline-offset:1px}',
+    '.rd-c:focus-visible{outline:3px solid #a65a2a;outline-offset:1px}',
     '.rd-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}.rd-row>span.k{min-width:44px}',
-    '.rd-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;background:#e6f1ef;color:#0f3f3a;font-size:14px}.rd-f .sp{flex:1}',
+    '.rd-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;background:#f6e9df;color:#7a3f1a;font-size:14px}.rd-f .sp{flex:1}',
     '.rd-live{font-size:12px;color:#27500a;margin-top:8px;font-weight:600}.rd-live.flash{animation:rg2f 1.6s ease}',
     '.rg2 td{padding-top:12px;padding-bottom:12px;vertical-align:middle}.rg2 tbody tr{height:68px}',
     '.rg2 .who b{display:block;font-size:15px;color:#201b16}.rg2 .who span{display:block;font-size:12px;color:#8a7f74;margin-top:2px}',
@@ -335,7 +335,7 @@
       '<div class="rg2-live' + (S.wcpFlash ? ' flash' : '') + '" id="rg2-live">' + live + '</div></div>';
   }
   // 人數分配長條：正取依出席確認分段（會出席／未回覆／尚未寄出）＋空位；下面是候補、已取消與需要注意的人；點了就篩選名單
-  var RD = { yes: ['會出席', '#2f7d5b'], no: ['回覆無法出席', '#b3261e'], none: ['未回覆', '#c98a1b'], unsent: ['尚未寄出', '#8a99a6'], reg: ['正取', '#1f5b55'] };
+  var RD = { yes: ['會出席', '#2f7d5b'], no: ['回覆無法出席', '#b3261e'], none: ['未回覆', '#c98a1b'], unsent: ['尚未寄出', '#8a99a6'], reg: ['正取', '#a65a2a'] };
   var FLAG = { noemail: '沒有信箱', failed: '寄信失敗', prereq: '線上課程未完成' };
   function rdFlagOf(r, k, pq) {
     var hb = window.wcpSegHas ? window.wcpSegHas(k, r.reg_id) : null;  // 人群統一：以後端為準

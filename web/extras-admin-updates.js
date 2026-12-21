@@ -97,7 +97,7 @@
 
   // 學員紀錄側欄：點名單上的姓名，滑出這位學員在這門課的完整時間軸
   var RH = { open: false, d: null, err: '' };
-  var TONE = { reg: '#1f5b55', event: '#a33a3a', audit: '#5e5750', mail: '#0c447c', pre: '#86560a', att: '#2f6b3a' };
+  var TONE = { reg: '#a65a2a', event: '#a33a3a', audit: '#5e5750', mail: '#0c447c', pre: '#86560a', att: '#2f6b3a' };
   var TYPE = { reg: '報名', event: '異動', audit: '承辦人', mail: '寄信', pre: '出席確認', att: '簽到' };
   var ST = { registered: '正取', pending: '待審核', waitlisted: '候補', cancelled: '已取消', rejected: '未通過' };
   function rhPaint() {
@@ -130,16 +130,16 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '.ev2{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #e3ece8}' +
-    '.ev2-h{display:flex;align-items:center;gap:10px;font-size:15px}.ev2-h b{font-size:16px;color:#1f5b55}.ev2-h .sp{flex:1}' +
+    '.ev2{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #efe3d9}' +
+    '.ev2-h{display:flex;align-items:center;gap:10px;font-size:15px}.ev2-h b{font-size:16px;color:#a65a2a}.ev2-h .sp{flex:1}' +
     '.ev2-c{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-top:1px solid #eee4d6}' +
-    '.ev2-t{all:unset;cursor:pointer;font-weight:700;font-size:15px;color:#1f5b55;padding:2px 0}.ev2-t small{font-weight:400;color:#6b6257;margin-left:6px}' +
+    '.ev2-t{all:unset;cursor:pointer;font-weight:700;font-size:15px;color:#a65a2a;padding:2px 0}.ev2-t small{font-weight:400;color:#6b6257;margin-left:6px}' +
     '.ev2-r{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:15px;padding:3px 0}.ev2-r .t{color:#6b6257;min-width:86px}.ev2-r .n{font-weight:700;min-width:70px}' +
     '.ev2-r .k{font-weight:700}.ev2-r .k.bad{color:#a33a3a}.ev2-r .k.warn{color:#86560a}.ev2-r .k.ok{color:#2f6b3a}.ev2-r .r{color:#6b6257;font-size:14px}' +
-    '.ev2-x{margin-left:auto;border:0;background:#e3ece8;color:#1f5b55;border-radius:999px;width:30px;height:30px;cursor:pointer;font-weight:700}' +
+    '.ev2-x{margin-left:auto;border:0;background:#efe3d9;color:#a65a2a;border-radius:999px;width:30px;height:30px;cursor:pointer;font-weight:700}' +
     '.ev2-undo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#fff6e0;color:#7a4a00;font-size:15px;margin:0 0 12px;box-shadow:inset 0 0 0 1.5px #f0b45a}.ev2-undo .sp{flex:1}';
   css.textContent +=
-    '.rg2-nm{all:unset;cursor:pointer;color:inherit;font-weight:700;border-bottom:1.5px dotted #9fbdb6}.rg2-nm:hover,.rg2-nm:focus-visible{color:#1f5b55;border-bottom-style:solid}' +
+    '.rg2-nm{all:unset;cursor:pointer;color:inherit;font-weight:700;border-bottom:1.5px dotted #9fbdb6}.rg2-nm:hover,.rg2-nm:focus-visible{color:#a65a2a;border-bottom-style:solid}' +
     '#rh-ov{position:fixed;inset:0;z-index:60}.rh-bg{position:absolute;inset:0;background:rgba(30,27,24,.28)}' +
     '.rh-p{position:absolute;top:0;right:0;bottom:0;width:min(460px,100vw);background:#fff;box-shadow:-8px 0 24px rgba(0,0,0,.12);padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:12px;animation:rhIn .18s ease-out}' +
     '@keyframes rhIn{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}' +
