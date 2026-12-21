@@ -1548,7 +1548,9 @@
   window.renderList = function () {
     renderList1.apply(this, arguments);
     var bar = document.querySelector('.topbar2');
-    if (bar && !bar.querySelector('[data-act="wcpLegacy"]')) {
+    // 12/21：舊系統已不收報名，頂端不再放「舊系統匯入」；程式保留，需要時把 SHOW_LEGACY 改成 true 即可
+    var SHOW_LEGACY = false;
+    if (SHOW_LEGACY && bar && !bar.querySelector('[data-act="wcpLegacy"]')) {
       var b = document.createElement('button'); b.className = 'btn' + (S.showLegacy ? ' on' : ''); b.setAttribute('data-act', 'wcpLegacy'); b.textContent = '舊系統匯入';
       var ref = bar.querySelector('[data-act="staffImport"]'); if (ref) ref.after(b); else bar.appendChild(b);
     }
