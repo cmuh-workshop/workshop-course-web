@@ -22,7 +22,7 @@
     return (+m[2]) + '/' + (+m[3]) + '（' + WEEK.charAt(new Date(+m[1], +m[2] - 1, +m[3]).getDay()) + '）' + m[4];
   }
   function tsOf(s) { var m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(s || ''); return m ? new Date(m[1] + 'T' + m[2] + ':00+08:00').getTime() : NaN; }
-  var KIND = { reminder: '上課提醒', preconfirm: '出席確認信', notice: '自訂通知', survey_nag: '問卷提醒', reg_confirm: '上課通知信', postpone: '延期通知' };
+  var KIND = { thanks: '感謝講師', reminder: '上課提醒', preconfirm: '出席確認信', notice: '自訂通知', survey_nag: '問卷提醒', reg_confirm: '上課通知信', postpone: '延期通知' };
   var SEG = { registered: '正取', waitlisted: '候補', att_yes: '會出席', att_no: '回覆無法出席', att_none: '出席確認未回覆', att_unsent: '還沒寄出席確認',
               prereq: '線上課程未完成', survey_todo: '問卷未填', failed: '寄信失敗' };
   var RULE = { pre_due: '出席確認截止', stop_self_cancel: '停止自行取消', stop_auto_promote: '停止自動遞補' };
@@ -42,6 +42,7 @@
     if (r.mode === 'todo') return '你';
     if (r.mode === 'rule') return '系統';
     var m = r.mail || {}, segs = (m.segs || []).map(function (x) { return SEG[x] || x; });
+    if (m.group === 'lect') return '講師' + (r.n != null ? '<span class="z-n">目前 ' + r.n + ' 位</span>' : '');
     return (segs.length ? segs.join('、') : '已報名') + (r.n != null ? '<span class="z-n">目前 ' + r.n + ' 人</span>' : '');
   }
   function task(r) {

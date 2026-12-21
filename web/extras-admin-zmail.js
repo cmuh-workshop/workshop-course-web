@@ -21,9 +21,10 @@
     reminder: { t: '上課提醒', d: '下一次上課的時間地點；系統也會在上課前自動寄', g: ['reg', 'people'] },
     survey_nag: { t: '問卷提醒', d: '寄給已簽到、還沒填問卷的人；系統也會在截止前自動寄', g: ['reg', 'people'] },
     postpone: { t: '延期通知', d: '原訂日期劃掉、新日期另行通知；學員按「我已收到」', g: ['reg', 'people'] },
-    notice: { t: '自訂通知', d: '自己寫主旨與內文', g: ['unreg', 'reg', 'people'] }
+    thanks: { t: '感謝講師', d: '附講師專區連結（學員回饋、出席統計）；每位講師只寄一次', g: ['lect'] },
+    notice: { t: '自訂通知', d: '自己寫主旨與內文', g: ['unreg', 'reg', 'people', 'lect'] }
   };
-  var KORDER = ['invite', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'postpone', 'notice'];
+  var KORDER = ['invite', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'postpone', 'thanks', 'notice'];
   // 系統自動寄的信：什麼時候寄（只能預覽，不從這裡寄，避免重複）
   var AUTO = [['reg_ok', '報名成功信', '學員線上報名成功時'], ['waitlist', '候補登記', '額滿後報名，排入候補時'], ['promoted', '候補轉正取', '有人取消、候補遞補上來時'],
               ['cancelled', '取消報名', '學員取消、你取消，或回覆無法出席時'], ['preconfirm', '出席確認信', '開啟自動寄送時，依出席確認的寄出時間'],
@@ -92,7 +93,7 @@
   function kindOk(k) {
     var m = S.mp, c = course();
     if (!m.group) return '先選寄給誰';
-    if (KIND[k].g.indexOf(m.group) < 0) return m.group === 'reg' && k === 'invite' ? '他們已經報名了' : m.group === 'unreg' ? '只寄給已報名的人' : '個別寄件不寄這種信';
+    if (KIND[k].g.indexOf(m.group) < 0) return k === 'thanks' ? '只寄給講師' : m.group === 'lect' ? '講師不寄這種信' : m.group === 'reg' && k === 'invite' ? '他們已經報名了' : m.group === 'unreg' ? '只寄給已報名的人' : '個別寄件不寄這種信';
     if (k === 'invite' && c.status !== 'open') return '課程不在報名中';
     if (k === 'preconfirm' && !preOn()) return '出席確認沒有開啟';
     var now = new Date(), ss = (S.detail.sessions || []).filter(function (x) { return x.date; });
@@ -100,6 +101,7 @@
     var start = function (x) { return new Date(x.date + 'T' + String(x.start_time || '23:59').slice(0, 5) + ':00+08:00'); };
     if (k === 'reminder' && !ss.some(function (x) { return start(x) > now; })) return '沒有還沒上課的單元';
     if (k === 'survey_nag' && !ss.some(function (x) { return end(x) <= now; })) return '上課後才能寄';
+    if (k === 'thanks' && !ss.some(function (x) { return start(x) <= now; }) && m.when !== 'sched') return '上課後才寄（可以先排進通知排程）';
     if (k === 'postpone' && !(window.wcpPostponeOpen && window.wcpPostponeOpen(c.course_id))) return '先在課程總覽按「延期」';
     return '';
   }
@@ -107,6 +109,7 @@
     var m = S.mp, ok = function (k) { return kindOk(k) === '' ? k : ''; };
     if (m.group === 'unreg') return ok('invite') || 'notice';
     if (m.group === 'people') return 'notice';
+    if (m.group === 'lect') return ok('thanks') || 'notice';
     if (m.group === 'reg') {
       var s = m.segs;
       if (s.length && s.every(function (x) { return x === 'no_regok'; })) return 'reg_ok';
@@ -132,6 +135,7 @@
     if (m.group === 'unreg') return '還沒報名・' + (m.todo ? ['上課族群'] : []).concat(m.lists).join('＋');
     if (m.group === 'reg') return '已報名・' + m.segs.map(function (k) { var x = SEGS.filter(function (y) { return y[0] === k; })[0]; return x ? x[1] : k; }).join('＋');
     if (m.group === 'people') return '個別寄件（' + (m.emps.length + m.manual.length) + ' 位）';
+    if (m.group === 'lect') return '講師';
     return '';
   }
   function cleanEdit() {
@@ -219,7 +223,8 @@
       grpBox('people', '指定人員', '邀請特定的人報名，最多 10 位', people) + '</div>';
     return '<div class="mp-step"><h3><span class="no">1</span>寄給誰<span class="mp-sub">已報名的人；要招生請到「招生」分頁</span></h3>' +
       grpBox('reg', '已報名', '可複選；名單勾選的人也在這裡', reg) +
-      grpBox('people', '個別寄件', '已報名的人或外部人員（例如講師），最多 10 位', people) + '</div>';
+      grpBox('lect', '講師', '這門課的講師；感謝信每位講師只寄一次', '<div class="mp-row"><button class="mp-op' + (m.group === 'lect' ? ' on' : '') + '" data-act="mpLect" aria-pressed="' + (m.group === 'lect') + '">這門課的講師</button></div>') +
+      grpBox('people', '個別寄件', '已報名的人或外部人員，最多 10 位', people) + '</div>';
   }
   function ngHtml(g) {
     return '<div class="mp-ng"><div class="mp-hint" style="margin:0 0 6px">新增群組：取名字，貼上員工代號（空白、逗號或換行隔開）。存好後之後寄信都能選。</div>' +
@@ -255,9 +260,9 @@
   function sfOpt(v, t, cur) { return '<option value="' + e(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + e(t) + '</option>'; }
   function sfWhy() {
     var m = S.mp;
-    if (m.group !== 'reg') return '通知排程只能寄給「已報名」的群組（名單在寄出那一刻才計算）';
+    if (m.group !== 'reg' && m.group !== 'lect') return '通知排程只能寄給「已報名」的群組或講師（名單在寄出那一刻才計算）';
     if (m.segs.indexOf('picked') >= 0) return '「名單勾選的」是這一刻的名單，不能排進通知排程；請改選群組';
-    if (!m.segs.length) return '先在 ① 選已報名的群組';
+    if (m.group === 'reg' && !m.segs.length) return '先在 ① 選已報名的群組';
     if (!m.kind) return '在 ② 選要寄哪一種信';
     return '';
   }
@@ -279,7 +284,7 @@
     if (f.anchor === 'start') p.offset_min = -Math.round((Number(f.start_h) || 0) * 60);
     if (f.anchor === 'after_due') p.offset_min = 0;
     if (f.anchor === 'fixed') { if (!f.fixed_at) throw new Error('請選擇日期時間'); p.fixed_at = String(f.fixed_at).slice(0, 16) + ':00+08:00'; }
-    p.mail = { kind: m.kind, group: 'reg', segs: m.segs.slice(), edit: cleanEdit() };
+    p.mail = { kind: m.kind, group: m.group, segs: m.group === 'reg' ? m.segs.slice() : [], edit: cleanEdit() };
     return p;
   }
   function sfSave() {
@@ -549,6 +554,11 @@
     window.renderCourse(); top();
   }
   window.wcpGoMail = goMail;
+  // 講師資訊的「寄感謝信」改走寄信頁（同一個入口：可預覽、修改內容、排進通知排程）
+  window.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-act="sendThanks"]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation(); goMail({ group: 'lect', kind: 'thanks' });
+  }, true);
   function top() { var el = document.querySelector('.ra2'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   var SEGMAP = { registered: ['registered', 'reg_confirm'], waitlisted: ['waitlisted', 'notice'], att_yes: ['att_yes', 'notice'], att_none: ['att_none', 'preconfirm'],
                  att_unsent: ['att_unsent', 'preconfirm'], prereq: ['prereq', 'notice'], att_no: ['att_no', 'notice'], survey_todo: ['survey_todo', 'survey_nag'], failed: ['failed', 'notice'] };
@@ -588,6 +598,7 @@
     switch (act) {
       case 'mpClear': setGroup(''); m.group = ''; autoPick(); refresh(); break;
       case 'mpUnList': if (v === '@todo') m.todo = false; else m.lists = m.lists.filter(function (x) { return x !== v; }); if (!m.todo && !m.lists.length) m.group = ''; autoPick(); refresh(); break;
+      case 'mpLect': setGroup(m.group === 'lect' ? '' : 'lect'); autoPick(); refresh(); break;
       case 'mpSeg': {
         setGroup('reg');
         var i = m.segs.indexOf(v); if (i >= 0) m.segs.splice(i, 1); else m.segs.push(v);

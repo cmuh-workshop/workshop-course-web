@@ -188,7 +188,7 @@ export async function prePreview(d: Deps, courseId: string, remind = false): Pro
 }
 
 // 寄信頁：依課程資料組一封信（預覽、測試信共用）。edit＝只用這一次的修改；noReg＝收件人沒有報名（不放查看報名按鈕）
-const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'waitlist', 'promoted', 'cancelled', 'survey', 'postpone'];
+const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'waitlist', 'promoted', 'cancelled', 'survey', 'postpone', 'thanks'];
 async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boolean; edit?: any; name?: string; noReg?: boolean }): Promise<{ data: MailData; links: any }> {
   if (!COMPOSE_KINDS.includes(kind)) throw new MailError('不支援的信件種類', true);
   const x = await d.db('wcp_compose_data', [cid]);
@@ -212,7 +212,8 @@ async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boo
   if (kind === 'survey' || kind === 'survey_nag') links.survey = d.env.site + 'survey.html?session=' + encodeURIComponent(s0?.session_id || '');
   if (kind === 'promoted' && c.pre?.on) links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   if (kind === 'preconfirm') links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
-  if (kind === 'postpone') links.ack = d.env.site + 'ack.html?test=1';  // 預覽與測試信：按下去只顯示說明，不記錄
+  if (kind === 'postpone') links.ack = d.env.site + 'ack.html?test=1';
+  if (kind === 'thanks') links.lecturer = d.env.site + 'lecturer.html?cid=' + encodeURIComponent(cid);  // 預覽：實際信件帶每位講師自己的專屬連結  // 預覽與測試信：按下去只顯示說明，不記錄
   return { data: data as MailData, links };
 }
 export async function composePreview(d: Deps, b: any): Promise<{ subject: string; html: string }> {

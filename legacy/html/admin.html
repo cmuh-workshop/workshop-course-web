@@ -793,13 +793,13 @@ function lecturerCloseCard() {
   var replies = {};
   (st.replies || []).forEach(function (r) { replies[r.lecturer_id] = r; });
   return '<div class="card stack"><h2 style="font-size:16px;margin:0">講師感謝信與回覆</h2>' +
-    '<p class="small muted" style="margin:0">勾選後按「寄出感謝信」才會寄（每位講師一封，附講師頁連結，講師可在講師頁看課後回饋並留下回覆）。</p>' +
+    '<p class="small muted" style="margin:0">感謝信在寄信頁寄：可以先預覽、修改內容，或排進通知排程（例如上課後 3 天）。每位講師一封、只寄一次，附講師專區連結，講師可在專區看課後回饋並留下回覆。</p>' +
     lecs.map(function (l) {
       var r = replies[l.lecturer_id];
       return '<div class="svc"><label class="toggle"><input type="checkbox" class="thx" value="' + esc(l.lecturer_id) + '" checked>' + esc(l.name) +
         (l.title ? '（' + esc(l.title) + '）' : '') + '</label>' +
         (r ? '<div class="small"><span class="muted">回覆（' + esc(r.submitted_at) + '）：</span>' + esc(r.text) + '</div>' : '<div class="small muted">尚未回覆</div>') + '</div>';
-    }).join('') + '<div><button class="btn" data-act="sendThanks">寄出感謝信</button></div></div>';
+    }).join('') + '<div><button class="btn" data-act="sendThanks">到寄信頁寄感謝信（可預覽、修改、排程）</button></div></div>';
 }
 
 /* ---------- 總控台：查詢學員紀錄 ---------- */
