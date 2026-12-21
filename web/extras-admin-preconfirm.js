@@ -24,7 +24,9 @@
     rpc('admin_sched_list', { p_course: w.cid }).then(function (d) {
       if (S.pcw !== w) return;
       var rows = (d && d.rows) || [];
-      w.sched = { send: rows.filter(function (r) { return r.mail && r.mail.kind === 'preconfirm'; }),
+      var isRem = function (r) { return (r.mail.segs || []).indexOf('att_none') >= 0; };
+      w.sched = { send: rows.filter(function (r) { return r.mail && r.mail.kind === 'preconfirm' && !isRem(r); }),
+                  remind: rows.filter(function (r) { return r.mail && r.mail.kind === 'preconfirm' && isRem(r); }),
                   due: rows.filter(function (r) { return r.mode === 'rule' && (r.rules || []).indexOf('pre_due') >= 0; }) };
       w.sched.on = w.sched.send.length + w.sched.due.length > 0;
       if (w.info) rerender();
@@ -163,6 +165,15 @@
         '<div class="pcw-sub">' + (Z.due.length ? '由通知排程的「出席確認截止」決定，信裡會寫「請在 ' + e(g.due_txt) + ' 前回覆」。' : '通知排程沒有設定「出席確認截止」，使用預設（上課前 4 天 17:00）。') + '</div><div class="pcw-line">' + go + '</div>');
     }
     var grid = '<div class="pcw-grid">' + c1 + c2 + c3 + c4 + '</div>';
+    if (Z) {  // 12/21 統整：時間都在通知排程，面板只留一行摘要＋出席確認本身的功能
+      var W = function (r) { return r ? (window.wcpWhen ? window.wcpWhen(r.at) : r.at) + (r.state === 'paused' ? '（已暫停）' : r.state === 'done' ? '（已執行）' : '') : '未排'; };
+      tl = '<div class="pcw-zs"><span><em>寄出</em><b>' + e(W(Z.send[0])) + '</b></span><span><em>回覆期限</em><b>' + e(g.due_txt) + '</b></span>' +
+        '<span><em>逾期提醒</em><b>' + e(W(Z.remind[0])) + '</b>' + (Z.remind[0] ? '<small>新期限 ' + e(g.due2_txt) + '</small>' : '') + '</span>' +
+        '<span><em>上課</em><b>' + e(g.first_txt) + '</b></span>' +
+        '<button class="btn sm" data-act="pcwGoSched">到通知排程修改時間</button></div>' +
+        '<div class="pcw-sub" style="margin:4px 0 12px">目前已寄 ' + (st.sent || 0) + ' 位、未寄 ' + unsent + ' 位' + (st.reminded ? '、已寄逾期提醒 ' + st.reminded + ' 位' : '') + '。之後才報名的人，報名當天會補寄。</div>';
+      grid = c4;
+    }
     // 預覽
     var pv = '';
     if (w.pv) {
@@ -341,6 +352,7 @@
     '.pcw-tl .dot{position:relative;width:32px;height:32px;border-radius:50%;background:#8a4d00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;box-shadow:0 0 0 4px #fff}' +
     '.pcw-tl b{font-size:16px;color:#2d2620;margin-top:2px}.pcw-tl .st>span:last-child{font-size:14px;font-weight:600;color:#4f463c;padding:0 6px}' +
     '.pcw-tl .dim .dot{background:#cbbfae}.pcw-tl .dim b{color:#9a8f82}' +
+    '.pcw-zs{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;background:#faf8f5;border:1px solid #ddd5cb;border-radius:14px;padding:12px 16px;margin:6px 0 0}.pcw-zs span{display:flex;flex-direction:column}.pcw-zs em{font-style:normal;font-size:13px;color:#5e5750}.pcw-zs b{font-size:16px}.pcw-zs small{font-size:12px;color:#5e5750}.pcw-zs .btn{margin-left:auto}' +
     '.pcw-zl{list-style:none;margin:0 0 6px;padding:0}.pcw-zl li{padding:3px 0}.pcw-zl .pcw-sub{margin-left:8px}' +
     '.pcw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:760px){.pcw-grid{grid-template-columns:1fr}.pcw-tl b{font-size:13px}}' +
     '.pcw-c{border-radius:16px;box-shadow:inset 0 0 0 1px #eadfce;overflow:hidden;background:#fff}.pcw-c.warm{background:#fff8ec;box-shadow:inset 0 0 0 1px #e2b26b}' +

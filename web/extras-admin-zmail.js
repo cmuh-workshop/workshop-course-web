@@ -255,7 +255,7 @@
         '<input type="time" data-sf="at_time" value="' + e(f.at_time) + '" style="max-width:140px">';
     return '<div class="mp-sf">' +
       '<div class="mp-row"><select data-sf="anchor" style="max-width:230px">' + sfOpt('before_start', '開課前 N 天', f.anchor) + sfOpt('prev_workday', '開課前一個工作日', f.anchor) +
-        sfOpt('start', '開課前 N 小時', f.anchor) + sfOpt('after_end', '最後一次上課後 N 天', f.anchor) + sfOpt('fixed', '指定日期時間', f.anchor) + '</select>' + t + '</div>' +
+        sfOpt('start', '開課前 N 小時', f.anchor) + sfOpt('after_end', '最後一次上課後 N 天', f.anchor) + sfOpt('after_due', '出席確認截止時', f.anchor) + sfOpt('fixed', '指定日期時間', f.anchor) + '</select>' + (f.anchor === 'after_due' ? '' : t) + '</div>' +
       '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-sfm" value="auto"' + (f.mode === 'auto' ? ' checked' : '') + '> 自動寄出</label>' +
         '<label class="mp-when"><input type="radio" name="mp-sfm" value="confirm"' + (f.mode === 'confirm' ? ' checked' : '') + '> 確認後寄出（時間到先提醒我，我看過再寄）</label></div>' +
       '<div class="mp-row"><input type="text" data-sf="title" maxlength="120" value="' + e(f.title) + '" placeholder="名稱（選填，顯示在通知排程的時間軸）"></div>' +
@@ -269,6 +269,7 @@
     if (f.anchor === 'before_start' || f.anchor === 'after_end') { p.offset_days = Number(f.offset_days) || 0; p.at_time = f.at_time || '09:00'; }
     if (f.anchor === 'prev_workday') p.at_time = f.at_time || '17:00';
     if (f.anchor === 'start') p.offset_min = -Math.round((Number(f.start_h) || 0) * 60);
+    if (f.anchor === 'after_due') p.offset_min = 0;
     if (f.anchor === 'fixed') { if (!f.fixed_at) throw new Error('請選擇日期時間'); p.fixed_at = String(f.fixed_at).slice(0, 16) + ':00+08:00'; }
     p.mail = { kind: m.kind, group: 'reg', segs: m.segs.slice(), edit: cleanEdit() };
     return p;

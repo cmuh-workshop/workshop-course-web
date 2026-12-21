@@ -32,6 +32,7 @@
     if (r.anchor === 'prev_workday') return '開課前一個工作日 ' + String(r.at_time || '17:00').slice(0, 5);
     if (r.anchor === 'after_end') return '最後一次上課後 ' + r.offset_days + ' 天 ' + String(r.at_time || '09:00').slice(0, 5);
     if (r.anchor === 'start') { var h = Math.round(-r.offset_min / 60); return r.offset_min === 0 ? '開課時' : (h > 0 ? '開課前 ' + h + ' 小時' : '開課後 ' + (-h) + ' 小時'); }
+    if (r.anchor === 'after_due') return '出席確認截止時';
     return '指定時間';
   }
   function target(r) {
