@@ -156,12 +156,15 @@
         '<div class="g">' + e(r) + '</div><div class="r"><span>' + e(stn(r)) + '</span></div></div>' +
         '<div class="q"><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + x.key) + '"><small>手機掃描<br>看診間學員與角色</small></div></div></div>';
     }));
-    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>識別證</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:"Microsoft JhengHei",sans-serif}' +
-      '.grid{display:grid;grid-template-columns:repeat(2,93mm);gap:4mm;justify-content:center}.b{height:64mm;border:1px dashed #999;border-radius:3mm;padding:4mm 5mm;box-sizing:border-box;page-break-inside:avoid;display:flex;flex-direction:column;border-top:6mm solid #a65a2a}' +
-      '.b.f{border-top-color:#2e2a26}.t{font-size:9pt;color:#5e5750;margin-top:-1mm}.row{display:flex;gap:3mm;flex:1;align-items:center}.info{flex:1;min-width:0}' +
-      '.n{font-size:22pt;font-weight:800;line-height:1.2}.u{font-size:9pt;color:#5e5750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.role{font-size:11pt;font-weight:800;color:#a65a2a}' +
-      '.g{display:inline-block;margin-top:2mm;background:#a65a2a;color:#fff;border-radius:2mm;padding:1mm 3mm;font-size:15pt;font-weight:800}.f .g{background:#2e2a26}' +
-      '.r{font-size:10pt;margin-top:1.5mm}.r span{margin-right:2mm}.q{text-align:center}.q img{width:30mm;height:30mm}.q small{font-size:7.5pt;color:#5e5750;line-height:1.3}</style>' +
+    // 識別證尺寸：寬 9 公分 × 長 13 公分（直式），A4 一頁 4 張（2 × 2）
+    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>識別證</title><style>@page{size:A4;margin:8mm 10mm}body{margin:0;font-family:"Microsoft JhengHei",sans-serif}' +
+      '.grid{display:grid;grid-template-columns:repeat(2,90mm);grid-auto-rows:130mm;gap:6mm 8mm;justify-content:center}' +
+      '.b{width:90mm;height:130mm;border:1px dashed #999;border-radius:4mm;box-sizing:border-box;page-break-inside:avoid;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;border-top:14mm solid #a65a2a;padding:0 6mm 6mm}' +
+      '.b.f{border-top-color:#2e2a26}.t{font-size:10pt;color:#fff;margin-top:-11mm;height:9mm;line-height:9mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80mm}' +
+      '.row{display:flex;flex-direction:column;align-items:center;gap:3mm;flex:1;justify-content:center;width:100%}.info{width:100%}' +
+      '.n{font-size:30pt;font-weight:800;line-height:1.2;margin-top:2mm}.u{font-size:10pt;color:#5e5750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.role{font-size:13pt;font-weight:800;color:#a65a2a;letter-spacing:1px}' +
+      '.g{display:inline-block;margin-top:3mm;background:#a65a2a;color:#fff;border-radius:3mm;padding:1.5mm 5mm;font-size:20pt;font-weight:800}.f .g{background:#2e2a26}' +
+      '.r{font-size:11pt;margin-top:2mm;line-height:1.6}.r span{display:block}.q img{width:42mm;height:42mm}.q small{display:block;font-size:9pt;color:#5e5750;line-height:1.3}</style>' +
       '<div class="grid">' + cards.join('') + '</div>');
     w.document.close(); setTimeout(function () { w.print(); }, 600);
   }
