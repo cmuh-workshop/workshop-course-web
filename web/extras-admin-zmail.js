@@ -651,12 +651,12 @@
     '.mp .card{margin:0}.mp-l{padding:20px 22px}.mp-step{margin-bottom:22px}.mp-step h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}' +
     '.mp-step .no{width:24px;height:24px;border-radius:50%;background:#a65a2a;color:#fff;display:inline-grid;place-items:center;font-size:13px}' +
     '.mp-sub{font-weight:400;font-size:13px;color:#7a6e62}.mp .sp,.mp-row .sp,.mp-box .sp{flex:1}' +
-    '.mp-grp{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;transition:opacity .15s}.mp-grp.on{border-color:#a65a2a;background:#f6fbfa}.mp-grp.dim{opacity:.55}' +
+    '.mp-grp{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;transition:opacity .15s}.mp-grp.on{border-color:#a65a2a;background:#fbf6f1}.mp-grp.dim{opacity:.55}' +
     '.mp-gh{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}.mp-gh b{font-size:14px}.mp-gh span{font-size:12px;color:#7a6e62}' +
     '.mp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mp-row input[type=text],.mp-row input[type=email],.mp-row select{flex:1;min-width:200px}' +
     '.mp-ops{display:flex;flex-wrap:wrap;gap:8px}.mp-op{border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#201b16}' +
     '.mp-op small{color:#7a6e62;margin-left:2px}.mp-op.on{border-color:#a65a2a;background:#f6e9df;color:#7a3f1a;font-weight:700;box-shadow:0 0 0 2px rgba(166,90,42,.15)}.mp-op:focus-visible,.mp-mc:focus-visible{outline:3px solid #a65a2a;outline-offset:1px}' +
-    '.mp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mp-ch{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 6px 4px 12px;background:#e1f5ee;color:#085041;font-size:13px}' +
+    '.mp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.mp-ch{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 6px 4px 12px;background:#f6e9df;color:#7a3f1a;font-size:13px}' +
     '.mp-ch small{opacity:.85}.mp-ch button{border:0;background:rgba(0,0,0,.07);border-radius:50%;width:22px;height:22px;cursor:pointer;color:inherit}' +
     '.mp-ch.w{background:#fff6e0;color:#7a4a00}.mp-ch.r{background:#fdeeee;color:#a33a3a}.mp-ch.b{background:#eef2fb;color:#1d3f7a}' +
     '.mp-dd{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.08);margin-top:6px;overflow:hidden}' +

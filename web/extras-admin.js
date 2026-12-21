@@ -1142,7 +1142,7 @@
       var r = R[n];
       return '<tr><td>' + e(n) + '</td><td><b>' + (C[n] || 0) + '</b> 人</td><td>' + (r ? (r.ok ? '✅ 已更新 ' + r.rows + ' 筆' : '<span style="color:#b3261e">⚠ ' + e(r.reason || '') + '</span>') + (r.expected != null ? '<span class="muted">（認證系統 ' + r.expected + '）</span>' : '') : '—') + '</td></tr>';
     };
-    return '<div class="small" style="background:#f3f8f5;border-radius:10px;padding:10px 12px;line-height:1.8">' +
+    return '<div class="small" style="background:#fbf6f1;border-radius:10px;padding:10px 12px;line-height:1.8">' +
       '<b>這三份名單每天 06:00 由師培中心臨床教師認證系統自動同步</b>（各自整份取代，只有員工代號；不能手動上傳或清空）' +
       '<table style="margin:6px 0"><thead><tr><th>名單</th><th>目前</th><th>最近一次同步</th></tr></thead><tbody>' + SCR_SYS_LISTS.map(line).join('') + '</tbody></table>' +
       '上次成功同步：' + e(X.last_ok || '尚未同步') + (X.data_as_of ? '．認證系統資料日期：' + e(X.data_as_of) : '') +

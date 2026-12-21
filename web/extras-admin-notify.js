@@ -110,7 +110,7 @@
     '.ncw-aud{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ncw-aud select{max-width:420px;flex:1;min-width:240px;border-radius:12px}' +
     '.ncw-aud.on select{border-color:#a65a2a;box-shadow:0 0 0 2px rgba(166,90,42,.15)}.ncw-audn{font-size:14px;color:#7a3f1a}.ncw-audn b{font-size:16px}' +
     '.ncw-gl{font-size:13px;color:#6b6257;margin:10px 0 6px}.ncw-empbox{margin-top:8px;background:#fbf6ee;border-radius:12px;padding:10px 12px}' +
-    '.ncw-emps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ncw-emp{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:#e1f5ee;color:#085041;font-size:14px}' +
+    '.ncw-emps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ncw-emp{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:#f6e9df;color:#7a3f1a;font-size:14px}' +
     '.ncw-emp small{font-size:12px;opacity:.85}.ncw-emp.warn{background:#fff6e0;color:#7a4a00}.ncw-emp.bad{background:#fdeeee;color:#a33a3a}' +
     '.ncw-emp button{border:0;background:rgba(0,0,0,.06);border-radius:999px;width:24px;height:24px;cursor:pointer;color:inherit}' +
     '.ncw-pv{background:#fbf6ee;border:1px solid #efe2cd;border-radius:16px;padding:12px;position:sticky;top:0}',
