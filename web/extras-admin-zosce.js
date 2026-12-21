@@ -93,6 +93,7 @@
 
   // ---------- 分場表（照 Word 分場表的樣子：病史詢問、病情解釋各一張，每間診間一欄） ----------
   var COLS = ['#8e3b45', '#9a5410', '#6e5320', '#3d5719', '#38576e'];
+  var TINT = ['#f8e9eb', '#fcefe1', '#f4eee2', '#ebf1e3', '#e6eef4'];  // 內容格用淡色底、深色字
   function roleOf(p, slot, round) { var a = round === 0 ? [1, 2] : [3, 4]; if (slot === 1) a = [a[1], a[0]]; return p === a[0] ? 'SR' : p === a[1] ? 'Supervisor' : 'Observer'; }
   // 依多媒體學習認知理論（CTML）設計：
   //  分段（segmenting）＝每個時段拆成「第 1 輪／第 2 輪」兩列，輪次與時間標在最左
@@ -114,8 +115,8 @@
       var mentorOf = function (r) { var g = (c.groups || []).filter(function (x) { return (x.rooms || []).indexOf(r) >= 0; })[0]; return g ? (c.mentors || {})[g.pool] || '' : ''; };
       var label = String((c.stations || {})[station] || station);
       var head = '<tr><th class="os-sk os-ttl" colspan="3">' + e(label) + '</th>' + rs.map(function (r, i) { return '<th style="background:' + COLS[i % 5] + '">' + e(r.replace('OSCE', 'OSCE ')) + '</th>'; }).join('') + '</tr>' +
-        '<tr><th class="os-sk" colspan="3">Facilitator</th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + COLS[i % 5] + '">' + e(c.rooms[r].fac || '（未填）') + '</td>'; }).join('') + '</tr>' +
-        '<tr><th class="os-sk" colspan="3">Mentor Facilitator</th>' + rs.map(function (r, i) { return '<td class="os-fh os-mf" style="background:' + COLS[i % 5] + '">' + e(mentorOf(r)) + '</td>'; }).join('') + '</tr>';
+        '<tr><th class="os-sk" colspan="3">Facilitator</th>' + rs.map(function (r, i) { return '<td class="os-fh" style="background:' + TINT[i % 5] + ';color:#1e1b18;border-left:4px solid ' + COLS[i % 5] + '">' + e(c.rooms[r].fac || '（未填）') + '</td>'; }).join('') + '</tr>' +
+        '<tr><th class="os-sk" colspan="3">Mentor Facilitator</th>' + rs.map(function (r, i) { return '<td class="os-fh os-mf" style="background:' + TINT[i % 5] + ';color:#1e1b18;border-left:4px solid ' + COLS[i % 5] + '">' + e(mentorOf(r)) + '</td>'; }).join('') + '</tr>';
       var body = (c.slots || []).map(function (sl, si) {
         var rr = roundsOf(sl);
         return rr.map(function (rd, ri) {
@@ -127,7 +128,7 @@
               var who = function (ro) { return ms.filter(function (m) { return roleOf(m.p, si, ri) === ro; }); };
               var line = function (ro, tag) { return who(ro).map(function (m) { return '<div class="os-l ' + ro + '"><span class="os-rl">' + tag + '</span>' + e(m.name) + '</div>'; }).join(''); };
               var obs = who('Observer');
-              return '<td style="background:' + COLS[i % 5] + '">' + (ri === 0 && g ? '<div class="os-gt">第 ' + g.g + ' 組</div>' : '') + line('SR', 'SR') + line('Supervisor', 'SV') +
+              return '<td class="os-c" style="background:' + TINT[i % 5] + ';border-left:4px solid ' + COLS[i % 5] + '">' + (ri === 0 && g ? '<div class="os-gt">第 ' + g.g + ' 組</div>' : '') + line('SR', 'SR') + line('Supervisor', 'SV') +
                 (obs.length ? '<div class="os-l Observer"><span class="os-rl">OB</span>' + obs.map(function (m) { return e(m.name); }).join('・') + '</div>' : '') + '</td>';
             }).join('') + '</tr>';
         }).join('');
@@ -323,8 +324,11 @@
     '.os-sheet{table-layout:fixed;width:100%}.os-sheet .os-gt{font-size:11px;opacity:.85;margin-bottom:2px}',
     '.os-l{display:flex;align-items:center;gap:6px;line-height:1.3;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.os-rl{display:inline-block;min-width:30px;text-align:center;border-radius:6px;font-size:11px;font-weight:800;padding:1px 4px;flex:none}',
-    '.os-l.SR .os-rl{background:#ffe066;color:#3a2a00}.os-l.SR{font-weight:800}.os-l.Supervisor .os-rl{background:#fff;color:#1e1b18}.os-l.Supervisor{font-weight:800}',
-    '.os-l.Observer .os-rl{background:rgba(255,255,255,.18);color:#fff}.os-l.Observer{opacity:.92}',
+    '.os-sheet td.os-c{color:#1e1b18}.os-sheet td.os-c .os-gt{color:#5e5750;opacity:1}',
+    '.os-l.SR .os-rl{background:#b42318;color:#fff}.os-l.SR{font-weight:800;color:#1e1b18;font-size:14px}',
+    '.os-l.Supervisor .os-rl{background:#1f4e79;color:#fff}.os-l.Supervisor{font-weight:800;color:#1e1b18;font-size:14px}',
+    '.os-l.Observer .os-rl{background:#ddd5cb;color:#2e2a26}.os-l.Observer{color:#5e5750;font-weight:400}',
+    '.os-lg .os-l{color:#fff}.os-lg .os-l.Observer{color:#fff}',
     '.os-lg{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:0;font-size:13px;background:#5e5750;color:#fff;border-radius:8px;padding:6px 10px;width:max-content;max-width:100%}.os-lgn{opacity:.85}',
     '.os-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;font-size:15px}.os-row input[type=text]{font:inherit;border:1px solid #b8ad9f;border-radius:8px;padding:4px 8px;margin-left:6px;width:130px}'
   ].join('\n');
