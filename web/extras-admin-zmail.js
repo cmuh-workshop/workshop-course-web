@@ -29,8 +29,8 @@
               ['cancelled', '取消報名', '學員取消、你取消，或回覆無法出席時'], ['preconfirm', '出席確認信', '開啟自動寄送時，依出席確認的寄出時間'],
               ['reminder', '上課提醒', '上課前 3 天、前 1 天（依寄件設定）'], ['survey', '課後問卷', '簽到且下課後'], ['survey_nag', '問卷提醒', '問卷截止前 2 天，還沒填的人']];
   var GNAME = { unreg: '還沒報名', reg: '已報名', people: '個別寄件' };
-  var SEGS = [['registered', '正取'], ['att_yes', '會出席'], ['att_none', '未回覆'], ['att_unsent', '尚未寄出'], ['prereq', '線上課程未完成'],
-              ['waitlisted', '候補'], ['no_regok', '沒收到報名成功信'], ['picked', '名單勾選的']];
+  var SEGS = [['registered', '正取'], ['att_yes', '會出席'], ['att_no', '回覆無法出席'], ['att_none', '未回覆'], ['att_unsent', '尚未寄出'], ['prereq', '線上課程未完成'],
+              ['waitlisted', '候補'], ['survey_todo', '問卷未填'], ['failed', '寄信失敗'], ['no_regok', '沒收到報名成功信'], ['picked', '名單勾選的']];
   var ICONS = ['📌', '🎒', '🅿️', '🍱', '💻', '📎', '⚠️', '📞'];
 
   function course() { return S.detail && S.detail.course; }
@@ -67,6 +67,7 @@
 
   /* ---------- 人數（與名單上方的報名人數分配同一套算法） ---------- */
   function segCount(k) {
+    if (k !== 'picked' && window.wcpSegN) { var bn = window.wcpSegN(k); if (bn !== null) return bn; }  // 人群統一：以後端為準
     var regs = S.regs || [], c = course(), pq = window.wcpPrereqNot ? window.wcpPrereqNot(c.course_id) : null;
     var sentKinds = function (r, kinds) { return (r.mails || []).some(function (x) { return kinds.indexOf(x.kind) >= 0 && x.status === 'sent'; }); };
     return regs.filter(function (r) {
@@ -180,9 +181,9 @@
     // 已報名：狀態複選
     var segBtns = SEGS.map(function (s) {
       if (s[0] === 'picked' && !picked().length) return '';
-      if ((s[0] === 'att_yes' || s[0] === 'att_none' || s[0] === 'att_unsent') && !preOn()) return '';
+      if ((s[0] === 'att_yes' || s[0] === 'att_no' || s[0] === 'att_none' || s[0] === 'att_unsent') && !preOn()) return '';
       var n = segCount(s[0]);
-      if ((s[0] === 'prereq' || s[0] === 'no_regok') && !n && m.segs.indexOf(s[0]) < 0) return '';
+      if (['prereq', 'no_regok', 'att_no', 'survey_todo', 'failed'].indexOf(s[0]) >= 0 && !n && m.segs.indexOf(s[0]) < 0) return '';
       var on = m.group === 'reg' && m.segs.indexOf(s[0]) >= 0;
       return '<button class="mp-op' + (on ? ' on' : '') + '" data-act="mpSeg" data-v="' + s[0] + '" aria-pressed="' + on + '"' + (s[0] === 'no_regok' ? ' title="線上報名、手動新增後沒有寄成功的人；匯入的名單不算（避免重複寄）"' : '') + '>' + s[1] + ' <small>' + num(n) + '</small></button>';
     }).join('');
@@ -474,7 +475,7 @@
   window.wcpGoMail = goMail;
   function top() { var el = document.querySelector('.ra2'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   var SEGMAP = { registered: ['registered', 'reg_confirm'], waitlisted: ['waitlisted', 'notice'], att_yes: ['att_yes', 'notice'], att_none: ['att_none', 'preconfirm'],
-                 att_unsent: ['att_unsent', 'preconfirm'], prereq: ['prereq', 'notice'] };
+                 att_unsent: ['att_unsent', 'preconfirm'], prereq: ['prereq', 'notice'], att_no: ['att_no', 'notice'], survey_todo: ['survey_todo', 'survey_nag'], failed: ['failed', 'notice'] };
   window.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act'), v = b.getAttribute('data-v') || '';

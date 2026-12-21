@@ -338,6 +338,8 @@
   var RD = { yes: ['會出席', '#2f7d5b'], no: ['回覆無法出席', '#b3261e'], none: ['未回覆', '#c98a1b'], unsent: ['尚未寄出', '#8a99a6'], reg: ['正取', '#1f5b55'] };
   var FLAG = { noemail: '沒有信箱', failed: '寄信失敗', prereq: '線上課程未完成' };
   function rdFlagOf(r, k, pq) {
+    var hb = window.wcpSegHas ? window.wcpSegHas(k, r.reg_id) : null;  // 人群統一：以後端為準
+    if (hb !== null && r.status !== 'cancelled') return hb;
     if (k === 'noemail') return r.status !== 'cancelled' && !r.email && !r.alt_email;
     if (k === 'failed') return r.status !== 'cancelled' && (r.mails || []).some(function (m) { return m.status === 'failed'; });
     if (k === 'prereq') return !!(pq && pq[r.reg_id]);

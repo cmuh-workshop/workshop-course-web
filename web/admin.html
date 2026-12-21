@@ -2015,6 +2015,10 @@ function preNeeded_(c) { return preOn_(c) || (Array.isArray(c.presurvey_question
 var PRE_FILTER = { yes: '會出席', none: '未回覆', unsent: '尚未寄出' };
 function preSeg(r) {
   if (r.status !== 'registered') return '';
+  // 人群統一：後端 wcp_seg_regs 的結果到了就以它為準
+  if (window.wcpSegHas && window.wcpSegHas('att_yes', r.reg_id) !== null) {
+    return window.wcpSegHas('att_yes', r.reg_id) ? 'yes' : window.wcpSegHas('att_no', r.reg_id) ? 'no' : window.wcpSegHas('att_none', r.reg_id) ? 'none' : 'unsent';
+  }
   if (r.pre === 'yes') return 'yes';
   if (r.pre === 'no') return 'no';
   return (r.mails || []).some(function (m) { return m.kind === 'preconfirm' && m.status === 'sent'; }) ? 'none' : 'unsent';
@@ -3463,7 +3467,7 @@ app.addEventListener('submit', function (ev) {
 render();
 if (st.view === 'list') loadList();
 </script>
-<script src="extras-admin.js?v=323ae054"></script>
+<script src="extras-admin.js?v=4e39316b"></script>
 <script src="extras-admin-ask.js?v=cba3b708"></script>
 <script src="extras-admin-confirm.js?v=02b4e543"></script>
 <script src="extras-admin-lecprep.js?v=ddd71735"></script>
@@ -3475,8 +3479,9 @@ if (st.view === 'list') loadList();
 <script src="extras-admin-updates.js?v=a042119e"></script>
 <script src="extras-admin-zarea.js?v=3e6c06a7"></script>
 <script src="extras-admin-zcancel.js?v=d304853a"></script>
-<script src="extras-admin-zmail.js?v=13f54420"></script>
+<script src="extras-admin-zmail.js?v=0155cf68"></script>
 <script src="extras-admin-zpostpone.js?v=73522f39"></script>
+<script src="extras-admin-zseg.js?v=374c87b0"></script>
 <script src="extras-admin-zsend.js?v=e9cecc79"></script>
 </body>
 </html>
