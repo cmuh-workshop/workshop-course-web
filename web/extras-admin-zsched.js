@@ -196,7 +196,11 @@
   function calInfo() {
     var ss = ((S.detail && S.detail.sessions) || []).filter(function (x) { return x.date; }).map(function (x) { return x.date; }).sort();
     var first = ss.length ? dOf(ss[0]) : null, last = ss.length ? dOf(ss[ss.length - 1]) : null;
-    var due = S.pcw && S.pcw.info && S.pcw.info.cfg && S.pcw.info.cfg.due_at ? dOf(S.pcw.info.cfg.due_at) : null;
+    var due = S.pcw && S.pcw.cid === (S.detail && S.detail.course.course_id) && S.pcw.info && S.pcw.info.cfg && S.pcw.info.cfg.due_at ? dOf(S.pcw.info.cfg.due_at) : null;
+    if (!due && Z.data && Z.cid === (S.detail && S.detail.course.course_id)) {
+      var dr = (Z.data.rows || []).filter(function (r) { return r.mode === 'rule' && (r.rules || []).indexOf('pre_due') >= 0; })[0];
+      if (dr) due = dOf(dr.at_iso);
+    }
     var c = S.detail && S.detail.course, close = c && c.reg_close_at ? dOf(window.WCP_tp ? window.WCP_tp(c.reg_close_at) : c.reg_close_at) : null;
     return { first: first, last: last, due: due, close: close, days: ss };
   }
@@ -416,7 +420,7 @@
     '.c-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 4px 0;font-size:12px;color:#cfc6bb}.c-lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}',
     '.c-lg .c-class{background:#a65a2a}.c-lg .c-due{background:#b9a6e0}.c-lg .c-close{background:#f0c98a}.c-lg .c-sel{background:#5b4a78;box-shadow:0 0 0 1px #b9a6e0}',
     '.c-side{display:flex;flex-direction:column;gap:12px;min-width:220px;flex:1}',
-    '.c-tm{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:700}.c-tm input{font:inherit;font-size:16px;border:1px solid #b8ad9f;border-radius:10px;padding:6px 10px;background:#fff}',
+    '.c-tm{white-space:nowrap;display:flex;gap:8px;align-items:center;font-size:16px;font-weight:700}.c-tm input{font:inherit;font-size:16px;border:1px solid #b8ad9f;border-radius:10px;padding:6px 10px;background:#fff}',
     '.c-qs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.c-qs small{width:100%;color:#5e5750;font-size:13px}',
     '.c-q{border:1px solid #ddd5cb;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}.c-q.on{background:#5b4a78;border-color:#5b4a78;color:#fff}',
     '.c-say{font-size:15px;line-height:1.6}.c-say b{font-size:17px}.c-say span{display:block;font-size:13px;color:#5e5750}.c-say.w{color:#86560a;font-size:14px}',
