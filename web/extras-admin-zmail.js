@@ -62,6 +62,8 @@
     m.emps = []; m.manual = []; m.edit = p.edit ? Object.assign({}, p.edit) : {}; m.kind = ''; m.aud = null;
     m.autoKind = true;
     if (p.kind && kindOk(p.kind) === '') { m.kind = p.kind; m.autoKind = false; } else autoPick();
+    if (p.edit) m.edit = Object.assign({}, p.edit);
+    if (p.sched) { m.when = 'sched'; m.sf = Object.assign(sfBlank(), p.sched); } else if (m.when === 'sched') { m.when = 'now'; m.sf = null; }
     refresh();
   }
 
@@ -229,18 +231,70 @@
         '<b>' + e(t) + '</b><em>' + e(why || KIND[k].d) + '</em></button>';
     }).join('');
     var cfg = m.kind === 'reg_confirm' ? '<button class="lnk" data-act="mpCfg">設定這門課上課通知信的固定內容（配色、報到時間、課前準備、LINE 群組）</button>' : '';
-    var auto = '<div class="mp-auto"><button class="mp-auto-h" data-act="mpAutoList" aria-expanded="' + !!m.autoOpen + '">系統會自動寄的信（' + AUTO.length + ' 種）' + (m.autoOpen ? '▴' : '▾') + '</button>' +
-      (m.autoOpen ? '<div class="mp-hint" style="margin:4px 0 8px">這些信在事情發生時由系統自動寄出，不用手動寄；可以先看信的樣子。上課提醒、問卷提醒也能在上方手動再寄。</div><table class="mp-t"><tbody>' +
-        AUTO.map(function (x) { return '<tr><td><b>' + x[1] + '</b></td><td class="muted">' + x[2] + '</td><td class="nw"><button class="lnk" data-act="mpAutoPv" data-v="' + x[0] + '">預覽</button></td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
+    // 12/21：自動信的時間只看通知排程（排程表是時間的唯一來源）
+    var auto = '<div class="mp-auto mp-auto1">這門課什麼時候會自動寄信 → <button class="lnk" data-act="mpGoSched">看通知排程</button>' +
+      '<span class="muted">（報名成功、候補、轉正、取消這類「事情發生時」寄的信不在排程裡，照常自動寄）</span></div>';
     return '<div class="mp-step"><h3><span class="no">2</span>寄什麼<span class="mp-sub">依對象自動選好，可以改</span></h3><div class="mp-mail">' + cards + '</div>' + cfg + auto + '</div>';
+  }
+  /* ---------- ④ 排進通知排程（12/21）：時間以課程日期為準，名單在寄出那一刻才計算 ---------- */
+  function sfBlank() { return { sched_id: '', anchor: 'before_start', offset_days: 3, at_time: '09:00', start_h: 48, fixed_at: '', mode: 'auto', title: '' }; }
+  function sfOpt(v, t, cur) { return '<option value="' + e(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + e(t) + '</option>'; }
+  function sfWhy() {
+    var m = S.mp;
+    if (m.group !== 'reg') return '通知排程只能寄給「已報名」的群組（名單在寄出那一刻才計算）';
+    if (m.segs.indexOf('picked') >= 0) return '「名單勾選的」是這一刻的名單，不能排進通知排程；請改選群組';
+    if (!m.segs.length) return '先在 ① 選已報名的群組';
+    if (!m.kind) return '在 ② 選要寄哪一種信';
+    return '';
+  }
+  function sfHtml() {
+    var m = S.mp, f = m.sf || (m.sf = sfBlank()), why = sfWhy();
+    var t = f.anchor === 'fixed' ? '<input type="datetime-local" data-sf="fixed_at" value="' + e(f.fixed_at) + '" style="max-width:230px">'
+      : f.anchor === 'start' ? '<label class="mp-when">開課前 <input type="number" min="0" max="720" data-sf="start_h" value="' + e(f.start_h) + '" style="width:76px"> 小時</label>'
+      : (f.anchor === 'prev_workday' ? '' : '<label class="mp-when">' + (f.anchor === 'after_end' ? '課後' : '開課前') + ' <input type="number" min="0" max="120" data-sf="offset_days" value="' + e(f.offset_days) + '" style="width:70px"> 天</label>') +
+        '<input type="time" data-sf="at_time" value="' + e(f.at_time) + '" style="max-width:140px">';
+    return '<div class="mp-sf">' +
+      '<div class="mp-row"><select data-sf="anchor" style="max-width:230px">' + sfOpt('before_start', '開課前 N 天', f.anchor) + sfOpt('prev_workday', '開課前一個工作日', f.anchor) +
+        sfOpt('start', '開課前 N 小時', f.anchor) + sfOpt('after_end', '最後一次上課後 N 天', f.anchor) + sfOpt('fixed', '指定日期時間', f.anchor) + '</select>' + t + '</div>' +
+      '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-sfm" value="auto"' + (f.mode === 'auto' ? ' checked' : '') + '> 自動寄出</label>' +
+        '<label class="mp-when"><input type="radio" name="mp-sfm" value="confirm"' + (f.mode === 'confirm' ? ' checked' : '') + '> 確認後寄出（時間到先提醒我，我看過再寄）</label></div>' +
+      '<div class="mp-row"><input type="text" data-sf="title" maxlength="120" value="' + e(f.title) + '" placeholder="名稱（選填，顯示在通知排程的時間軸）"></div>' +
+      '<div class="mp-row" style="margin-top:10px"><button class="btn" data-act="mpTest"' + (m.kind && m.pv && m.pv.html && !m.busy ? '' : ' disabled') + '>先寄測試信給我</button><span class="sp"></span>' +
+        (f.sched_id ? '<button class="btn" data-act="mpSfX">取消編輯</button>' : '') +
+        '<button class="btn primary mp-go" data-act="mpSfSave"' + (why || m.busy ? ' disabled' : '') + '>' + (f.sched_id ? '更新這一列排程' : '加入通知排程') + ' →</button></div>' +
+      '<div class="mp-hint">' + e(why || '時間跟著上課日期走：改上課日期，這一列會自動跟著移動。寄給誰在寄出那一刻才計算。') + '</div></div>';
+  }
+  function sfPayload() {
+    var m = S.mp, f = m.sf, p = { course_id: m.cid, sched_id: f.sched_id || null, anchor: f.anchor, mode: f.mode, title: String(f.title || '').trim() };
+    if (f.anchor === 'before_start' || f.anchor === 'after_end') { p.offset_days = Number(f.offset_days) || 0; p.at_time = f.at_time || '09:00'; }
+    if (f.anchor === 'prev_workday') p.at_time = f.at_time || '17:00';
+    if (f.anchor === 'start') p.offset_min = -Math.round((Number(f.start_h) || 0) * 60);
+    if (f.anchor === 'fixed') { if (!f.fixed_at) throw new Error('請選擇日期時間'); p.fixed_at = String(f.fixed_at).slice(0, 16) + ':00+08:00'; }
+    p.mail = { kind: m.kind, group: 'reg', segs: m.segs.slice(), edit: cleanEdit() };
+    return p;
+  }
+  function sfSave() {
+    var m = S.mp, why = sfWhy(); if (why) { window.toast(why); return; }
+    keepSubject();
+    if (m.kind === 'notice' && !cleanEdit().subject) { window.showError({ message: '自訂通知請先填寫主旨' }); return; }
+    var p; try { p = sfPayload(); } catch (er) { window.toast(er.message); return; }
+    m.busy = true; rerender();
+    rpc('admin_sched_save', { p: p }).then(function (r) {
+      m.busy = false; m.sf = null; m.when = 'now'; m.edit = {};
+      window.toast((p.sched_id ? '已更新排程：' : '已加入通知排程：') + String(r.at || '日期未定').replace(/^\d{4}-/, '').replace('-', '/'), 6000);
+      var t = document.querySelector('[data-tab=sched]'); if (t) t.click(); else rerender();
+    }, function (er) { m.busy = false; rerender(); window.showError(er); });
   }
   function sendHtml() {
     var m = S.mp, a = m.aud, n = a ? a.count : null, ready = m.group && m.kind && a && !a.error && n > 0 && m.pv && m.pv.html;
     var note = !m.group ? '先在 ① 選寄給誰' : !m.kind ? '在 ② 選要寄哪一種信' : a && a.error ? a.error : m.err ? m.err : !a ? '計算人數中…' : !n ? '這群人目前沒有可寄的對象' + (a.skipped && a.skipped.length ? '（' + a.skipped.length + ' 位被略過）' : '') : '';
-    return '<div class="mp-step" style="margin-bottom:0"><h3><span class="no">3</span>寄出</h3>' +
-      '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-when" value="now"' + (m.when === 'now' ? ' checked' : '') + '> 立即寄出</label>' +
-      '<label class="mp-when"><input type="radio" name="mp-when" value="at"' + (m.when === 'at' ? ' checked' : '') + '> 排定時間</label>' +
-      (m.when === 'at' ? '<input type="datetime-local" id="mp-at" value="' + e(m.at) + '" style="max-width:230px">' : '') + '</div>' +
+    var radios = '<div class="mp-row"><label class="mp-when"><input type="radio" name="mp-when" value="now"' + (m.when === 'now' ? ' checked' : '') + '> 立即寄出</label>' +
+      '<label class="mp-when"><input type="radio" name="mp-when" value="at"' + (m.when === 'at' ? ' checked' : '') + '> 指定時間寄一次</label>' +
+      '<label class="mp-when"><input type="radio" name="mp-when" value="sched"' + (m.when === 'sched' ? ' checked' : '') + '> 排進通知排程</label>' +
+      (m.when === 'at' ? '<input type="datetime-local" id="mp-at" value="' + e(m.at) + '" style="max-width:230px">' : '') + '</div>';
+    var head = '<div class="mp-step" style="margin-bottom:0"><h3><span class="no">3</span>什麼時候寄' + (m.sf && m.sf.sched_id ? '<span class="mp-sub">正在編輯通知排程的一列</span>' : '') + '</h3>';
+    if (m.when === 'sched') return head + radios + sfHtml() + '</div>';
+    return head + radios +
       '<div class="mp-row" style="margin-top:10px"><button class="btn" data-act="mpTest"' + (m.kind && m.pv && m.pv.html && !m.busy ? '' : ' disabled') + '>先寄測試信給我</button><span class="sp"></span>' +
       '<button class="btn primary mp-go" data-act="mpAsk"' + (ready && !m.busy ? '' : ' disabled') + '>寄給 ' + (n === null || n === undefined ? '…' : num(n)) + ' 人 →</button></div>' +
       (note ? '<div class="mp-hint">' + e(note) + '</div>' : '<div class="mp-hint">按下後會先出現確認框：收件人 → 信件內容 → 最後確認，不會直接寄。' +
@@ -329,6 +383,12 @@
     var mn = document.getElementById('mp-mname'), mm = document.getElementById('mp-mmail');
     if (mn) mn.oninput = function () { m.mName = mn.value; }; if (mm) mm.oninput = function () { m.mMail = mm.value; };
     [].forEach.call(document.querySelectorAll('input[name=mp-when]'), function (r) { r.onchange = function () { m.when = r.value; rerender(); }; });
+    [].forEach.call(document.querySelectorAll('input[name=mp-sfm]'), function (r) { r.onchange = function () { m.sf.mode = r.value; }; });
+    [].forEach.call(document.querySelectorAll('[data-sf]'), function (x) {
+      var k = x.getAttribute('data-sf');
+      x.oninput = function () { m.sf[k] = x.value; };
+      x.onchange = function () { m.sf[k] = x.value; if (k === 'anchor') { if (x.value === 'prev_workday') m.sf.at_time = '17:00'; rerender(); } };
+    });
     [].forEach.call(document.querySelectorAll('.mp-fd select'), function (s) { s.onchange = function () { m.edit.fields[+s.getAttribute('data-fi')].icon = s.value; loadPv(); }; });
     var sel = document.getElementById('mp-list');
     if (sel) sel.onchange = function () {
@@ -544,11 +604,14 @@
       case 'mpPvRetry': loadPv(); if (!m.aud) refresh(); break;
       case 'mpTest': sendTest(); break;
       case 'mpAsk': askOpen(); break;
+      case 'mpSfSave': sfSave(); break;
+      case 'mpSfX': m.sf = null; m.when = 'now'; m.edit = {}; { var tb = document.querySelector('[data-tab=sched]'); if (tb) tb.click(); else rerender(); } break;
       case 'mpAskX': m.ask = null; askDraw(); break;
       case 'mpAskAll': m.ask.all = true; askDraw(); break;
       case 'mpSend': askSend(); break;
       case 'mpAuto': m.showAuto = !m.showAuto; rerender(); break;
       case 'mpAutoList': m.autoOpen = !m.autoOpen; rerender(); break;
+      case 'mpGoSched': { var tg = document.querySelector('[data-tab=sched]'); if (tg) tg.click(); break; }
       case 'mpAutoPv': autoPv(v); break;
       case 'mpAutoX': { var ov = document.getElementById('mp-apv'); if (ov) ov.remove(); break; }
       case 'mpBatch': {
@@ -583,6 +646,8 @@
   var css = document.createElement('style');
   css.textContent =
     '.mp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:16px;align-items:start;margin-bottom:12px}@media(max-width:1100px){.mp{grid-template-columns:1fr}}' +
+    '.mp-sf{display:flex;flex-direction:column;gap:8px;margin-top:8px;background:#eeeaf4;border-radius:12px;padding:10px 12px}.mp-sf input[type=text]{flex:1;min-width:220px}' +
+    '.mp-auto1{font-size:14px;margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}' +
     '.mp .card{margin:0}.mp-l{padding:20px 22px}.mp-step{margin-bottom:22px}.mp-step h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}' +
     '.mp-step .no{width:24px;height:24px;border-radius:50%;background:#a65a2a;color:#fff;display:inline-grid;place-items:center;font-size:13px}' +
     '.mp-sub{font-weight:400;font-size:13px;color:#7a6e62}.mp .sp,.mp-row .sp,.mp-box .sp{flex:1}' +

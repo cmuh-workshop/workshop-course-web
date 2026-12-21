@@ -20,6 +20,15 @@
   }
   function load() {
     var w = S.pcw;
+    // 12/21：這門課有通知排程時，寄出時間與回覆期限以排程表為準（面板只顯示）
+    rpc('admin_sched_list', { p_course: w.cid }).then(function (d) {
+      if (S.pcw !== w) return;
+      var rows = (d && d.rows) || [];
+      w.sched = { send: rows.filter(function (r) { return r.mail && r.mail.kind === 'preconfirm'; }),
+                  due: rows.filter(function (r) { return r.mode === 'rule' && (r.rules || []).indexOf('pre_due') >= 0; }) };
+      w.sched.on = w.sched.send.length + w.sched.due.length > 0;
+      if (w.info) rerender();
+    }, function () { /* 讀不到排程就照舊顯示 */ });
     rpc('admin_pre_info', { p_course: w.cid }).then(function (r) {
       if (S.pcw === w) { w.info = r; w.err = ''; rerender(); }
     }, function (er) { if (S.pcw === w) { w.err = (er && er.message) || '載入失敗'; rerender(); } });
@@ -96,9 +105,10 @@
     }
     var busy = !!w.busy, unsent = Number(st.unsent) || 0;
     // 頂列
-    var head = '<div class="pcw-head"><h2>學員出席確認</h2>' +
+    var Z = w.sched && w.sched.on ? w.sched : null;
+    var head = '<div class="pcw-head"><h2>學員出席確認</h2>' + (Z ? '<span class="pcw-chip ok">時間由通知排程決定</span>' :
       '<button class="pcw-auto' + (g.auto ? ' on' : '') + '" role="switch" aria-checked="' + g.auto + '" data-act="pcwAuto"' + (busy || g.started ? ' disabled' : '') + '>' +
-        (g.auto ? '自動寄送：開啟' : '自動寄送：關閉（手動）') + '<span class="trk"><i></i></span></button>' +
+        (g.auto ? '自動寄送：開啟' : '自動寄送：關閉（手動）') + '<span class="trk"><i></i></span></button>') +
       '<span style="flex:1"></span>' +
       '<button class="pcw-fb" data-act="pcwFold" data-v="1" aria-expanded="true">收起 ▴</button>' +
       '<button class="pcw-lb blue" data-act="pcwPv">👁 預覽信件</button>' +
@@ -138,8 +148,19 @@
       '<div class="pcw-line">' + (g.remind ? '期限過後，寄提醒給未回覆的人，新期限為隔日 17:00（' + e(g.due2_txt) + '）。' : '不自動提醒；未回覆的人只在報名名單上標示「未填」。') + '</div>' +
       '<div class="pcw-sub">已回覆的人不會收到；提醒只寄一次。' + (st.reminded ? '已寄提醒 ' + st.reminded + ' 位。' : '') + '</div>');
     var c4 = card('④ 回覆「無法出席」時', '<span class="pcw-k" style="cursor:default">固定</span>',
-      '<div class="pcw-line"><b>直接取消報名，歸入「已取消」</b></div>' +
-      '<div class="pcw-sub">取消原因記為「出席確認回覆無法出席」，紀錄保留。開課 48 小時前會自動遞補候補；48 小時內只取消，由你在首頁決定要不要遞補。（目前候補 ' + (I.waitlisted || 0) + ' 位）</div>', true);
+      '<div class="pcw-line"><b>自行取消期限前：直接取消報名；期限後：改為向你申請取消</b></div>' +
+      '<div class="pcw-sub">取消原因記為「出席確認回覆無法出席」，紀錄保留。停止自動遞補（預設開課前 48 小時，或通知排程的「停止自動遞補」）之前會自動遞補候補；之後只取消，由你決定要不要遞補。（目前候補 ' + (I.waitlisted || 0) + ' 位）</div>', true);
+    if (Z) {
+      var MD = { auto: '自動寄出', confirm: '確認後寄出', todo: '待辦', rule: '自動生效' }, ST = { done: '已執行', paused: '已暫停', awaiting: '等你處理', failed: '失敗' };
+      var go = '<button class="btn sm" data-act="pcwGoSched">到通知排程修改</button>';
+      var li = function (r) { return '<li><b>' + e(window.wcpWhen ? window.wcpWhen(r.at) : r.at || '日期未定') + '</b>　' + e(r.title || '') + '<span class="pcw-sub">' + MD[r.mode] + (ST[r.state] ? '・' + ST[r.state] : '') + '</span></li>'; };
+      c1 = card('① 寄出時間', '<span class="pcw-k" style="cursor:default">通知排程</span>',
+        (Z.send.length ? '<ul class="pcw-zl">' + Z.send.map(li).join('') + '</ul>' : '<div class="pcw-line">通知排程裡沒有出席確認信，需要時按上方「立即寄出」。</div>') +
+        '<div class="pcw-sub">目前已寄 ' + (st.sent || 0) + ' 位、未寄 ' + unsent + ' 位。之後才報名的人，報名當天會補寄。</div><div class="pcw-line">' + go + '</div>');
+      c2 = card('② 回覆期限', '<span class="pcw-k" style="cursor:default">通知排程</span>',
+        '<div class="pcw-line"><b>' + e(g.due_txt) + '</b></div>' +
+        '<div class="pcw-sub">' + (Z.due.length ? '由通知排程的「出席確認截止」決定，信裡會寫「請在 ' + e(g.due_txt) + ' 前回覆」。' : '通知排程沒有設定「出席確認截止」，使用預設（上課前 4 天 17:00）。') + '</div><div class="pcw-line">' + go + '</div>');
+    }
     var grid = '<div class="pcw-grid">' + c1 + c2 + c3 + c4 + '</div>';
     // 預覽
     var pv = '';
@@ -264,6 +285,7 @@
       case 'pcwOn': save({ on: true, auto: false }, '已開啟出席確認（手動寄出）'); break;
       case 'pcwOff': w.ask = 'off'; rerender(); break;
       case 'pcwOffOk': save({ on: false }, '已關閉出席確認'); break;
+      case 'pcwGoSched': { var tg = document.querySelector('[data-tab=sched]'); if (tg) tg.click(); break; }
       case 'pcwAuto':
         if (g.auto) save({ auto: false }, '已關閉自動寄出，改為手動');
         else if (g.send_past && (w.info.stats.unsent || 0) > 0) { w.ask = 'auto'; rerender(); }
@@ -318,6 +340,7 @@
     '.pcw-tl .dot{position:relative;width:32px;height:32px;border-radius:50%;background:#8a4d00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;box-shadow:0 0 0 4px #fff}' +
     '.pcw-tl b{font-size:16px;color:#2d2620;margin-top:2px}.pcw-tl .st>span:last-child{font-size:14px;font-weight:600;color:#4f463c;padding:0 6px}' +
     '.pcw-tl .dim .dot{background:#cbbfae}.pcw-tl .dim b{color:#9a8f82}' +
+    '.pcw-zl{list-style:none;margin:0 0 6px;padding:0}.pcw-zl li{padding:3px 0}.pcw-zl .pcw-sub{margin-left:8px}' +
     '.pcw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:760px){.pcw-grid{grid-template-columns:1fr}.pcw-tl b{font-size:13px}}' +
     '.pcw-c{border-radius:16px;box-shadow:inset 0 0 0 1px #eadfce;overflow:hidden;background:#fff}.pcw-c.warm{background:#fff8ec;box-shadow:inset 0 0 0 1px #e2b26b}' +
     '.pcw-ch{display:flex;align-items:center;gap:10px;background:#e6eefa;padding:6px 12px 6px 16px;min-height:46px}.pcw-ch b{font-size:17px;color:#1f3f78;flex:1}' +

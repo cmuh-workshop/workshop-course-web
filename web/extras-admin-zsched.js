@@ -109,7 +109,7 @@
     return '<section class="z-card"><h3>③ 通知與待辦時間軸</h3>' +
       (rows.length ? '<div class="table-wrap"><table class="z-tl"><thead><tr><th>執行時間</th><th>任務</th><th>對象</th><th>方式</th><th>狀態</th><th></th></tr></thead><tbody>' + tb + '</tbody></table></div>'
         : '<p class="z-sub">還沒有排程。可以先套用下方的範本，再逐列調整。</p>') +
-      '<div class="z-row"><button class="btn sm primary" data-act="zAdd">＋ 新增通知或待辦</button></div>' + (Z.form && Z.form.mode !== 'rule' ? formHtml() : '') + '</section>';
+      '<div class="z-row"><button class="btn sm primary" data-act="zAdd">＋ 新增通知（開啟寄信頁）</button><button class="btn sm" data-act="zAddTodo">＋ 新增待辦</button></div>' + (Z.form && Z.form.mode === 'todo' ? formHtml() : '') + '</section>';
   }
   function layer4(d) {
     var rules = d.rows.filter(function (r) { return r.mode === 'rule'; });
@@ -158,17 +158,8 @@
         return '<label class="z-cb"><input type="checkbox" data-zr="' + k + '"' + (f.rules.indexOf(k) >= 0 ? ' checked' : '') + '> ' + RULE[k] + '<small>' + RULE_D[k] + '</small></label>';
       }).join('') + '</div>';
     } else {
-      h += '<div class="z-f"><b>方式</b><select data-zf="mode">' + opt('auto', '自動寄出（時間到直接寄）', f.mode) + opt('confirm', '確認後寄出（時間到先提醒我，我看過再寄）', f.mode) + opt('todo', '待辦（提醒我做一件事，不寄信）', f.mode) + '</select></div>';
-      if (f.mode === 'todo') {
+      {
         h += '<div class="z-f"><b>要做什麼</b><input type="text" maxlength="120" data-zf="title" value="' + e(f.title) + '" placeholder="例：人數確定，安排 OSCE 分組與訂餐"></div>';
-      } else {
-        h += '<div class="z-f"><b>寄什麼</b><select data-zf="kind">' + ['reminder', 'preconfirm', 'survey_nag', 'notice'].map(function (k) { return opt(k, KIND[k], f.kind); }).join('') + '</select>' +
-          '<input type="text" maxlength="120" data-zf="title" value="' + e(f.title) + '" placeholder="名稱（選填，顯示在時間軸）"></div>' +
-          '<div class="z-f"><b>寄給</b><div class="z-segs">' + Object.keys(SEG).map(function (k) {
-            return '<label class="z-cb in"><input type="checkbox" data-zs="' + k + '"' + (f.segs.indexOf(k) >= 0 ? ' checked' : '') + '> ' + SEG[k] + '</label>';
-          }).join('') + '</div><small class="z-sub">勾多個是「符合任一」。名單在寄出那一刻才計算。</small></div>';
-        if (f.kind === 'notice') h += '<div class="z-f"><b>主旨</b><input type="text" maxlength="120" data-zf="subject" value="' + e(f.subject) + '"></div>' +
-          '<div class="z-f"><b>內文</b><textarea rows="4" maxlength="2000" data-zf="nbody">' + e(f.nbody) + '</textarea></div>';
       }
     }
     return h + '<div class="z-row"><button class="btn sm primary" data-act="zSave"' + (Z.busy ? ' disabled' : '') + '>' + (f.sched_id ? '儲存' : '加入排程') + '</button><button class="btn sm" data-act="zCancel">取消</button></div></div>';
@@ -181,14 +172,6 @@
     if (f.anchor === 'fixed') { if (!f.fixed_at) throw new Error('請選擇日期時間'); p.fixed_at = f.fixed_at + ':00+08:00'; }
     if (f.mode === 'rule') p.rules = f.rules;
     else if (f.mode === 'todo') { if (!p.title) throw new Error('請填寫要做什麼'); }
-    else {
-      if (!f.segs.length) throw new Error('請勾選寄給誰');
-      p.mail = { kind: f.kind, group: 'reg', segs: f.segs };
-      if (f.kind === 'notice') {
-        if (!f.subject.trim()) throw new Error('自訂通知請填寫主旨');
-        p.mail.edit = { subject: f.subject.trim(), nbody: f.nbody };
-      }
-    }
     return p;
   }
 
@@ -203,6 +186,7 @@
     var b = document.querySelector('.mod-body'); if (!b) return;
     var y = window.scrollY; b.innerHTML = body(); window.scrollTo(0, y);
   }
+  window.wcpWhen = when;
   window.wcpSchedReload = function () { if (Z.cid) load(Z.cid); };
 
   var renderCourse0 = window.renderCourse;
@@ -242,12 +226,19 @@
 
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="z"]'); if (!b || b.disabled) return;
-    var a = b.getAttribute('data-act'); if (['zSend', 'zPreview', 'zSkip', 'zDone', 'zEdit', 'zPause', 'zResume', 'zDel', 'zAdd', 'zAddRule', 'zSave', 'zCancel', 'zTpl'].indexOf(a) < 0) return;
+    var a = b.getAttribute('data-act'); if (['zSend', 'zPreview', 'zSkip', 'zDone', 'zEdit', 'zPause', 'zResume', 'zDel', 'zAdd', 'zAddTodo', 'zAddRule', 'zSave', 'zCancel', 'zTpl'].indexOf(a) < 0) return;
     var v = b.getAttribute('data-v') || '', r = find(v);
     ev.preventDefault(); ev.stopPropagation();
-    if (a === 'zAdd') { Z.form = blank('auto'); paint(); return; }
+    if (a === 'zAdd') { window.wcpGoMail({ group: 'reg', segs: ['registered'], kind: 'reminder', sched: {} }); return; }
+    if (a === 'zAddTodo') { Z.form = blank('todo'); paint(); return; }
     if (a === 'zAddRule') { Z.form = blank('rule'); paint(); return; }
     if (a === 'zCancel') { Z.form = null; paint(); return; }
+    if (a === 'zEdit' && r && r.mail) {  // 寄信的列：打開寄信頁，帶入這一列
+      var f = fromRow(r);
+      window.wcpGoMail({ group: r.mail.group || 'reg', segs: r.mail.segs || [], kind: r.mail.kind, edit: r.mail.edit || {},
+        sched: { sched_id: r.sched_id, anchor: f.anchor, offset_days: f.offset_days, at_time: f.at_time, start_h: f.start_h, fixed_at: f.fixed_at, mode: r.mode, title: r.title || '' } });
+      return;
+    }
     if (a === 'zEdit' && r) { Z.form = fromRow(r); paint(); return; }
     if (a === 'zSave') {
       var p; try { p = payload(); } catch (er) { window.toast(er.message); return; }
