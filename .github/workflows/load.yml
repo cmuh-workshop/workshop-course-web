@@ -1,0 +1,91 @@
+# 壓力測試：只能手動執行。用「測試課程」複製一門課，以虛構學員（LT0001…、@example.invalid）同時報名，
+# 檢查名額、候補號碼、重複報名；全程不寄信（wcp.no_mail），結束一定刪除測試課程，並比對正式資料筆數前後一致。
+# 紀錄只輸出彙總數字。
+name: 壓力測試
+on:
+  workflow_dispatch:
+    inputs:
+      stages:
+        description: 每一階段同時報名人數（逗號分隔）
+        default: '50,100,300'
+      workers:
+        description: 同時連線數
+        default: '30'
+      src:
+        description: 複製來源課程（只複製設定，不動原課程）
+        default: 'C2026-001'
+permissions:
+  contents: read
+concurrency:
+  group: load
+  cancel-in-progress: false
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: 連結 Supabase 專案
+        run: |
+          supabase link --project-ref "$PROJECT_REF" >/dev/null
+          url=$(cat supabase/.temp/pooler-url); echo "::add-mask::$url"; echo "DBURL=$url" >> "$GITHUB_ENV"
+      - name: 壓測前正式資料筆數
+        run: psql "$DBURL" -X -q -t -A -f tools/load/counts.sql | tee /tmp/before.json
+      - name: 資料庫同時報名（逐階段，異常就停）
+        run: |
+          set -e
+          for n in $(echo "${{ github.event.inputs.stages }}" | tr ',' ' '); do
+            cap=$(( n / 2 ))
+            cid=$(psql "$DBURL" -X -q -t -A -v src="${{ github.event.inputs.src }}" -v cap=$cap -f tools/load/setup.sql | tail -1)
+            echo "== $n 人同時報名（名額 $cap，測試課程 $cid）"
+            start=$(date +%s%N)
+            seq 1 $n | xargs -P "${{ github.event.inputs.workers }}" -I{} bash tools/load/reg.sh {} "$cid" > /tmp/r.txt
+            secs=$(( ($(date +%s%N) - start) / 1000000 ))
+            awk '{c[$1]++} END{for(k in c) printf "  %s：%d\n", k, c[k]}' /tmp/r.txt
+            sort -n -k2 /tmp/r.txt | awk -v t=$secs '{a[NR]=$2} END{printf "  總耗時 %d ms；單筆 中位 %d ms、P95 %d ms、最慢 %d ms\n", t, a[int(NR*0.5)+0], a[int(NR*0.95)+0], a[NR]}'
+            v=$(psql "$DBURL" -X -q -t -A -v cid="$cid" -f tools/load/verify.sql); echo "  檢查：$v"
+            psql "$DBURL" -X -q -t -A -f tools/load/cleanup.sql >/dev/null
+            err=$(grep -c '^ERROR' /tmp/r.txt || true)
+            python3 - "$v" "$n" "$cap" "$err" <<'PY'
+          import json, sys
+          v = json.loads(sys.argv[1]); n, cap, err = map(int, sys.argv[2:])
+          bad = []
+          if v['registered'] != min(n, cap): bad.append('正取人數不等於名額')
+          if v['registered'] + v['waitlisted'] + err != n: bad.append('筆數對不上')
+          if v['dup_emp'] or v['dup_waitno'] or v['waitno_gap']: bad.append('重複或候補號碼跳號')
+          if v['no_session'] or v['other'] or v['mail']: bad.append('場次、狀態或寄信異常')
+          if err > n * 0.05: bad.append('錯誤超過 5%')
+          if bad: print('  ✗ ' + '、'.join(bad)); sys.exit(1)
+          print('  ✓ 通過')
+          PY
+          done
+      - name: 網站與學員函式同時連線（唯讀）
+        if: always()
+        run: |
+          base=https://cmuh-workshop.github.io/workshop-course-web
+          key=$(curl -s "$base/config.js" | grep -oE "(sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_.-]+)" | head -1); echo "::add-mask::$key"
+          api="https://$PROJECT_REF.supabase.co"
+          for n in 50 100 300; do
+            echo "== $n 個同時連線"
+            seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" "$base/index.html" > /tmp/h1.txt
+            seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" -X POST "$api/rest/v1/rpc/open_courses" -H "apikey: $key" -H "Content-Type: application/json" -d '{}' > /tmp/h2.txt
+            seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" -X POST "$api/functions/v1/learner" -H "apikey: $key" -H "Authorization: Bearer $key" -H "Content-Type: application/json" -d '{"action":"me","token":"x"}' > /tmp/h3.txt
+            for f in h1:網頁 h2:課程列表 h3:學員函式; do
+              sort -n -k2 /tmp/${f%%:*}.txt | awk -v name=${f#*:} '{a[NR]=$2; c[$1]++} END{s=""; for(k in c) s=s k "×" c[k] " "; printf "  %s：%s 中位 %.2fs、P95 %.2fs、最慢 %.2fs\n", name, s, a[int(NR*0.5)+0], a[int(NR*0.95)+0], a[NR]}'
+            done
+          done
+      - name: 收尾：刪除壓測課程、比對正式資料筆數
+        if: always()
+        run: |
+          psql "$DBURL" -X -q -t -A -f tools/load/cleanup.sql >/dev/null || true
+          psql "$DBURL" -X -q -t -A -f tools/load/counts.sql > /tmp/after.json
+          left=$(psql "$DBURL" -X -q -t -A -c "select count(*) from public.courses where is_test and title = '（測試）壓力測試'")
+          echo "壓測前：$(cat /tmp/before.json)"; echo "壓測後：$(cat /tmp/after.json)"; echo "殘留壓測課程：$left"
+          cmp -s /tmp/before.json /tmp/after.json && [ "$left" = 0 ] && echo "✓ 正式資料未變動、已清除" || { echo "✗ 前後不一致，請檢查"; exit 1; }
