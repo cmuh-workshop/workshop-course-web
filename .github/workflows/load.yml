@@ -36,6 +36,7 @@ jobs:
         run: |
           supabase link --project-ref "$PROJECT_REF" >/dev/null
           url=$(cat supabase/.temp/pooler-url); echo "::add-mask::$url"; echo "DBURL=$url" >> "$GITHUB_ENV"
+          reg=$(echo "$url" | sed 's/:5432\//:6543\//'); echo "::add-mask::$reg"; echo "REGURL=$reg" >> "$GITHUB_ENV"
       - name: 壓測前正式資料筆數
         run: psql "$DBURL" -X -q -t -A -f tools/load/counts.sql | tee /tmp/before.json
       - name: 資料庫同時報名（逐階段，異常就停）
@@ -52,7 +53,7 @@ jobs:
             sort -n -k2 /tmp/r.txt | awk -v t=$secs '{a[NR]=$2} END{printf "  總耗時 %d ms；單筆 中位 %d ms、P95 %d ms、最慢 %d ms\n", t, a[int(NR*0.5)+0], a[int(NR*0.95)+0], a[NR]}'
             v=$(psql "$DBURL" -X -q -t -A -v cid="$cid" -f tools/load/verify.sql); echo "  檢查：$v"
             psql "$DBURL" -X -q -t -A -f tools/load/cleanup.sql >/dev/null
-            err=$(grep -c '^ERROR' /tmp/r.txt || true)
+            err=$(grep -c '^ERROR' /tmp/r.txt || true); grep '^ERROR' /tmp/r.txt | cut -d' ' -f1 | sort | uniq -c | sed 's/^/  錯誤類別：/' || true
             python3 - "$v" "$n" "$cap" "$err" <<'PY'
           import json, sys
           v = json.loads(sys.argv[1]); n, cap, err = map(int, sys.argv[2:])
