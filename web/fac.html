@@ -52,7 +52,25 @@
   .note textarea { flex:1; min-height:70px; font:inherit; font-size:15px; border:1.5px solid #b8ad9f; border-radius:10px; padding:8px; }
   .mic { width:42px; height:42px; border-radius:50%; border:0; background:#e8eef4; font-size:20px; cursor:pointer; flex:none; }
   .mic.on { background:#b42318; color:#fff; }
-  .ns { font-size:13px; color:#86560a; }
+  .ns { font-size:13px; color:#86560a; white-space:pre-line; line-height:1.5; }
+  .ns:empty { display:none; }
+  .nh { margin-top:4px; background:#faefd9; border-radius:8px; padding:6px 8px; }
+  .kbt { font-size:13px; color:#3e5c78; margin:6px 0 0; }
+  .note textarea.act { border:2px solid #3e5c78; }
+  details.sum { margin-top:8px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  details.sum summary { cursor:pointer; padding:8px 10px; font-weight:800; color:#3e5c78; font-size:15px; }
+  .sumb { padding:0 10px 10px; font-size:14px; }
+  .sumb h5 { margin:10px 0 4px; font-size:14px; color:var(--ink); }
+  .kw { display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:999px; font-size:13px; }
+  .kw.g { background:#e6efe3; color:#2f6b3a; } .kw.b { background:#f7e5e3; color:#a33a3a; } .kw.m { background:#f2eee8; color:#5e5750; }
+  .pp { border-top:1px solid var(--line); padding:6px 0; }
+  .pp .nm { font-weight:800; color:var(--ink); }
+  .pp .rl { font-size:12px; border-radius:6px; padding:0 6px; margin-left:4px; background:#f2eee8; }
+  .pp .l { color:var(--muted); font-size:12px; margin-right:4px; }
+  .pp div { margin:2px 0; white-space:pre-wrap; }
+  .lvcmp { display:flex; gap:4px; align-items:flex-end; }
+  .lvcmp span { flex:1; text-align:center; font-size:12px; border-radius:6px; padding:4px 0; background:#f2eee8; }
+  .lvcmp span.e { outline:2px solid #b42318; }
   .wh { font-size:13px; color:var(--muted); }
   .upd { font-size:13px; color:var(--muted); text-align:right; }
 </style>
@@ -86,19 +104,63 @@
         (x.released ? '<span class="rel">✓ Answer Key 已公布</span>' : '<button class="btn' + (armed === id ? ' warn' : '') + '" data-rel="' + id + '">' + (armed === id ? '確定公布？再按一次' : '公布 Answer Key') + '</button>') + '</div>' +
         '<div class="note"><textarea data-note="' + id + '" placeholder="口說回饋：按右邊 🎤 用說的，會轉成文字（不存錄音）">' + esc(notes[id]) + '</textarea>' +
         '<button class="mic' + (recKey === id ? ' on' : '') + '" data-mic="' + id + '" aria-label="用說的">' + (recKey === id ? '■' : '🎤') + '</button></div>' +
-        '<div class="ns" data-ns="' + id + '">' + esc(noteSaved[id] || '') + '</div></div>';
-    }).join('') + '<div class="wh">督導層級：1 見習・2 直接督導・3 間接督導・4 獨立執行・5 指導他人。公布後學員手機會出現 Answer Key，記錄表一併送出並鎖定。</div></div>';
+        '<div class="ns" data-ns="' + id + '">' + esc(noteSaved[id] || '') + '</div><div class="ns nh" data-nh="' + id + '">' + esc(noteHint[id] || '') + '</div>' + sumHtml(x, ri, id) + '</div>';
+    }).join('') + '<p class="kbt">🎤 建議用鍵盤上的麥克風說話：點口說回饋框 → 按鍵盤的麥克風（iPhone 右下角；Android 右上角或空白鍵旁）→ 說完按「完成」。框旁的 🎤 是備用。</p><div class="wh">督導層級：1 見習・2 直接督導・3 間接督導・4 獨立執行・5 指導他人。公布後學員手機會出現 Answer Key，記錄表一併送出並鎖定。</div></div>';
   }
+  // ---------- 全組彙整（只在這個頁面整理，不經過任何外部服務、不使用 AI） ----------
+  var KW = [['敲門／問候', ['敲門', '問候', '打招呼']], ['寒暄', ['寒暄', '閒聊']], ['設定議程', ['議程', '程序', 'agenda']], ['開放式提問', ['開放式', '開放性']], ['封閉式提問', ['封閉式', '封閉性', '是非題']],
+    ['引導性／否定式提問', ['引導性', '否定式', '誘導']], ['連串多重提問', ['連串', '多重問題', '一次問']], ['同理心', ['同理', '共情', '感同身受']], ['傾聽／不打斷', ['傾聽', '打斷', '插話']], ['沉默／停頓', ['沉默', '停頓']],
+    ['眼神接觸', ['眼神']], ['肢體語言／語氣', ['肢體', '語氣', '表情', '語調', '語速']], ['摘要病史', ['摘要', '總結', '整理']], ['確認正確性', ['確認', '核對']], ['假設導向／鑑別診斷', ['假設', '鑑別', '邏輯']],
+    ['生活與心理社會脈絡', ['失業', '工作', '生活', '心理', '社會', '脈絡', '家庭']], ['病人的擔心／看法', ['擔心', '擔憂', '看法', '想法', '期待']], ['電腦／電子病歷使用', ['電腦', '打字', '螢幕', '電子病歷', 'EHR', 'ehr']],
+    ['醫學術語', ['術語', '專有名詞', '太專業']], ['資訊過多', ['資訊過多', '資訊量', '太多資訊', '過載', '一次講太多']], ['回覆示教', ['回覆示教', 'teach-back', 'teach back', '複述']],
+    ['衛教資料／書面', ['衛教', '書面', '單張']], ['藥物說明', ['藥物', '劑量', '副作用', '服用']], ['追蹤安排', ['追蹤', '回診']], ['共享決策', ['共享決策', '選項', '偏好']], ['執行障礙與信心', ['障礙', '信心', '困難', '做得到']]];
+  var openSum = {}, noteHint = {};
+  function lvOfText(t) { t = String(t || ''); return /間接/.test(t) ? 3 : /直接/.test(t) ? 2 : /無監督|獨立/.test(t) ? 4 : /觀察/.test(t) ? 1 : 0; }
+  function sumHtml(x, ri, id) {
+    var fm = (x.forms || []).filter(function (f) { return f.d; });
+    if (!fm.length) return '';
+    var obs = fm.filter(function (f) { return f.role !== 'SR'; }), sr = fm.filter(function (f) { return f.role === 'SR'; });
+    var exp = lvOfText(((F && F.expert) || {})[ri === 0 ? 'A' : 'B']);
+    var cnt = [0, 0, 0, 0, 0]; obs.forEach(function (f) { var v = +f.lvl5; if (v >= 1 && v <= 5) cnt[v - 1]++; });
+    var hi = 0, lo = 0, eq = 0; obs.forEach(function (f) { var v = +f.lvl5; if (!v || !exp) return; if (v > exp) hi++; else if (v < exp) lo++; else eq++; });
+    var kw = KW.map(function (k) {
+      var g = 0, b = 0;
+      obs.forEach(function (f) {
+        var has = function (t) { t = String(t || '').toLowerCase(); return k[1].some(function (w) { return t.indexOf(w.toLowerCase()) >= 0; }); };
+        if (has(f.d.q1g)) g++;
+        if (has(f.d.q1b) || has(f.d.q2)) b++;
+      });
+      return { n: k[0], g: g, b: b, t: Math.max(g, b) };
+    }).filter(function (k) { return k.g + k.b >= 2; }).sort(function (a, b) { return (b.g + b.b) - (a.g + a.b); });
+    var L5 = ['見習', '直接督導', '間接督導', '獨立執行', '指導他人'], L4 = { 1: '只能觀察', 2: '直接監督', 3: '間接監督', 4: '無監督' };
+    var line = function (l, t) { return t ? '<div><span class="l">' + l + '</span>' + esc(t) + '</div>' : ''; };
+    return '<details class="sum" data-sum="' + id + '"' + (openSum[id] ? ' open' : '') + '><summary>全組彙整（' + fm.length + ' 份）</summary><div class="sumb">' +
+      '<h5>督導層級：全組 vs 專家' + (exp ? '（專家建議：' + L5[exp - 1] + '，紅框）' : '') + '</h5><div class="lvcmp">' +
+      cnt.map(function (c, i) { return '<span class="' + (exp === i + 1 ? 'e' : '') + '">' + (i + 1) + ' ' + L5[i] + '<br><b>' + c + '</b> 人</span>'; }).join('') + '</div>' +
+      (exp ? '<div class="wh" style="margin-top:4px">與專家相同 ' + eq + ' 人・偏高 ' + hi + ' 人・偏低 ' + lo + ' 人</div>' : '') +
+      '<h5>重複出現的觀察（2 人以上提到；綠＝做得好、紅＝需改進）</h5>' +
+      (kw.length ? kw.map(function (k) { return (k.g ? '<span class="kw g">' + esc(k.n) + ' ' + k.g + '</span>' : '') + (k.b ? '<span class="kw b">' + esc(k.n) + ' ' + k.b + '</span>' : ''); }).join('') : '<span class="wh">目前還沒有 2 人以上共同提到的重點</span>') +
+      '<h5>全組並排</h5>' +
+      obs.map(function (f) { return '<div class="pp"><span class="nm">' + esc(f.name) + '</span><span class="rl">' + esc(f.role) + '</span>' + (f.status !== 'submitted' ? '<span class="rl">填寫中</span>' : '') +
+        line('良好', f.d.q1g) + line('不足', f.d.q1b) + line('優先', f.d.q2) + line('摘要', f.d.q3) + line('層級', L4[f.d.q4] || '') + '</div>'; }).join('') +
+      sr.map(function (f) { return '<div class="pp"><span class="nm">' + esc(f.name) + '</span><span class="rl" style="background:#b42318;color:#fff">SR</span>' +
+        line('感受', f.d.s1) + line('最有幫助', f.d.s2) + line('行動', f.d.s3) + '</div>'; }).join('') +
+      '<div class="wh" style="margin-top:6px">以上為系統依關鍵字統計與排列，不經過 AI，也不會傳到外部服務。</div></div></details>';
+  }
+  app.addEventListener('toggle', function (e) { var d = e.target; if (d.dataset && d.dataset.sum) openSum[d.dataset.sum] = d.open; }, true);
+  app.addEventListener('focusin', function (e) { var id = e.target.getAttribute && e.target.getAttribute('data-note'); if (id) e.target.classList.add('act'); });
+  app.addEventListener('focusout', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-note')) e.target.classList.remove('act'); });
   function busy() { var a = document.activeElement; return (a && a.tagName === 'TEXTAREA') || !!recKey; }
   function saveNote(id) {
     var p = id.split(':');
     clearTimeout(ntimer[id]);
+    var e0 = document.querySelector('[data-ns="' + id + '"]'); if (e0) e0.textContent = '正在儲存…';
     ntimer[id] = setTimeout(function () {
       rpc('wcp_osce_fac_note', { p_key: k, p_slot: +p[0], p_round: +p[1], p_note: notes[id] }).then(function (r) {
-        noteSaved[id] = r && r.ok ? '已儲存 ' + String(r.saved_at || '').slice(11, 16) : '⚠ 儲存失敗，稍後會再試';
+        noteSaved[id] = r && r.ok ? '✓ 已儲存 ' + String(r.saved_at || '').slice(11, 16) : '⚠ 儲存失敗，會自動重試；內容仍保留在畫面上';
         var e = document.querySelector('[data-ns="' + id + '"]'); if (e) e.textContent = noteSaved[id];
         if (!(r && r.ok)) saveNote(id);
-      }, function () { noteSaved[id] = '⚠ 離線，稍後會再試'; saveNote(id); });
+      }, function () { noteSaved[id] = navigator.onLine === false ? '離線：先保留在畫面上，連線後自動上傳' : '⚠ 儲存失敗（網路不穩），會自動重試；內容仍保留在畫面上'; var e2 = document.querySelector('[data-ns="' + id + '"]'); if (e2) e2.textContent = noteSaved[id]; setTimeout(function () { saveNote(id); }, 6000); });
     }, 1200);
   }
   app.addEventListener('input', function (e) { var id = e.target.getAttribute && e.target.getAttribute('data-note'); if (id) { notes[id] = e.target.value; saveNote(id); } });
@@ -116,7 +178,10 @@
   function mic(id) {
     if (recog) { var same = recKey === id; recog.stop(); if (same) return; }
     recKey = id; render();
-    var ns = function (m) { noteSaved[id] = m; var e = document.querySelector('[data-ns="' + id + '"]'); if (e) e.textContent = m; };
+    var ns = function (m) {
+      if (/^🎙/.test(m || '')) m = '🎙 正在聽寫：文字只會寫進「第 ' + (+id.split(':')[1] + 1) + ' 輪口說回饋」。說完請按紅色 ■';
+      noteHint[id] = m || ''; var e = document.querySelector('[data-nh="' + id + '"]'); if (e) e.textContent = noteHint[id];
+    };
     recog = window.WCPSpeech.start({
       base: (notes[id] || '').replace(/\s*$/, ''),
       onText: function (t) { notes[id] = t; var ta = document.querySelector('[data-note="' + id + '"]'); if (ta) ta.value = t; saveNote(id); },

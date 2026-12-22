@@ -34,7 +34,22 @@
   .mic { position:absolute; right:8px; top:8px; width:40px; height:40px; border-radius:50%; border:0; background:var(--brand-tint); font-size:20px; cursor:pointer; }
   .mic.on { background:#b42318; color:#fff; animation:pl 1s infinite; }
   @keyframes pl { 50% { box-shadow:0 0 0 8px rgba(180,35,24,.2); } }
-  .mh { margin-top:6px; font-size:14px; color:#86560a; background:#faefd9; border-radius:10px; padding:6px 10px; }
+  .mh { margin-top:6px; font-size:14px; color:#86560a; background:#faefd9; border-radius:10px; padding:8px 10px; white-space:pre-line; line-height:1.55; }
+  .mh.ac { color:var(--brand); background:var(--brand-tint); }
+  .card.act { border-color:var(--brand); box-shadow:0 0 0 2px var(--brand); }
+  .tag { display:none; font-size:12px; font-weight:700; background:var(--brand); color:#fff; border-radius:6px; padding:1px 7px; margin-left:6px; vertical-align:2px; }
+  .card.act .tag { display:inline-block; }
+  .ss { margin-top:6px; font-size:13px; border-radius:8px; padding:3px 8px; display:inline-block; }
+  .ss:empty { display:none; }
+  .ss.saving { color:var(--brand); background:var(--brand-tint); } .ss.ok { color:var(--ok); background:var(--ok-bg); }
+  .ss.off { color:var(--warn); background:var(--warn-bg); } .ss.bad { color:var(--bad); background:var(--bad-bg); }
+  .kbtip { background:var(--brand-tint); color:#1f3a52; border-radius:14px; padding:10px 12px; margin:10px 0 0; font-size:15px; line-height:1.55; }
+  .kbtip b { color:var(--brand); } .kbtip ol { margin:4px 0 0 20px; padding:0; }
+  .kbtip .x { float:right; border:0; background:none; color:var(--brand); font:inherit; font-size:14px; font-weight:700; text-decoration:underline; cursor:pointer; padding:0 0 0 8px; }
+  .kbmini { margin:10px 0 0; font-size:14px; color:var(--brand); }
+  .kbmini button { border:0; background:none; color:var(--brand); font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; padding:0; }
+  .pg { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); margin:10px 2px 0; }
+  .pg .b { flex:1; height:8px; border-radius:4px; background:var(--tint); overflow:hidden; } .pg .b i { display:block; height:100%; background:var(--brand); }
   .two { display:grid; grid-template-columns:1fr; gap:12px; }
   @media (min-width:620px) { .two { grid-template-columns:1fr 1fr; } }
   .opts { display:flex; flex-direction:column; gap:8px; }
@@ -83,12 +98,15 @@
   }
   var LV5 = [['1', '見習'], ['2', '直接督導'], ['3', '間接督導'], ['4', '獨立執行'], ['5', '指導他人']];
   var LV4 = ['只能作為觀察者，下次不允許他執行此技能', '可在直接監督下練習（監督者需在場，即時觀察）', '可在間接監督下練習（監督者數分鐘內可到場，需再確認病人或發現）', '可在無監督下練習（獨立執行，需要時再提供協助或回饋）'];
+  var LBL = {}, active = '', svKind = '', svText = '', tipHide = false;
+  try { tipHide = localStorage.getItem('osce:kbtip') === '1'; } catch (e) { /* 略過 */ }
   var FACE = { G: '😊', Y: '😐', R: '☹️', N: '—' };
 
   function field(id, label, hint, rows) {
-    return '<div class="card"><p class="q">' + label + '</p>' + (hint ? '<p class="hint">' + hint + '</p>' : '') +
+    LBL[id] = label.replace(/^\d+\.\s*/, '');
+    return '<div class="card" data-card="' + id + '"><p class="q">' + label + '<span class="tag">正在輸入</span></p>' + (hint ? '<p class="hint">' + hint + '</p>' : '') +
       '<div class="ta"><textarea data-f="' + id + '" rows="' + (rows || 4) + '"' + (locked() ? ' readonly' : '') + '>' + esc(data[id] || '') + '</textarea>' +
-      (locked() ? '' : '<button class="mic" data-mic="' + id + '" aria-label="用說的">🎤</button>') + '</div><div class="mh" data-mh="' + id + '" hidden></div></div>';
+      (locked() ? '' : '<button class="mic" data-mic="' + id + '" aria-label="用說的">🎤</button>') + '</div><div class="ss" data-ss="' + id + '"></div><div class="mh" data-mh="' + id + '" hidden></div></div>';
   }
   function locked() { return D && D.kind === 'obs' && D.released && D.status === 'submitted'; }
   function formObs() {
@@ -141,9 +159,10 @@
       '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + (t[0] === 'key' && d.released ? '<span class="dot" title="已公布"></span>' : '') + '</button>'; }).join('') + '</div></div>';
     var body = tab === 'pd' ? pdHtml() : tab === 'key' ? keyHtml() : tab === 'tips' ? tipsHtml()
       : (d.status === 'submitted' ? '<div class="card done">✓ 已送出 ' + esc(String(d.submitted_at || '').slice(11, 16)) + (locked() ? '（Answer Key 已公布，記錄表已鎖定）' : '') + '</div>' : '') +
-        (d.kind === 'sr' ? formSr() : formObs());
+        (locked() ? '' : kbTip() + progHtml()) + (d.kind === 'sr' ? formSr() : formObs());
     app.innerHTML = head + body;
-    bar();
+    if (active) markActive(active);
+    bar(); prog();
   }
   function bar() {
     var b = document.getElementById('bar'), m = document.getElementById('msg'), bt = document.getElementById('btns');
@@ -154,9 +173,27 @@
     m.textContent = navigator.onLine ? '每一次修改都會自動儲存' : '目前離線：內容先存在手機，連線後自動上傳';
     bt.innerHTML = '<button class="go" id="submit">送出</button>';
   }
+  function kbTip() {
+    if (tipHide) return '<p class="kbmini">🎤 建議用鍵盤上的麥克風說話　<button data-kb="show">怎麼用？</button></p>';
+    return '<div class="kbtip"><button class="x" data-kb="hide">知道了</button>🎤 建議用<b>鍵盤上的麥克風</b>說話，最穩定，也會自動加標點：' +
+      '<ol><li>點要填的文字框</li><li>按鍵盤上的麥克風（iPhone 在右下角；Android 在右上角或空白鍵旁）</li><li>說完按「完成」</li></ol>' +
+      '<span style="font-size:13px">文字框右上角的 🎤 是備用的網頁語音。所有內容都會自動儲存。</span></div>';
+  }
+  function needList() { return D.kind === 'sr' ? [['s1', '第 1 題'], ['s2', '第 2 題'], ['s3', '第 3 題']] : [['lvl5', '督導層級'], ['q1g', '表現良好'], ['q1b', '不足／錯誤'], ['q2', '第 2 題'], ['q3', '第 3 題'], ['q4', '第 4 題'], ['q5', '第 5 題']]; }
+  function progHtml() { return '<div class="pg" id="pg"></div>'; }
+  function prog() {
+    var e = document.getElementById('pg'); if (!e) return;
+    var n = needList(), done = n.length - missing().length;
+    e.innerHTML = '<span>已填 ' + done + ' / ' + n.length + ' 題</span><span class="b"><i style="width:' + Math.round(done / n.length * 100) + '%"></i></span>';
+  }
+  function markActive(id) {
+    active = id;
+    Array.prototype.forEach.call(document.querySelectorAll('.card.act'), function (c) { c.classList.remove('act'); });
+    var c = document.querySelector('[data-card="' + id + '"]'); if (c) c.classList.add('act');
+    paintSv();
+  }
   function missing() {
-    var need = D.kind === 'sr' ? [['s1', '第 1 題'], ['s2', '第 2 題'], ['s3', '第 3 題']] : [['lvl5', '督導層級'], ['q1g', '表現良好'], ['q1b', '不足／錯誤'], ['q2', '第 2 題'], ['q3', '第 3 題'], ['q4', '第 4 題'], ['q5', '第 5 題']];
-    return need.filter(function (x) { return !String(data[x[0]] || '').trim(); }).map(function (x) { return x[1]; });
+    return needList().filter(function (x) { return !String(data[x[0]] || '').trim(); }).map(function (x) { return x[1]; });
   }
   function keepLocal() { try { localStorage.setItem(LS, JSON.stringify({ data: data, ts: Date.now() })); } catch (e) { /* 略過 */ } }
   function save(submit) {
@@ -164,22 +201,33 @@
     saving = true; dirty = false;
     return rpc('wcp_osce_form_save', { p_key: K, p_slot: SL, p_round: RD, p_data: data, p_submit: !!submit }).then(function (r) {
       saving = false;
-      if (!r.ok) { if (r.code === 'LOCKED') load(); else setSv('⚠ ' + (r.message || '儲存失敗')); return r; }
-      D.status = r.status; D.submitted_at = r.submitted_at; lastSaved = String(r.saved_at || '').slice(11, 16); setSv('已儲存 ' + lastSaved);
+      if (!r.ok) { if (r.code === 'LOCKED') load(); else { setSv('⚠ 儲存失敗（' + (r.message || '請稍後') + '），會自動重試；內容仍保留在畫面上', 'bad'); keepLocal(); setTimeout(function () { save(false); }, 8000); } return r; }
+      D.status = r.status; D.submitted_at = r.submitted_at; lastSaved = String(r.saved_at || '').slice(11, 16); setSv('✓ 已儲存 ' + lastSaved, 'ok');
       try { localStorage.removeItem(LS); } catch (e) { /* 略過 */ }
       if (dirty) save(false);
       return r;
-    }, function () { saving = false; setSv('⚠ 離線，內容存在手機'); keepLocal(); setTimeout(function () { save(false); }, 8000); });
+    }, function () {
+      saving = false; keepLocal();
+      if (navigator.onLine === false) setSv('離線：先存在這支手機，連線後自動上傳', 'off');
+      else setSv('⚠ 儲存失敗（網路不穩），會自動重試；內容仍保留在畫面上', 'bad');
+      setTimeout(function () { save(false); }, 8000);
+    });
   }
-  function setSv(t) { var e = document.getElementById('sv'); if (e) e.textContent = t; }
-  function changed() { keepLocal(); setSv('儲存中…'); clearTimeout(timer); timer = setTimeout(function () { save(false); }, 1000); }
+  function setSv(t, kind) { svText = t; svKind = kind || ''; var e = document.getElementById('sv'); if (e) e.textContent = t.replace(/（.*）|，.*$|：.*$/g, ''); paintSv(); }
+  function paintSv() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ss]'), function (x) { x.textContent = ''; x.className = 'ss'; });
+    var e = active && document.querySelector('[data-ss="' + active + '"]'); if (e && svText) { e.textContent = svText; e.className = 'ss ' + svKind; }
+  }
+  function changed() { keepLocal(); prog(); setSv('正在儲存…', 'saving'); clearTimeout(timer); timer = setTimeout(function () { save(false); }, 1000); }
 
+  app.addEventListener('focusin', function (ev) { var f = ev.target.getAttribute && ev.target.getAttribute('data-f'); if (f) markActive(f); });
   app.addEventListener('input', function (ev) { var f = ev.target.getAttribute && ev.target.getAttribute('data-f'); if (f) { data[f] = ev.target.value; changed(); } });
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('button'); if (!t || t.disabled) return;
+    if (t.dataset.kb) { tipHide = t.dataset.kb === 'hide'; try { localStorage.setItem('osce:kbtip', tipHide ? '1' : '0'); } catch (e) { /* 略過 */ } render(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; stopMic(); render(); window.scrollTo(0, 0); return; }
-    if (t.dataset.lv5) { data.lvl5 = t.dataset.lv5; changed(); render(); return; }
-    if (t.dataset.q4) { data.q4 = t.dataset.q4; changed(); render(); return; }
+    if (t.dataset.lv5) { data.lvl5 = t.dataset.lv5; active = ''; render(); changed(); return; }
+    if (t.dataset.q4) { data.q4 = t.dataset.q4; active = ''; render(); changed(); return; }
     if (t.dataset.mic) { toggleMic(t.dataset.mic); return; }
     if (t.id === 'submit') {
       var miss = missing();
@@ -203,11 +251,14 @@
     if (recog && recTarget === id) { recog.stop(); return; }
     stopMic();
     var ta = document.querySelector('textarea[data-f="' + id + '"]'); if (!ta) return;
-    var b = micBtn(id); recTarget = id; if (b) { b.classList.add('on'); b.textContent = '■'; }
+    var b = micBtn(id); recTarget = id; markActive(id); if (b) { b.classList.add('on'); b.textContent = '■'; }
     recog = window.WCPSpeech.start({
       base: ta.value.replace(/\s*$/, ''),
       onText: function (t) { var x = document.querySelector('textarea[data-f="' + id + '"]'); if (x) x.value = t; data[id] = t; changed(); },
-      onStatus: function (m) { setHint(id, m); },
+      onStatus: function (m) {
+        if (/^🎙/.test(m)) m = '🎙 正在聽寫：文字只會寫進「' + (LBL[id] || '這一題') + '」。說完請按紅色 ■';
+        setHint(id, m); var h = document.querySelector('[data-mh="' + id + '"]'); if (h) h.classList.toggle('ac', /^🎙|^已轉成/.test(m || ''));
+      },
       onEnd: function () { var b2 = micBtn(id); if (b2) { b2.classList.remove('on'); b2.textContent = '🎤'; } recog = null; recTarget = null; }
     });
     if (!recog && b) { b.classList.remove('on'); b.textContent = '🎤'; recTarget = null; }

@@ -335,7 +335,35 @@
         o['個人督導層級(5級)'] = L5[d.lvl5] || ''; o['1 表現良好'] = d.q1g || ''; o['1 不足/錯誤'] = d.q1b || ''; o['2 優先回饋'] = d.q2 || ''; o['3 整體摘要'] = d.q3 || ''; o['4 督導層級(4級)'] = L4[d.q4] || ''; o['5 行動計畫'] = d.q5 || ''; return o; });
       var sr = rows.filter(function (x) { return x.kind === 'sr'; }).map(function (x) { var d = x.data || {}, o = base(x); o['1 接受回饋的感受'] = d.s1 || ''; o['2 最有幫助的回饋'] = d.s2 || ''; o['3 行動計畫'] = d.s3 || ''; return o; });
       var fac = rows.filter(function (x) { return x.kind === 'fac'; }).map(function (x) { return { '時段': x.slot, '輪次': x.round, '影片': x.video, '診間': x.room, 'Facilitator': (c.rooms[x.room] || {}).fac || '', '口說回饋': (x.data || {}).note || '' }; });
+      // 彙整（系統統計，不經過 AI）
+      var lvT = function (t) { t = String(t || ''); return /間接/.test(t) ? 3 : /直接/.test(t) ? 2 : /無監督|獨立/.test(t) ? 4 : /觀察/.test(t) ? 1 : 0; };
+      var fms = c.forms || {}, stOf = function (x) { return (c.rooms[x.room] || {}).station; };
+      var expOf = function (x) { var k = ((fms[stOf(x)] || {}).keys || {})[x.video] || {}; return lvT(((k.nar || [])[5] || {}).t); };
+      var grp = {};
+      rows.filter(function (x) { return x.kind === 'obs'; }).forEach(function (x) {
+        var k = stOf(x) + '|' + x.video, g = grp[k] || (grp[k] = { st: st[stOf(x)] || stOf(x), v: x.video, exp: expOf(x), n: 0, c5: [0, 0, 0, 0, 0], c4: [0, 0, 0, 0], eq: 0, hi: 0, lo: 0 });
+        var d = x.data || {}, v = +d.lvl5; g.n++;
+        if (v >= 1 && v <= 5) { g.c5[v - 1]++; if (g.exp) { if (v === g.exp) g.eq++; else if (v > g.exp) g.hi++; else g.lo++; } }
+        if (+d.q4 >= 1 && +d.q4 <= 4) g.c4[+d.q4 - 1]++;
+      });
+      var sum = Object.keys(grp).sort().map(function (k) { var g = grp[k], o = { '站別': g.st, '影片': g.v, '記錄表份數': g.n };
+        [1, 2, 3, 4, 5].forEach(function (i) { o[L5[i]] = g.c5[i - 1]; });
+        o['專家建議'] = L5[g.exp] || ''; o['與專家相同'] = g.eq; o['偏高'] = g.hi; o['偏低'] = g.lo;
+        var den = g.eq + g.hi + g.lo; o['一致率'] = den ? Math.round(g.eq / den * 100) + '%' : '';
+        [1, 2, 3, 4].forEach(function (i) { o['第4題 ' + L4[i]] = g.c4[i - 1]; }); return o; });
+      var per = {};
+      rows.filter(function (x) { return x.kind !== 'fac' && x.emp_id; }).forEach(function (x) {
+        var p = per[x.emp_id] || (per[x.emp_id] = { '員工代號': x.emp_id, '姓名': x.name, '單位': x.unit, '職類': x.job, '組別': x.group || '', '記錄表已送出': 0, 'SR 回饋單': '', '與專家相同': 0, '偏高': 0, '偏低': 0 });
+        if (x.kind === 'sr') { p['SR 回饋單'] = x.status === 'submitted' ? '已送出' : '草稿'; return; }
+        if (x.status === 'submitted') p['記錄表已送出']++;
+        var v = +(x.data || {}).lvl5, e2 = expOf(x);
+        p['第' + x.slot + '站第' + x.round + '輪 層級'] = L5[v] || '';
+        if (v && e2) { if (v === e2) p['與專家相同']++; else if (v > e2) p['偏高']++; else p['偏低']++; }
+      });
       var wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, X.utils.json_to_sheet(sum.length ? sum : [{ '': '（無資料）' }]), '彙整_督導層級');
+      var pl = Object.keys(per).map(function (k) { return per[k]; });
+      X.utils.book_append_sheet(wb, X.utils.json_to_sheet(pl.length ? pl : [{ '': '（無資料）' }]), '彙整_個人');
       [['觀察者記錄表', obs], ['SR回饋單', sr], ['Facilitator回饋', fac]].forEach(function (t) { X.utils.book_append_sheet(wb, X.utils.json_to_sheet(t[1].length ? t[1] : [{ '': '（無資料）' }]), t[0]); });
       X.writeFile(wb, '現場評量_' + cid + '.xlsx');
     }, window.showError);
