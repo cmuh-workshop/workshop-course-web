@@ -77,8 +77,10 @@ jobs:
             echo "== $n 個同時連線"
             seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" "$base/index.html" > /tmp/h1.txt
             seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" -X POST "$api/rest/v1/rpc/open_courses" -H "apikey: $key" -H "Content-Type: application/json" -d '{}' > /tmp/h2.txt
+            seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" -X POST "$api/rest/v1/rpc/wcp_test_courses" -H "apikey: $key" -H "Content-Type: application/json" -d '{}' > /tmp/h4.txt
+            seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{time_connect} %{time_appconnect} %{time_starttransfer}\n" -X POST "$api/rest/v1/rpc/open_courses" -H "apikey: $key" -H "Content-Type: application/json" -d '{}' | sort -n -k3 | awk '{c+=$1;a+=$2;s[NR]=$3} END{printf "  課程列表分段：連線 %.2fs、加密 %.2fs（平均）；回應中位 %.2fs\n", c/NR, a/NR, s[int(NR/2)]}'
             seq 1 $n | xargs -P $n -I{} curl -s -o /dev/null -w "%{http_code} %{time_total}\n" -X POST "$api/functions/v1/learner" -H "apikey: $key" -H "Authorization: Bearer $key" -H "Content-Type: application/json" -d '{"action":"me","token":"x"}' > /tmp/h3.txt
-            for f in h1:網頁 h2:課程列表 h3:學員函式; do
+            for f in h1:網頁 h2:課程列表 h4:輕量查詢 h3:學員函式; do
               sort -n -k2 /tmp/${f%%:*}.txt | awk -v name=${f#*:} '{a[NR]=$2; c[$1]++} END{s=""; for(k in c) s=s k "×" c[k] " "; printf "  %s：%s 中位 %.2fs、P95 %.2fs、最慢 %.2fs\n", name, s, a[int(NR*0.5)+0], a[int(NR*0.95)+0], a[NR]}'
             done
           done
