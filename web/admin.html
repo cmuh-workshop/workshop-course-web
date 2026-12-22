@@ -2720,7 +2720,7 @@ function progressCards(d) {
   // 每人：報名的單元都「達標＋問卷」才算完成
   var ppl = {};
   D.rows.forEach(function (r) {
-    var p = ppl[r.emp_id] || (ppl[r.emp_id] = { unit: r.unit || '（未填單位）', n: 0, ok: 0, sv: 0, done: 0 });
+    var p = ppl[r.emp_id] || (ppl[r.emp_id] = { unit: String(r.unit || '').trim().split(/\s+/)[0] || '（未填單位）', n: 0, ok: 0, sv: 0, done: 0 }); // 單位欄常帶職稱（「教學部 副管理師」），只取單位
     p.n++; if (r.qualified) p.ok++; if (r.survey_done) p.sv++; if (r.qualified && r.survey_done) p.done++;
   });
   var keys = Object.keys(ppl), N = keys.length;
