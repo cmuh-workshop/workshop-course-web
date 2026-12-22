@@ -250,9 +250,7 @@
     var g = I.cfg, st = I.stats || {}, Z = w.sched;
     var W = function (r) { return r ? (window.wcpWhen ? window.wcpWhen(r.at) : r.at) + (r.state === 'paused' ? '（已暫停）' : r.state === 'done' ? '（已寄出）' : '') : '未排入排程'; };
     var bad = Z.send[0] && Z.send[0].at && g.due_at && String(g.due_at).replace('T', ' ').slice(0, 16) <= String(Z.send[0].at).slice(0, 16);
-    var h = '<div class="pcw-strip"><b>出席確認信</b><span>寄出 ' + e(W(Z.send[0])) + '</span><span' + (bad ? ' style="color:#a33a3a;font-weight:700" title="回覆期限比寄出時間早"' : '') + '>回覆期限 ' + e(g.due_txt) + (bad ? '（比寄出早，請調整）' : '') + '</span>' +
-      '<span>已寄 ' + (st.sent || 0) + '・未寄 ' + (Number(st.unsent) || 0) + '</span><span class="sp"></span>' +
-      '<button class="btn sm" data-act="pcwGoSched">寄信與時間在通知排程 ›</button></div>';
+    var h = '';  // 12/22 一行摘要也拿掉：寄信與時間只在通知排程；這裡只留還沒處理的「無法出席」
     var pend = (I.no_list || []).filter(function (r) { return !r.kept; });
     if (pend.length) h += '<div class="card pcw"><div class="pcw-rep"><div class="pcw-reph"><b>回覆無法出席，還沒處理</b><span class="small muted">' + pend.length + ' 位</span></div><div class="pcw-list">' +
       pend.map(function (r) { return '<div class="pcw-row"><b>' + e(r.name) + '</b><span class="u">' + e(r.unit) + '</span><span class="t">' + e(r.at) + ' 回覆無法出席</span>' +
