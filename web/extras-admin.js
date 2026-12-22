@@ -71,6 +71,18 @@
     '.rd-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;background:#f6e9df;color:#7a3f1a;font-size:14px}.rd-f .sp{flex:1}',
     '.rd-live{font-size:12px;color:#27500a;margin-top:8px;font-weight:600}.rd-live.flash{animation:rg2f 1.6s ease}',
     '.rg2 td{padding-top:12px;padding-bottom:12px;vertical-align:middle}.rg2 tbody tr{height:68px}',
+    '.rg3 td{padding-top:7px;padding-bottom:7px}.rg3 tbody tr{height:auto}.rg3 th{white-space:nowrap}',
+    '.rg3 .uj{max-width:360px}.rg3 .uj b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rg3 .uj b i{font-style:normal;font-weight:400;color:#8a7f74;font-size:13px}',
+    '.rg3 .uj .em{display:block;font-size:12px;color:#8a7f74;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}.rg3 .uj .em em{color:#a33a3a;font-style:normal}',
+    '.rg3 .who span{margin-top:0}.rg3 th.w-st,.rg3 th.w-ml{width:1%}.rg3 th.w-pre{width:1%}.rg3 th.w-ac{width:1%}.rg3 .sr{position:absolute;left:-9999px}',
+    '.rg3 tr.rg2-grp td{padding:6px 14px;border-top:1px solid #e2d5c2}.rg3 tr.rg2-grp.doctor td{background:#f1f6fc}.rg3 tr.rg2-grp.medical td{background:#f2f8ee}',
+    '.rg3 tr.rg2-grp b{font-size:14px}.rg3 tr.rg2-grp .rg2-pzw{margin:-6px 0}.rg3 tr.rg2-grp .btn{min-height:30px;padding:2px 12px;font-size:13px}',
+    '.rg3-m{position:relative;display:inline-block}.rg3-m summary{list-style:none;cursor:pointer;width:34px;height:34px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#5e5750;line-height:1}',
+    '.rg3-m summary::-webkit-details-marker{display:none}.rg3-m summary:hover,.rg3-m[open] summary{background:#f2eee8}',
+    '.rg3-mm{position:absolute;right:0;top:38px;z-index:20;background:#fff;border:1px solid #ddd5cb;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:168px;display:flex;flex-direction:column}',
+    '.rg3-mm button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font-size:14px;color:#2e2a26;text-align:left}.rg3-mm button:hover,.rg3-mm button:focus-visible{background:#f2eee8}.rg3-mm button.x{color:#a33a3a}',
+    '.rg3-pq{all:unset;cursor:pointer;background:#faefd9;color:#86560a;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}.rg3-pq:hover{background:#f5e2bd}',
+    '@media(max-width:1280px){.rg3 .w-tm{display:none}}',
     '.rg2 .who b{display:block;font-size:15px;color:#201b16}.rg2 .who span{display:block;font-size:12px;color:#8a7f74;margin-top:2px}',
     '.rg2 .uj b{display:block;font-weight:500}.rg2 .uj span{display:block;font-size:12px;color:#8a7f74}',
     '.att-v2 .uj b{display:block;font-weight:500}.att-v2 .uj span{display:block;font-size:13px;color:#8a7f74}.att-v2 .att-grp th{background:#f2eee8;color:#7a3f1a;font-size:14px;text-align:left;padding:6px 10px}',
@@ -469,7 +481,9 @@
     // 有醫師／醫事分流名額的課：名單依職類分組，組內依報名先後排序並編號
     var quota = c.audience_rule && c.audience_rule.quota, byPool = !!quota;
     var poolOf = function (job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; };
-    var cols = 8 + (showUnit ? 1 : 0) + (showGroup ? 1 : 0) + (preOn ? 1 : 0);
+    var pq = window.wcpPrereq ? window.wcpPrereq(c) : null, pqOn = !!(pq && pq.on);
+    var pqNotN = pqOn && pq.checked ? all.filter(function (r) { return (r.status === 'registered' || r.status === 'pending') && !(pq.st[r.reg_id] && pq.st[r.reg_id].done); }).length : 0;
+    var cols = 7 + (showUnit ? 1 : 0) + (showGroup ? 1 : 0) + (preOn ? 1 : 0) + (pqOn ? 1 : 0);
     var grouped = function (list, row) {
       if (!byPool || S.regByPool === false) return list.map(function (r) { return row(r, 0); }).join('');
       var byTime = list.slice().sort(function (a, b) { return String(a.created_at) < String(b.created_at) ? -1 : String(a.created_at) > String(b.created_at) ? 1 : 0; });
@@ -494,36 +508,43 @@
         '<h2>報名名單</h2>' +
         '<div class="row">' + (n('pending') ? '<button class="btn sm primary" data-act="regApproveAll">核准全部待審核（' + n('pending') + '）</button>' : '') +
         '<button class="btn sm" data-act="regFill" title="依全院名冊補上空白的單位、職類；信箱改為院內信箱，個人信箱保留並存">從全院名冊補齊資料</button>' +
-        '<button class="btn sm" data-act="regImport">⇪ 匯入名單</button><button class="btn sm" data-act="regAdd">＋ 手動新增</button><button class="btn sm" data-act="regExport" title="匯出名單上目前看到的人">匯出 CSV' + (fs || S.regPre || S.regFlag || S.regQ ? '（目前 ' + rows.length + ' 筆）' : '') + '</button></div></div>' +
+        '<button class="btn sm" data-act="regImport">⇪ 匯入名單</button>' +
+        (pq ? '<button class="btn sm' + (pq.show ? ' on' : '') + '" data-act="pqOpen" aria-expanded="' + (pq.show ? 'true' : 'false') + '" title="上傳線上課程平台的完成名單，比對誰還沒完成">線上課程比對 ' + (pq.show ? '▴' : '▾') + '</button>' : '') +
+        '<button class="btn sm" data-act="regAdd">＋ 手動新增</button><button class="btn sm" data-act="regExport" title="匯出名單上目前看到的人">匯出 CSV' + (fs || S.regPre || S.regFlag || S.regQ ? '（目前 ' + rows.length + ' 筆）' : '') + '</button></div></div>' +
       '<div class="row"><input type="text" id="reg-q" placeholder="搜尋姓名、員工代號、單位" value="' + e(S.regQ || '') + '" style="max-width:280px">' +
         // 狀態篩選：會出席（出席確認）取代待審核；真的有人待審核時才出現待審核
         '<select id="reg-st" style="max-width:140px" aria-label="依狀態篩選"><option value="">全部狀態</option>' +
           (preOn ? '<option value="att_yes"' + (fs === 'registered' && S.regPre === 'yes' ? ' selected' : '') + '>會出席</option>' : '') +
+          (pqOn && pq.checked ? '<option value="flag_prereq"' + (S.regFlag === 'prereq' ? ' selected' : '') + '>' + e(pq.label) + '未完成</option>' : '') +
           Object.keys(window.REG_STATUS).filter(function (k) { return k !== 'pending' || n('pending') || fs === 'pending'; }).map(function (k) {
           return '<option value="' + k + '"' + (fs === k && !(k === 'registered' && S.regPre) ? ' selected' : '') + '>' + window.REG_STATUS[k] + '</option>'; }).join('') + '</select>' +
         '<span class="small muted">' + rows.length + ' 筆</span>' +
+        (pqNotN && S.regFlag !== 'prereq' ? '<button class="rg3-pq" data-act="rdFlag" data-v="prereq">⚠ ' + e(pq.label) + '未完成 ' + pqNotN + ' 位（點我篩選）</button>' : '') +
         (fs || S.regPre || S.regFlag ? '<button class="btn sm" data-act="regStQuick" data-v="">✕ 清除篩選，顯示全部</button>' : '') +
         (byPool ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpByPool"' + (S.regByPool !== false ? ' checked' : '') + '>依醫師／醫事分組（依報名先後）</label>' : '') +
         (!fs && n('cancelled') ? '<label class="small muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-act="wcpShowCx"' + (S.regShowCx ? ' checked' : '') + '>顯示已取消（' + n('cancelled') + '）</label>' : '') +
-        '</div>' + bar +
-      (rows.length ? '<div class="table-wrap"><table class="reg-table rg2"><thead><tr>' +
+        '</div>' + (window.wcpPrereqPanel ? window.wcpPrereqPanel(c, all) : '') + bar +
+      (rows.length ? '<div class="table-wrap"><table class="reg-table rg2 rg3"><thead><tr>' +
         '<th class="ck"><input type="checkbox" id="reg-all" aria-label="全選"' + (allOn ? ' checked' : '') + (pickable.length ? '' : ' disabled') + '></th>' +
-        '<th>姓名</th><th>單位・職類</th><th>信箱</th>' + (showUnit ? '<th>單元</th>' : '') + (showGroup ? '<th>組別</th>' : '') + '<th>報名狀態</th>' + (preOn ? '<th>出席確認</th>' : '') + '<th>通知信</th><th>報名時間</th><th></th></tr></thead><tbody>' +
+        '<th>姓名</th><th>單位・職類・信箱</th>' + (showUnit ? '<th>單元</th>' : '') + (showGroup ? '<th>組別</th>' : '') + '<th class="w-st">報名</th>' + (pqOn ? '<th class="w-st">' + e(pq.label) + '</th>' : '') + (preOn ? '<th class="w-pre">出席確認</th>' : '') + '<th class="w-ml">通知信</th><th class="w-tm">報名時間</th><th class="w-ac"><span class="sr">操作</span></th></tr></thead><tbody>' +
         grouped(rows, function (r, no) {
           var off = r.status === 'cancelled', stx = r.status === 'waitlisted' ? '候補 ' + r.waitlist_no : window.REG_STATUS[r.status] || r.status;
           var cls = off ? 'muted' : sel[r.reg_id] ? 'on' : failed(r) ? 'mfail' : '';
           return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' +
             '<td class="ck">' + (off ? '' : '<input type="checkbox" class="reg-ck" value="' + e(r.reg_id) + '" aria-label="勾選 ' + e(r.name) + '"' + (sel[r.reg_id] ? ' checked' : '') + '>') + '</td>' +
             '<td class="who nw"><b>' + (no ? '<i class="rg2-no" title="報名順序">' + no + '</i>' : '') + '<button type="button" class="rg2-nm" data-act="rhOpen" data-v="' + e(r.reg_id) + '" title="看這位學員的完整紀錄">' + e(r.name) + '</button></b><span>' + e(r.emp_id) + '</span></td>' +
-            '<td class="uj"><b>' + e(r.unit || '—') + '</b><span>' + e(String(r.job_category || '').replace(/（.*）$/, '')) + '</span></td>' +
-            '<td class="em">' + e(r.email) + window.staffTag(r) + (r.alt_email ? '<div class="small muted">個人：' + e(r.alt_email) + '</div>' : '') + '</td>' +
+            '<td class="uj"><b title="' + e(r.unit || '') + '">' + e(r.unit || '—') + '<i>・' + e(String(r.job_category || '').replace(/（.*）$/, '') || '未填職類') + '</i></b>' +
+              '<span class="em" title="' + e(r.email + (r.alt_email ? '\n個人：' + r.alt_email : '')) + '">' + (e(r.email) || '<em>沒有信箱</em>') + (r.alt_email ? '・個人信箱' : '') + '</span>' + window.staffTag(r) + '</td>' +
             (showUnit ? '<td class="nw">' + e(window.regUnits(r)) + '</td>' : '') + (showGroup ? '<td class="nw">' + e(r.group_no || '—') + '</td>' : '') +
-            '<td><span class="rs ' + e(r.status) + '">' + e(stx) + '</span></td>' + (preOn ? '<td class="nw">' + window.preCell(r) + '</td>' : '') +
+            '<td><span class="rs ' + e(r.status) + '">' + e(stx) + '</span></td>' + (pqOn ? '<td class="nw">' + window.wcpPrereqCell(pq, r) + '</td>' : '') + (preOn ? '<td class="nw">' + window.preCell(r) + '</td>' : '') +
             '<td>' + mailChips(r) + '</td>' +
-            '<td class="small muted nw" title="' + e(r.created_at) + '">' + e(String(r.created_at || '').slice(5, 16).replace('-', '/')) + '</td>' +
+            '<td class="small muted nw w-tm" title="' + e(r.created_at) + '">' + e(String(r.created_at || '').slice(5, 16).replace('-', '/')) + '</td>' +
             '<td class="acts">' + (r.status === 'pending' ? '<button class="btn sm primary" data-act="regApprove" data-id="' + e(r.reg_id) + '">核准</button> ' : '') +
-              '<button class="btn sm" data-act="regEdit" data-id="' + e(r.reg_id) + '">修改</button>' +
-              (!off ? '<button class="lnk-x" data-act="regCancel" data-id="' + e(r.reg_id) + '">取消</button>' : '<button class="lnk-x" data-act="rdDel" data-id="' + e(r.reg_id) + '" title="永久刪除這筆已取消的紀錄">刪除</button>') + '</td></tr>';
+              '<details class="rg3-m"><summary aria-label="' + e(r.name) + ' 的操作">⋯</summary><div class="rg3-mm">' +
+              '<button data-act="regEdit" data-id="' + e(r.reg_id) + '">修改資料</button>' +
+              '<button data-act="rhOpen" data-v="' + e(r.reg_id) + '">完整紀錄</button>' +
+              (!off ? '<button class="x" data-act="regCancel" data-id="' + e(r.reg_id) + '">取消報名…</button>' : '<button class="x" data-act="rdDel" data-id="' + e(r.reg_id) + '">永久刪除這筆紀錄…</button>') +
+              '</div></details></td></tr>';
         }) + '</tbody></table></div>' : '<div class="empty">' + (all.length ? '沒有符合的報名' : '還沒有人報名') + '</div>') + '</div>' +
       window.noticeCard(selRows);
   };
@@ -1920,6 +1941,7 @@
   window.addEventListener('change', function (ev) {
     var t = ev.target; if (!t || t.id !== 'reg-st') return;
     S.regFlag = '';
+    if (t.value === 'flag_prereq') { ev.stopImmediatePropagation(); S.regSt = ''; S.regPre = ''; S.regFlag = 'prereq'; window.renderCourse(); return; }
     if (t.value === 'att_yes') { ev.stopImmediatePropagation(); S.regSt = 'registered'; S.regPre = 'yes'; window.renderCourse(); return; }
     S.regPre = '';  // 其他選項交給原本的處理
   }, true);
@@ -1941,4 +1963,21 @@
     else { S.regFlag = S.regFlag === v ? '' : v; S.regSt = ''; S.regPre = ''; }
     var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y);
   }, true);
+})();
+// 名單每列的「⋯」選單：一次只開一個，點外面或選了項目就收起
+(function () {
+  document.addEventListener('click', function (ev) {
+    var m = ev.target.closest && ev.target.closest('.rg3-m');
+    Array.prototype.forEach.call(document.querySelectorAll('.rg3-m[open]'), function (d) { if (d !== m || ev.target.closest('.rg3-mm button')) d.removeAttribute('open'); });
+  });
+  // 表格外框會裁切，選單改用畫面座標定位
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target; if (!d.classList || !d.classList.contains('rg3-m') || !d.open) return;
+    var r = d.querySelector('summary').getBoundingClientRect(), mm = d.querySelector('.rg3-mm');
+    mm.style.position = 'fixed'; mm.style.right = 'auto'; mm.style.left = Math.max(8, r.right - 168) + 'px';
+    var below = window.innerHeight - r.bottom > 170;
+    mm.style.top = below ? (r.bottom + 4) + 'px' : 'auto'; mm.style.bottom = below ? 'auto' : (window.innerHeight - r.top + 4) + 'px';
+  }, true);
+  window.addEventListener('scroll', function () { Array.prototype.forEach.call(document.querySelectorAll('.rg3-m[open]'), function (d) { d.removeAttribute('open'); }); }, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') Array.prototype.forEach.call(document.querySelectorAll('.rg3-m[open]'), function (d) { d.removeAttribute('open'); }); });
 })();

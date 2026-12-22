@@ -1,4 +1,4 @@
-// 線上課程（先修）完成比對：放在「學員報名」分頁的出席確認面板下方（臨床教練工作坊 12/14）
+// 線上課程（先修）完成比對：12/22 起併入「報名名單」——工具列按鈕展開設定與上傳，名單多一欄「線上課程」
 // - 承辦人上傳線上課程平台匯出的完成名單（貼上 Excel 或選 CSV），在瀏覽器解析後只送「員工代號、姓名、是否完成」去比對
 // - 上傳的名單不留存；資料庫只記錄本課程報名者各自有沒有完成
 // - 完成期限後，可一鍵取消未完成的正取，由同職類候補依序遞補（共用取消確認框與 48 小時規則）
@@ -17,6 +17,23 @@
     (S.regs || []).forEach(function (r) { if ((r.status === 'registered' || r.status === 'pending') && !(st[r.reg_id] && st[r.reg_id].done)) out[r.reg_id] = 1; });
     return out;
   };
+  // 名單用：這門課有沒有開比對、每個人的狀態
+  window.wcpPrereq = function (c) {
+    if (!c || !c.course_id) return null;
+    if (P.cid !== c.course_id) { load(c.course_id); return null; }
+    var I = P.info; if (!I) return null;
+    var cfg = I.cfg || {}, st = {}; (I.items || []).forEach(function (x) { st[x.reg_id] = x; });
+    return { on: !!cfg.on, checked: !!I.checked_at, label: cfg.label || '線上課程', st: st, show: !!P.open };
+  };
+  window.wcpPrereqCell = function (q, r) {
+    if (r.status === 'cancelled') return '<span class="pq-c na">—</span>';
+    if (!q.checked) return '<span class="pq-c na">尚未比對</span>';
+    var x = q.st[r.reg_id];
+    if (x && x.done) return '<span class="pq-c ok">✓ 已完成</span>';
+    if (x && !x.matched_by) return '<span class="pq-c no">✗ 未完成</span><small class="pq-c-s">名單上沒有</small>';
+    return '<span class="pq-c no">✗ 未完成</span>';
+  };
+  window.wcpPrereqPanel = function (c, all) { return P.open ? panel(c, all) : ''; };
   function load(cid) {
     P.cid = cid; P.info = null; P.parsed = null; P.text = ''; P.err = '';
     A.rpc('admin_prereq_info', { p_course: cid }).then(function (r) { if (P.cid === cid) { P.info = r; window.renderCourse(); } }, function () { /* 舊版資料庫：不顯示 */ });
@@ -57,11 +74,7 @@
     var I = P.info; if (!I) return '';
     var cfg = I.cfg || {}, st = {};
     (I.items || []).forEach(function (x) { st[x.reg_id] = x; });
-    if (!cfg.on && !P.open) {
-      return '<div class="card pq pq-off"><div class="pq-h"><h2>線上課程完成比對</h2><span class="small muted">需要學員先完成線上課程時使用：上傳完成名單，找出還沒完成的正取</span>' +
-        '<span class="sp"></span><button class="btn sm" data-act="pqOpen">開啟</button></div></div>';
-    }
-    var folded = cfg.on && isFold(c.course_id);
+
     var regs = (all || []).filter(function (r) { return r.status === 'registered' || r.status === 'pending'; });
     var wl = (all || []).filter(function (r) { return r.status === 'waitlisted'; });
     var checked = !!I.checked_at;
@@ -69,14 +82,10 @@
     var doneN = regs.length - notDone.length, wlDone = wl.filter(function (r) { return st[r.reg_id] && st[r.reg_id].done; });
     var names = function (list) { return list.map(function (r) { return '<span class="pq-n">' + e(r.name) + (st[r.reg_id] && !st[r.reg_id].matched_by ? '<small>名單上沒有</small>' : '') + '</span>'; }).join(''); };
     var tag = '<span class="pq-tag' + (cfg.due_past ? ' past' : '') + '">' + (cfg.due ? '完成期限 ' + e(cfg.due_txt) + (cfg.due_past ? '（已過）' : '') : '尚未設定完成期限') + '</span>';
-    if (folded) {
-      return '<div class="card pq"><div class="pq-h"><h2>線上課程完成比對</h2>' + tag +
-        (checked ? '<span class="small">正取未完成 <b style="color:' + (notDone.length ? '#86560a' : '#2f6b3a') + '">' + notDone.length + '</b> 位</span>' : '<span class="small muted">還沒比對</span>') +
-        '<span class="sp"></span><button class="pcw-fb" data-act="pqFold" data-v="0" aria-expanded="false">展開 ▾</button></div></div>';
-    }
-    var h = '<div class="card pq"><div class="pq-h"><h2>線上課程完成比對</h2>' + tag + '<span class="sp"></span>' +
-      (cfg.on ? '<button class="btn sm ghost" data-act="pqOff">關閉比對</button><button class="pcw-fb" data-act="pqFold" data-v="1" aria-expanded="true">收起 ▴</button>'
-              : '<button class="pcw-fb" data-act="pqClose" aria-expanded="true">收起 ▴</button>') + '</div>';
+    var h = '<div class="pq pq-in"><div class="pq-h"><h3>線上課程完成比對</h3>' + tag +
+      (cfg.on ? '' : '<span class="small muted">需要學員先完成線上課程時使用：上傳完成名單，名單會多一欄「線上課程」</span>') + '<span class="sp"></span>' +
+      (cfg.on ? '<button class="btn sm ghost" data-act="pqOff">關閉比對</button>' : '') +
+      '<button class="pcw-fb" data-act="pqClose" aria-expanded="true">收起 ▴</button></div>';
     // 設定
     h += '<div class="pq-cfg"><label>線上課程名稱<input id="pq-label" maxlength="40" value="' + e(cfg.label || '線上課程') + '"></label>' +
       '<label>完成期限<input id="pq-due" type="datetime-local" value="' + e(cfg.due || '') + '"></label>' +
@@ -88,8 +97,7 @@
           '<p class="small muted">最近一次比對：' + e(I.checked_at) + '。之後報名的人要重新上傳名單才會比對到。</p>'
         : '<p class="small muted" style="margin:0">還沒有比對過。請從' + e(cfg.label || '線上課程') + '平台匯出完成名單，貼在下方或選擇 CSV 檔。</p>') + '</div>';
       if (checked && notDone.length) {
-        h += '<div class="pq-list"><b>正取未完成（' + notDone.length + '）</b>' + names(notDone) + '</div>' +
-          '<div class="row"><button class="btn sm' + (cfg.due_past ? ' danger' : '') + '" data-act="pqCancel"' + (cfg.due_past && !P.busy ? '' : ' disabled') + '>取消未完成的 ' + notDone.length + ' 位正取並遞補…</button>' +
+        h += '<div class="row"><button class="btn sm' + (cfg.due_past ? ' danger' : '') + '" data-act="pqCancel"' + (cfg.due_past && !P.busy ? '' : ' disabled') + '>取消未完成的 ' + notDone.length + ' 位正取並遞補…</button>' +
           '<span class="small muted">' + (cfg.due_past ? '會先列出要取消與會遞補的人，確認後才執行。建議先重新上傳最新名單再按。' : '完成期限過後才能使用，避免提早取消。') + '</span></div>';
       }
       // 上傳
@@ -113,15 +121,13 @@
   function foldKey(cid) { return 'wcp.pqFold.' + cid; }
   function isFold(cid) { try { return localStorage.getItem(foldKey(cid)) === '1'; } catch (er) { return !!P.fold; } }
   function setFold(cid, on) { try { localStorage.setItem(foldKey(cid), on ? '1' : '0'); } catch (er) { P.fold = on; } }
-  var pcw0 = window.pcwPanel;
-  window.pcwPanel = function (c, all) { return (pcw0 ? pcw0.apply(this, arguments) : '') + panel(c, all); };
 
   function cur() { return S.detail && S.detail.course; }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-act^="pq"]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act'), c = cur(); if (!c) return;
     ev.preventDefault(); ev.stopPropagation();
-    if (act === 'pqOpen') { P.open = true; window.renderCourse(); return; }
+    if (act === 'pqOpen') { P.open = !P.open; window.renderCourse(); return; }
     if (act === 'pqClose') { P.open = false; window.renderCourse(); return; }
     if (act === 'pqFold') { setFold(c.course_id, b.getAttribute('data-v') === '1'); window.renderCourse(); return; }
     if (act === 'pqSave' || act === 'pqOff') {
@@ -129,7 +135,7 @@
       var go = function () {
         P.busy = true; window.renderCourse();
         A.rpc('admin_prereq_cfg_set', { p_course: c.course_id, p: cfg }).then(function (r) {
-          P.busy = false; P.info = r; P.open = false; window.toast(cfg.on ? '已儲存線上課程比對設定' : '已關閉線上課程比對'); window.renderCourse();
+          P.busy = false; P.info = r; P.open = !!cfg.on; window.toast(cfg.on ? '已儲存線上課程比對設定' : '已關閉線上課程比對'); window.renderCourse();
         }, function (er) { P.busy = false; window.renderCourse(); window.showError(er); });
       };
       if (act === 'pqOff') window.wcpAsk({ title: '關閉線上課程比對？', body: '面板會收起，已比對的結果保留，之後重新開啟還看得到。不會取消任何人的報名。', ok: '確定關閉' }, go); else go();
@@ -166,7 +172,10 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '.pq{display:flex;flex-direction:column;gap:12px}.pq-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pq-h h2{margin:0}.pq-h .sp{flex:1}' +
+    '.pq{display:flex;flex-direction:column;gap:12px}.pq-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.pq-h h2,.pq-h h3{margin:0}.pq-h .sp{flex:1}' +
+    '.pq-in{background:#fbf6f1;border:1px solid #ead9c9;border-radius:16px;padding:14px 16px;margin:4px 0}' +
+    '.pq-c{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}.pq-c.ok{background:#e6efe3;color:#2f6b3a}.pq-c.no{background:#faefd9;color:#86560a}.pq-c.na{color:#8a7f74;font-weight:500;padding:0}' +
+    '.pq-c-s{display:block;font-size:11px;color:#a33a3a;margin-top:2px}' +
     '.pq-tag{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:#efe3d9;color:#a65a2a}.pq-tag.past{background:#fff6e0;color:#86560a}' +
     '.pq-cfg{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}.pq-cfg label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:700;color:#2e2a26}' +
     '.pq-cfg input{box-sizing:border-box;height:48px;min-width:240px;padding:0 14px;border:1.5px solid #cfc3b3;border-radius:12px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:#1e1b18}' +
