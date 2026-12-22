@@ -1,6 +1,4 @@
--- 唯讀：員工代號格式（只有筆數）
-select count(*) filter (where emp_id = '007651') exact, count(*) filter (where ltrim(emp_id, '0') = '7651') no_zero,
-       count(*) filter (where emp_id = '007651' and not coalesce(active, true)) inactive,
-       count(*) filter (where emp_id ~ '^0') lead_zero, count(*) filter (where emp_id ~ '^\d{6}$') six_digit, count(*) total
-  from public.staff;
-select count(*) lec_with_emp from public.lecturers where emp_id <> '';
+-- 唯讀：員工代號格式（只有樣式與筆數，不列代號）
+select regexp_replace(regexp_replace(emp_id, '[0-9]', '9', 'g'), '[A-Za-z]', 'A', 'g') pattern, count(*) n
+  from public.staff group by 1 order by 2 desc limit 12;
+select count(*) filter (where emp_id like '%7651') ends_7651 from public.staff;
