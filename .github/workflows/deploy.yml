@@ -19,8 +19,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    name: 自動測試（沒通過就不上線）
+    uses: ./.github/workflows/tests.yml
+
   database:
     name: 套用資料庫變更
+    needs: tests
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
