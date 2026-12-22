@@ -187,6 +187,13 @@ export async function prePreview(d: Deps, courseId: string, remind = false): Pro
   return render(data, links, {});
 }
 
+// 分組演練：自訂通知內文寫「【我的分組與動線連結】」，寄出時換成每位學員自己的連結（預覽與測試信用範例連結）
+const OSCE_TOKEN = '【我的分組與動線連結】';
+function osceFill(data: any, url: string) {
+  const f = (t: any) => typeof t === 'string' ? t.split(OSCE_TOKEN).join(url) : t;
+  if (data.notice) data.notice.body = f(data.notice.body);
+  if (data.edit && typeof data.edit === 'object' && data.edit.nbody !== undefined) data.edit = { ...data.edit, nbody: f(data.edit.nbody) };
+}
 // 寄信頁：依課程資料組一封信（預覽、測試信共用）。edit＝只用這一次的修改；noReg＝收件人沒有報名（不放查看報名按鈕）
 const COMPOSE_KINDS = ['invite', 'notice', 'reg_ok', 'reg_confirm', 'preconfirm', 'reminder', 'survey_nag', 'waitlist', 'promoted', 'cancelled', 'survey', 'postpone', 'thanks'];
 async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boolean; edit?: any; name?: string; noReg?: boolean }): Promise<{ data: MailData; links: any }> {
@@ -213,6 +220,7 @@ async function composeData(d: Deps, cid: string, kind: string, o: { remind?: boo
   if (kind === 'promoted' && c.pre?.on) links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   if (kind === 'preconfirm') links.preconfirm = d.env.site + 'preconfirm.html?cid=' + encodeURIComponent(cid);
   if (kind === 'postpone') links.ack = d.env.site + 'ack.html?test=1';
+  if (kind === 'notice') osceFill(data, d.env.site + 'osce.html?k=（每位學員自己的連結）');
   if (kind === 'thanks') links.lecturer = d.env.site + 'lecturer.html?cid=' + encodeURIComponent(cid);  // 預覽：實際信件帶每位講師自己的專屬連結  // 預覽與測試信：按下去只顯示說明，不記錄
   return { data: data as MailData, links };
 }
@@ -287,6 +295,10 @@ export async function compose(d: Deps, m: any): Promise<{ to: string; cc: string
     edit: m.extra?.edit && typeof m.extra.edit === 'object' ? m.extra.edit : null,
   };
   if (m.kind === 'notice' && !m.reg_id) (data as any).noReg = true;
+  if (m.kind === 'notice' && JSON.stringify([data.notice?.body, (data.edit as any)?.nbody]).includes(OSCE_TOKEN)) {
+    const key = m.reg_id ? String(await d.db('wcp_osce_link_key', [m.reg_id]) || '') : '';
+    osceFill(data, key ? d.env.site + 'osce.html?k=' + key : '（分組尚未公布，公布後可到學習專區查看）');
+  }
   if (m.kind === 'postpone') {
     (data as any).change = m.extra?.change_id ? await d.db('wcp_change_info', [Number(m.extra.change_id)]) : null;
     (data as any).waitlisted = m.status === 'waitlisted';

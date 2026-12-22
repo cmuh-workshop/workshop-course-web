@@ -17,6 +17,7 @@
 
   function load(cid) {
     Z.cid = cid;
+    A.rpc('admin_osce_swaps', { p_course: cid }).then(function (w) { if (Z.cid === cid) { Z.swaps = w || []; if (Z.d) paint(); } }, function () { /* 舊版資料庫 */ });
     return A.rpc('admin_osce_get', { p_course: cid }).then(function (d) { if (Z.cid === cid) { Z.d = d; paint(); } }, function (er) { if (Z.cid === cid) { Z.d = { error: (er && er.message) || '讀取失敗' }; paint(); } });
   }
   function cfg() { return Z.d && Z.d.cfg; }
@@ -148,7 +149,7 @@
     var cells = [[10, 10, 0], [30, 10, 1], [50, 10, 0], [20, 27, 1], [40, 27, 0], [60, 27, 0], [10, 44, 0], [30, 44, 1], [250, 160, 0], [270, 160, 1], [290, 160, 0], [260, 177, 1], [280, 177, 0], [240, 177, 0], [270, 194, 1], [290, 194, 0]];
     return '<svg class="hx" viewBox="0 0 300 210" preserveAspectRatio="none">' + cells.map(function (c) { return hx(c[0], c[1], 10, c[2]); }).join('') + '</svg>';
   }
-  function badges() {
+  function badges(only) {
     var c = cfg(), title = S.detail.course.title, st = c.stations || {};
     var people = (Z.d.people || []).filter(function (p) { return p.g; }).sort(function (a, b) { return a.g - b.g || a.p - b.p; });
     var byG = {}; people.forEach(function (p) { (byG[p.g] = byG[p.g] || []).push(p); });
@@ -198,12 +199,14 @@
       return '<div class="b bk"><div class="bh"><b>診間分場表</b><span>' + e(r) + '・' + e(stZh(r)) + '</span></div>' + blocks +
         '<div class="qr"><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + c.rooms[r].key) + '"><div><b>手機掃描</b><br>即時報到人數・目前第幾輪・學員角色</div></div></div>';
     };
-    var items = people.map(function (p) {
+    var list = only ? people.filter(function (p) { return only.indexOf(p.reg_id) >= 0; }) : people;
+    if (!list.length) { window.toast('沒有需要補印的識別證'); return; }
+    var items = list.map(function (p) {
       var g = (c.groups || []).filter(function (x) { return x.g === p.g; })[0] || { rooms: [] };
       return { f: front(p.name, p.unit, 'lp', '第 ' + p.g + ' 組　' + g.rooms.join(' → ')), b: backLearner(p) };
     });
     var ids = Object.keys(c.rooms).sort(function (a, b) { return c.rooms[a].ord - c.rooms[b].ord; });
-    items = items.concat(ids.map(function (r) { return { f: front(c.rooms[r].fac, '', 'fac', r + '　' + stZh(r)), b: backFac(r) }; }));
+    if (!only) items = items.concat(ids.map(function (r) { return { f: front(c.rooms[r].fac, '', 'fac', r + '　' + stZh(r)), b: backFac(r) }; }));
     // 每頁 4 張（2×2）：正面一頁、背面一頁（左右對調）
     var pages = '';
     for (var i = 0; i < items.length; i += 4) {
@@ -234,6 +237,8 @@
       '.qr{margin-top:auto;display:flex;gap:3mm;align-items:center;border-top:.3mm solid #ddd5cb;padding-top:1.5mm}.qr img{width:21mm;height:21mm}.qr div{font-size:8.5pt;color:#5e5750;line-height:1.5}.qr b{font-size:11pt;color:#1e1b18}' +
       '</style>' + pages);
     w.document.close(); setTimeout(function () { w.print(); }, 700);
+    // 記錄這次印了誰（組:號），之後有人被移動或遞補，就能只補印那幾張
+    A.rpc('admin_osce_badge_mark', { p_course: Z.cid, p_rows: list.map(function (p) { return { reg_id: p.reg_id, gp: p.g + ':' + p.p }; }) }).then(function () { load(Z.cid); }, function () { /* 記錄失敗不影響列印 */ });
   }
   function printSheet() {
     var w = window.open('', '_blank'); if (!w) { window.toast('請允許彈出視窗'); return; }
@@ -248,6 +253,55 @@
     var sel = Z.sel === p.reg_id;
     return '<button class="os-m' + (sel ? ' sel' : '') + '" data-act="osPick" data-v="' + e(p.reg_id) + '"' + (cfg().locked ? ' disabled' : '') + '>' +
       '<span class="os-p">' + (p.p || '–') + '</span><span class="os-n"><b>' + e(p.name) + '</b><small>' + e(dept(p.unit)) + '</small></span>' + (p.in ? '<span class="os-in" title="已報到">●</span>' : '') + '</button>';
+  }
+  // 識別證印過之後，組別或號碼有變的人（含新遞補的人）
+  function changed() {
+    var c = cfg(), b = (c && c.badges) || null; if (!b) return [];
+    return (Z.d.people || []).filter(function (p) { return p.g && b[p.reg_id] !== p.g + ':' + p.p; }).map(function (p) { return p.reg_id; });
+  }
+  // 空位與未分組提醒
+  function alerts() {
+    var c = cfg(); if (!c || !c.groups) return '';
+    var people = Z.d.people || [], gaps = [];
+    c.groups.forEach(function (g) {
+      var ps = people.filter(function (p) { return p.g === g.g; }).map(function (p) { return p.p; });
+      [1, 2, 3, 4].forEach(function (n) { if (ps.indexOf(n) < 0) gaps.push('第 ' + g.g + ' 組 ' + n + ' 號'); });
+    });
+    var un = people.filter(function (p) { return !p.g; }).length;
+    if (!gaps.length && !un) return '';
+    return '<div class="os-alert">⚠ ' + (gaps.length ? '空位：' + e(gaps.join('、')) + '。' : '') + (un ? '未分組 ' + un + ' 人' + (gaps.length ? '可遞補' : '') + '。' : '') +
+      (c.locked ? '要遞補請先按「解除確定」，點未分組的人，再點空位。' : '點未分組的人，再點空位就能遞補。') + '</div>';
+  }
+  // ---------- 當天缺席調整（系統建議、人工確認） ----------
+  function absentHtml() {
+    var c = cfg(), people = Z.d.people || [];
+    if (!c || !c.locked || !people.some(function (p) { return p.in; })) return '';  // 有人報到（上課當天）才出現
+    var sw = Z.swaps || [], rn = c.rounds || 2, out = [];
+    var findSw = function (g, sl, ri) { return sw.filter(function (x) { return x.g === g && x.slot === sl && x.round === ri; })[0]; };
+    (c.groups || []).forEach(function (g) {
+      var ms = people.filter(function (p) { return p.g === g.g; });
+      [0, 1].forEach(function (sl) {
+        for (var ri = 0; ri < rn; ri++) {
+          var s0 = findSw(g.g, sl, ri);
+          if (s0) {
+            var who = function (n) { return (ms.filter(function (m) { return m.p === n; })[0] || {}).name || n + ' 號'; };
+            out.push('<li>第 ' + g.g + ' 組・第 ' + (sl + 1) + ' 站第 ' + (ri + 1) + ' 輪：<b>' + e(who(s0.b)) + '</b> 代替 ' + e(who(s0.a)) + ' 擔任 ' + roleOf(s0.a, sl, ri) +
+              '<button class="btn sm ghost" data-act="osSwap" data-v="' + g.g + ':' + sl + ':' + ri + ':x">還原</button></li>');
+            continue;
+          }
+          ['SR', 'Supervisor'].forEach(function (ro) {
+            var holder = ms.filter(function (m) { return roleOf(m.p, sl, ri) === ro; })[0];
+            if (!holder || holder.in) return;
+            var cand = ms.filter(function (m) { return m.in && roleOf(m.p, sl, ri) === 'Observer'; })[0];
+            out.push('<li class="w">第 ' + g.g + ' 組・第 ' + (sl + 1) + ' 站第 ' + (ri + 1) + ' 輪：' + e(holder.name) + '（' + holder.p + ' 號，' + ro + '）未報到。' +
+              (cand ? '建議由 <b>' + e(cand.name) + '</b>（' + cand.p + ' 號，Observer）代替<button class="btn sm primary" data-act="osSwap" data-v="' + g.g + ':' + sl + ':' + ri + ':' + holder.p + ':' + cand.p + '">確認調整</button>'
+                : '組內沒有已報到的 Observer 可代替，請現場調整。') + '</li>');
+          });
+        }
+      });
+    });
+    if (!out.length) return '';
+    return '<div class="os-abs"><b>當天缺席調整</b><span class="os-sub">只改那一輪的角色，識別證不用重印；學員與 Facilitator 的畫面會自動更新</span><ul>' + out.join('') + '</ul></div>';
   }
   function html() {
     var wsTitle = /臨床教練工作坊/.test((S.detail && S.detail.course && S.detail.course.title) || '');
@@ -270,7 +324,8 @@
       (un.length ? '・<b class="w">未分組 ' + un.length + ' 人</b>' : '') + (c.locked ? '・學員與 Facilitator 已經看得到分組' : '・確定後學員與 Facilitator 才看得到') + '</div>';
     if (Z.ask === 'auto') head += '<div class="os-ask">重新自動分組會取代目前的分組（醫師、醫事分開，同一組盡量不同科別）。確定？<span class="sp"></span><button class="btn sm" data-act="osAsk" data-v="">取消</button><button class="btn sm primary" data-act="osAutoGo">重新分組</button></div>';
     head += '<div class="os-vw"><button class="' + (Z.view === 'cards' ? 'on' : '') + '" data-act="osView" data-v="cards">分組卡片（可調整）</button><button class="' + (Z.view === 'sheet' ? 'on' : '') + '" data-act="osView" data-v="sheet">分場表</button>' +
-      '<span class="sp"></span>' + (Z.view === 'sheet' ? '<button class="btn sm" data-act="osPrint">列印分場表</button>' : '') + '<button class="btn sm' + (c.locked ? '' : ' os-dim') + '" data-act="osBadge" title="' + (c.locked ? '' : '確定分組後才能列印') + '">列印識別證（含 QR）</button></div>';
+      '<span class="sp"></span>' + (Z.view === 'sheet' ? '<button class="btn sm" data-act="osPrint">列印分場表</button>' : '') + '<button class="btn sm' + (c.locked ? '' : ' os-dim') + '" data-act="osBadge" title="' + (c.locked ? '' : '確定分組後才能列印') + '">列印識別證（含 QR）</button>' +
+      (changed().length && c.badges ? '<button class="btn sm primary" data-act="osBadgeCh">只印變動的識別證（' + changed().length + '）</button>' : '') + '</div>' + alerts() + absentHtml();
     var fm = c.forms || {}, okS = function (st2) { var x = fm[st2] || {}; return (x.items || []).length && x.keys && x.keys.A && x.keys.B; };
     var stns = Object.keys(st);
     head += '<div class="os-sum" style="margin-top:6px">現場評量（觀察者記錄表・SR 回饋單・Answer Key）：' +
@@ -387,6 +442,14 @@
       badges(); return;
     }
     if (a === 'osPrint') { ev.preventDefault(); ev.stopPropagation(); printSheet(); return; }
+    if (a === 'osBadgeCh') { ev.preventDefault(); ev.stopPropagation(); badges(changed()); return; }
+    if (a === 'osSwap') {
+      ev.preventDefault(); ev.stopPropagation();
+      var q = v.split(':'), clear = q[3] === 'x';
+      A.rpc('admin_osce_swap_set', { p_course: Z.cid, p_g: +q[0], p_slot: +q[1], p_round: +q[2], p_a: clear ? null : +q[3], p_b: clear ? null : +q[4] })
+        .then(function () { window.toast(clear ? '已還原這一輪的角色' : '已調整這一輪的角色'); load(Z.cid); }, window.showError);
+      return;
+    }
     if (a === 'osExport') { ev.preventDefault(); ev.stopPropagation(); exportForms(); return; }
     if (['osOn', 'osAuto', 'osAutoGo', 'osAsk', 'osLock', 'osPick', 'osCfg', 'osSaveCfg', 'osQr', 'osQrAll'].indexOf(a) < 0) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -441,6 +504,9 @@
     '.os-gc{border:1px solid #ddd5cb;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px;background:#fff}.os-gc.doctor{border-top:4px solid #2b6a9b}.os-gc.medical{border-top:4px solid #2f6b3a}',
     '.os-gh{display:flex;justify-content:space-between;align-items:baseline}.os-gh b{font-size:16px}.os-gh small{color:#5e5750}',
     '.os-rooms{display:flex;align-items:center;gap:4px;margin:0 0 4px}.os-r{font-size:12px;font-weight:700;border-radius:8px;padding:1px 6px}.os-r.history{background:#e3eef8;color:#2b6a9b}.os-r.counseling{background:#ece6fa;color:#5b3fa8}.os-ar{color:#8a837b;font-size:12px}',
+    '.os-alert{margin:8px 0;padding:8px 12px;border-radius:10px;background:#f7e5e3;color:#a33a3a;font-size:14px;font-weight:600}',
+    '.os-abs{margin:8px 0;padding:10px 14px;border-radius:12px;background:#faefd9;color:#5a3d0a;font-size:14px}.os-abs b{color:#86560a}.os-abs .os-sub{margin-left:8px;font-size:12px;color:#86560a}',
+    '.os-abs ul{margin:6px 0 0;padding-left:18px}.os-abs li{margin:4px 0}.os-abs li .btn{margin-left:8px}',
     '.os-empty{border:1.5px dashed #c9bfb3!important;background:#fff!important}.os-empty b{color:#8a7f74}.os-empty.can{border-color:#a65a2a!important;background:#fbf6f1!important}',
     '.os-m{display:flex;align-items:center;gap:8px;border:1px solid #f2eee8;background:#faf8f5;border-radius:10px;padding:5px 8px;font:inherit;text-align:left;cursor:pointer}.os-m:hover:not(:disabled){border-color:#a65a2a}.os-m:disabled{cursor:default}',
     '.os-m.sel{border:2px solid #a65a2a;background:#f6e9df}.os-p{width:22px;height:22px;border-radius:50%;background:#2e2a26;color:#fff;display:inline-grid;place-items:center;font-size:12px;flex:none}',

@@ -4,7 +4,12 @@
   var W = '日一二三四五六';
   // 角色：一組 4 人。第一個時段：第 1 輪 1 號 SR、2 號 Supervisor；第 2 輪 3 號 SR、4 號 Supervisor。
   // 第二個時段角色互換：第 1 輪 1 號 Supervisor、2 號 SR；第 2 輪 3 號 Supervisor、4 號 SR。其餘為 Observer。
-  function roleOf(p, slot, round) {
+  // 當天缺席調整：某組某時段某輪 a 號與 b 號角色互換（OSCE.swaps 由頁面載入）；不帶組別時用原本的安排
+  function roleOf(p, slot, round, g) {
+    if (g != null) {
+      var w = (window.OSCE.swaps || []).filter(function (x) { return x.g === g && x.slot === slot && x.round === round; })[0];
+      if (w) p = p === w.a ? w.b : p === w.b ? w.a : p;
+    }
     var a = round === 0 ? [1, 2] : [3, 4];  // [SR, Supervisor]（第一時段）
     if (slot === 1) a = [a[1], a[0]];
     if (p === a[0]) return 'SR';
@@ -27,5 +32,5 @@
     return { date: iso.slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
   }
   var ROLE_TXT = { SR: 'SR（扮演住院醫師）', Supervisor: 'Supervisor（臨床教練）', Observer: 'Observer（觀察者）' };
-  window.OSCE = { roleOf: roleOf, mins: mins, hm: hm, rounds: rounds, md: md, nowTP: nowTP, ROLE_TXT: ROLE_TXT };
+  window.OSCE = { swaps: [], roleOf: roleOf, mins: mins, hm: hm, rounds: rounds, md: md, nowTP: nowTP, ROLE_TXT: ROLE_TXT };
 })();

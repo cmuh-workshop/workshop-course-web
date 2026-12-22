@@ -52,6 +52,9 @@
   .note textarea { flex:1; min-height:70px; font:inherit; font-size:15px; border:1.5px solid #b8ad9f; border-radius:10px; padding:8px; }
   .mic { width:42px; height:42px; border-radius:50%; border:0; background:#e8eef4; font-size:20px; cursor:pointer; flex:none; }
   .mic.on { background:#b42318; color:#fff; }
+  .ab { margin:8px 0 0; padding:8px 10px; border-radius:10px; background:#faefd9; color:#5a3d0a; font-size:14px; }
+  .ab.ok { background:#e6efe3; color:#2f6b3a; }
+  .sm2 { margin-left:8px; padding:4px 12px; font-size:13px; }
   .ns { font-size:13px; color:#86560a; white-space:pre-line; line-height:1.5; }
   .ns:empty { display:none; }
   .nh { margin-top:4px; background:#faefd9; border-radius:8px; padding:6px 8px; }
@@ -150,6 +153,31 @@
   app.addEventListener('toggle', function (e) { var d = e.target; if (d.dataset && d.dataset.sum) openSum[d.dataset.sum] = d.open; }, true);
   app.addEventListener('focusin', function (e) { var id = e.target.getAttribute && e.target.getAttribute('data-note'); if (id) e.target.classList.add('act'); });
   app.addEventListener('focusout', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-note')) e.target.classList.remove('act'); });
+  // ---------- 當天缺席：系統建議、Facilitator 確認（只改那一輪的角色） ----------
+  function absHtml(x, rs, today, now) {
+    if (!today || now.min < O.mins(rs[0].start) - 20) return '';
+    var out = [], ms = x.members;
+    rs.forEach(function (r, ri) {
+      if (now.min >= O.mins(r.end)) return;  // 已經結束的輪次不再提示
+      var w = (O.swaps || []).filter(function (s) { return s.g === x.g && s.slot === x.slot && s.round === ri; })[0];
+      var nm = function (p) { return (ms.filter(function (m) { return m.p === p; })[0] || {}).name || p + ' 號'; };
+      if (w) { out.push('<div class="ab ok">第 ' + (ri + 1) + ' 輪已調整：<b>' + esc(nm(w.b)) + '</b> 代替 ' + esc(nm(w.a)) + ' 擔任 ' + O.roleOf(w.a, x.slot, ri) + '<button class="btn ghost sm2" data-swap="' + x.g + ':' + x.slot + ':' + ri + ':x">還原</button></div>'); return; }
+      ['SR', 'Supervisor'].forEach(function (ro) {
+        var h = ms.filter(function (m) { return O.roleOf(m.p, x.slot, ri) === ro; })[0];
+        if (!h || h.in) return;
+        var cand = ms.filter(function (m) { return m.in && O.roleOf(m.p, x.slot, ri) === 'Observer'; })[0];
+        out.push('<div class="ab">⚠ 第 ' + (ri + 1) + ' 輪：' + esc(h.name) + '（' + ro + '）還沒報到。' +
+          (cand ? '建議由 <b>' + esc(cand.name) + '</b>（Observer）代替<button class="btn sm2" data-swap="' + x.g + ':' + x.slot + ':' + ri + ':' + h.p + ':' + cand.p + '">確認調整</button>' : '組內沒有已報到的 Observer，請現場調整或洽承辦人。') + '</div>');
+      });
+    });
+    return out.join('');
+  }
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-swap]'); if (!b) return;
+    var q = b.getAttribute('data-swap').split(':'), clear = q[3] === 'x'; b.disabled = true;
+    rpc('wcp_osce_swap_set', { p_key: k, p_g: +q[0], p_slot: +q[1], p_round: +q[2], p_a: clear ? null : +q[3], p_b: clear ? null : +q[4] })
+      .then(function (r) { if (r && r.ok === false) alert(r.message || '調整失敗'); load(); }, function () { b.disabled = false; alert('網路不穩，請再按一次'); });
+  });
   function busy() { var a = document.activeElement; return (a && a.tagName === 'TEXTAREA') || !!recKey; }
   function saveNote(id) {
     var p = id.split(':');
@@ -216,14 +244,17 @@
         '<table><thead><tr><th>學員</th>' + rs.map(function (r, ri) { return '<th class="' + (cur && ri === curRound ? 'cur' : '') + '">第 ' + (ri + 1) + ' 輪 ' + esc(r.start) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         mem.map(function (m) {
           return '<tr><td><span class="in' + (m.in ? ' y' : '') + '" title="' + (m.in ? '已報到' : '未報到') + '"></span>' + esc(m.name) + '<span class="unit">' + esc(m.unit) + '</span></td>' +
-            rs.map(function (r, ri) { var ro = O.roleOf(m.p, x.slot, ri); return '<td class="' + (cur && ri === curRound ? 'cur' : '') + '"><span class="r ' + ro + '">' + ro + '</span></td>'; }).join('') + '</tr>';
-        }).join('') + '</tbody></table>' + evHtml(x.slot, rs, cur, curRound) + '</div>';
+            rs.map(function (r, ri) { var ro = O.roleOf(m.p, x.slot, ri, x.g); return '<td class="' + (cur && ri === curRound ? 'cur' : '') + '"><span class="r ' + ro + '">' + ro + '</span></td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>' + absHtml(x, rs, today, now) + evHtml(x.slot, rs, cur, curRound) + '</div>';
     }).join('');
     app.innerHTML = head + '<div class="card">' + body + '<div class="leg">● 綠點＝已報到　SR：扮演住院醫師・Supervisor：扮演臨床教練，練習觀察與回饋・Observer：觀察並記錄</div>' +
       '<div class="upd">每 15 秒自動更新・最後更新 ' + esc(at) + '</div></div>';
   }
   if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請掃描診間的 QR code 開啟。</p></div>'; return; }
   function load() {
+    rpc('wcp_osce_swaps', { p_key: k }).then(function (w) { O.swaps = w || []; }, function () { /* 舊版 */ }).then(load2);
+  }
+  function load2() {
     rpc('wcp_osce_fac', { p_key: k }).then(function (d) {
       if (!d || d.ok === false) { app.innerHTML = '<div class="card"><h1>無法顯示</h1><p class="sub">' + esc((d && d.message) || '請稍後再試') + '</p></div>'; return; }
       D = d; at = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });

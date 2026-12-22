@@ -97,7 +97,7 @@
     var roleRows = function (si) {
       var rs = O.rounds(d.slots[si], rn);
       return '<div class="rr">' + rs.map(function (r, ri) {
-        var ro = O.roleOf(p, si, ri), st = FS[si + ':' + ri] || '';
+        var ro = O.roleOf(p, si, ri, d.g), st = FS[si + ':' + ri] || '';
         var lk = d.locked ? '<a class="fl' + (st === 'submitted' ? ' ok' : '') + '" href="form.html?k=' + encodeURIComponent(k) + '&s=' + si + '&r=' + ri + '">' +
           (st === 'submitted' ? '✓ ' : '') + (ro === 'SR' ? 'SR 回饋單' : '觀察者記錄表') + '・影片 ' + (ri === 0 ? 'A' : 'B') + ' ›</a>' : '';
         return '<span class="k">第 ' + (ri + 1) + ' 輪 ' + esc(r.start) + '</span><span><b class="' + ro + '">' + esc(O.ROLE_TXT[ro]) + '</b>' + lk + '</span>';
@@ -120,7 +120,7 @@
       var c = S[cur], nx = S[cur + 1];
       if (c.room) {
         var ri = -1; O.rounds(d.slots[c.slot], rn).forEach(function (r, i) { if (now.min >= O.mins(r.start)) ri = i; });
-        nowBox = '<div class="now"><small>現在</small><b>' + esc(c.room) + '・' + esc(stName(d, c.room)) + '</b>' + (ri >= 0 && p ? '<br>第 ' + (ri + 1) + ' 輪：你是 <b>' + esc(O.roleOf(p, c.slot, ri)) + '</b>' : '') + '</div>';
+        nowBox = '<div class="now"><small>現在</small><b>' + esc(c.room) + '・' + esc(stName(d, c.room)) + '</b>' + (ri >= 0 && p ? '<br>第 ' + (ri + 1) + ' 輪：你是 <b>' + esc(O.roleOf(p, c.slot, ri, d.g)) + '</b>' : '') + '</div>';
       } else nowBox = '<div class="now"><small>現在</small><b>' + esc(c.name) + '</b>' + (nx ? '<br><small>接下來 ' + esc(nx.time.split('-')[0]) + '：' + esc(nx.room ? nx.room + ' ' + stName(d, nx.room) : nx.name) + '</small>' : '') + '</div>';
     } else if (!today && !after && d.group && d.group.rooms) {
       nowBox = '<div class="now"><small>當天第一站</small><b>' + esc(d.slots[0].start) + ' ' + esc(d.group.rooms[0]) + '・' + esc(stName(d, d.group.rooms[0])) + '</b></div>';
@@ -141,7 +141,7 @@
     var mem = (d.members || []).slice().sort(function (a, b) { return a.p - b.p; });
     var tbl = '<table><thead><tr><th>組員</th>' + d.slots.map(function (s, si) { return O.rounds(s, rn).map(function (r, ri) { return '<th>' + (si + 1) + '-' + (ri + 1) + '<br>' + esc(r.start) + '</th>'; }).join(''); }).join('') + '</tr></thead><tbody>' +
       mem.map(function (m) {
-        return '<tr class="' + (m.me ? 'mine' : '') + '"><td>' + esc(m.name) + (m.me ? '（我）' : '') + '</td>' + d.slots.map(function (s, si) { return O.rounds(s, rn).map(function (r, ri) { return '<td>' + O.roleOf(m.p, si, ri) + '</td>'; }).join(''); }).join('') + '</tr>';
+        return '<tr class="' + (m.me ? 'mine' : '') + '"><td>' + esc(m.name) + (m.me ? '（我）' : '') + '</td>' + d.slots.map(function (s, si) { return O.rounds(s, rn).map(function (r, ri) { return '<td>' + O.roleOf(m.p, si, ri, d.g) + '</td>'; }).join(''); }).join('') + '</tr>';
       }).join('') + '</tbody></table>';
     app.innerHTML = head + '<div class="card"><h1 style="font-size:19px">我的動線</h1>' + path + '</div>' +
       '<div class="card"><h1 style="font-size:19px">第 ' + d.g + ' 組的角色輪換</h1>' + tbl +
@@ -159,6 +159,7 @@
   });
   if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請從報到後的畫面或「我的學習專區」開啟。</p></div>'; return; }
   function load() {
+    rpc('wcp_osce_swaps', { p_key: k }).then(function (w) { O.swaps = w || []; if (D) render(); }, function () { /* 舊版 */ });
     rpc('wcp_osce_view', { p_key: k }).then(function (d) {
       if (!d || d.ok === false) { app.innerHTML = '<div class="card"><h1>無法顯示</h1><p class="sub">' + esc((d && d.message) || '請稍後再試') + '</p></div>'; return; }
       D = d; render();

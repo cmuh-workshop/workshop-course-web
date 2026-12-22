@@ -330,6 +330,7 @@
       (!p ? '<div class="mp-pv-empty">預覽還沒載入<br><button class="btn sm" data-act="mpPvRetry" style="margin-top:10px">載入預覽</button></div>'
         : p.loading ? '<div class="mp-pv-empty">預覽載入中…' + (p.slow ? '<br><span class="mp-hint">已經等了 ' + Math.round((Date.now() - p.at) / 1000) + ' 秒，可能是網路或登入在更新</span><br><button class="btn sm" data-act="mpPvRetry" style="margin-top:10px">重新載入預覽</button>' : '') + '</div>' : p.err ? '<div class="mp-pv-empty"><div class="mp-err">預覽沒有載入：' + e(p.err) + '</div><button class="btn sm" data-act="mpPvRetry" style="margin-top:10px">重新載入預覽</button></div>'
         : '<iframe id="mp-frame" class="mp-frame" sandbox="allow-same-origin" title="信件預覽（可直接修改）" srcdoc="' + e(p.html) + '"></iframe>') +
+      (m.kind === 'notice' && m.mode !== 'recruit' ? '<div class="mp-hint"><button class="btn sm" data-act="mpOsceTpl">套用範本：我的分組與動線</button>　內文裡的「【我的分組與動線連結】」會換成每位學員自己的連結（分組確定後才有）。</div>' : '') +
       '<div class="mp-fields">' + fields + ((ed.fields || []).length < 6 ? '<button class="mp-addf" data-act="mpFAdd">＋ 新增欄位</button>' : '') + '</div>' +
       '<div class="mp-hint">日期、地點、時數從課程設定帶入；每位收件人的按鈕連結由系統產生。</div></div>';
   }
@@ -628,6 +629,9 @@
       case 'mpFX': m.edit.fields.splice(+v, 1); loadPv(); break;
       case 'mpFUp': { var f = m.edit.fields, j = +v; if (j > 0) { var t = f[j - 1]; f[j - 1] = f[j]; f[j] = t; } loadPv(); break; }
       case 'mpReset': m.edit = {}; loadPv(); break;
+      case 'mpOsceTpl':
+        m.edit = { subject: '我的分組與動線', nbody: '您好，臨床教練工作坊的分組已經確定。\n請點下面的連結（或上課當天掃識別證上的 QR code），查看您的組別、兩站診間、各輪角色與當日動線：\n【我的分組與動線連結】\n\n演練時請用這個頁面填寫觀察者記錄表；建議用手機鍵盤上的麥克風說話輸入。' };
+        loadPv(); break;
       case 'mpPvRetry': loadPv(); if (!m.aud) refresh(); break;
       case 'mpTest': sendTest(); break;
       case 'mpAsk': askOpen(); break;
