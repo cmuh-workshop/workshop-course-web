@@ -250,9 +250,12 @@
       '<span class="os-p">' + (p.p || '–') + '</span><span class="os-n"><b>' + e(p.name) + '</b><small>' + e(dept(p.unit)) + '</small></span>' + (p.in ? '<span class="os-in" title="已報到">●</span>' : '') + '</button>';
   }
   function html() {
-    if (!Z.d) return '<div class="card os" id="os-card">分組演練載入中…</div>';
+    var wsTitle = /臨床教練工作坊/.test((S.detail && S.detail.course && S.detail.course.title) || '');
+    if (!Z.d) return wsTitle ? '<div class="card os" id="os-card">分組演練載入中…</div>' : '';
     if (Z.d.error) return '<div class="card os" id="os-card"><div class="alert err">' + e(Z.d.error) + '</div></div>';
     var c = cfg();
+    // 12/22：還沒開啟時，只有課程名稱含「臨床教練工作坊」才出現開啟卡片；已開啟的課照常顯示
+    if (!c && !/臨床教練工作坊/.test((S.detail && S.detail.course && S.detail.course.title) || '')) return '';
     if (!c) return '<div class="card os os-off" id="os-card"><b>分組演練（OSCE）</b><span class="muted">需要把學員分組、輪站演練時使用（例：臨床教練工作坊）。</span><span class="sp"></span>' +
       '<button class="btn sm" data-act="osOn">用臨床教練工作坊格式開啟</button></div>';
     var people = Z.d.people || [], st = (c.stations || {});
