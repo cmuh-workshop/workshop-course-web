@@ -63,11 +63,21 @@
       WCP_API.pub_osceMine().then(function (l) { OS = l || []; if (OS.length) render(); }, function () { OS = null; OS_WHO = ''; });
       return;
     }
-    var bb = app.querySelector('.brandbar'); if (!bb || app.querySelector('.my-osce') || !OS.length) return;
-    bb.insertAdjacentHTML('afterend', OS.map(function (x) {
+    if (!OS.length || app.querySelector('.my-osce, .my-osce-btn')) return;
+    // 12/22：放進該課程的「下一堂課」卡片按鈕列（和「查看當天課程」並排）；畫面上沒有這門課的卡片時才另外顯示一張
+    var bb = app.querySelector('.brandbar'), rest = [];
+    OS.forEach(function (x) {
       var c = (d.courses || []).filter(function (y) { return y.course_id === x.course_id; })[0] || {};
-      return '<a class="my-osce" href="osce.html?k=' + encodeURIComponent(x.key) + '"><b>🧭 ' + esc(c.title || '分組演練') + '：我的分組與動線</b><span>' +
-        (x.locked && x.g ? '第 ' + x.g + ' 組・兩個時段的診間與每一輪的角色 ›' : '分組尚未公布，公布後可在這裡查看 ›') + '</span></a>';
+      var href = 'osce.html?k=' + encodeURIComponent(x.key), txt = x.locked && x.g ? '第 ' + x.g + ' 組' : '分組尚未公布';
+      var day = c.reg_id && app.querySelector('.mx-acts [data-day="' + (window.CSS && CSS.escape ? CSS.escape(c.reg_id) : c.reg_id) + '"]');
+      if (day) {
+        day.parentNode.insertAdjacentHTML('beforeend', '<a class="mx-btn pri my-osce-btn" href="' + esc(href) + '">🧭 我的分組與動線（' + esc(txt) + '）</a>');
+        if (x.locked && x.g) day.classList.replace('pri', 'soft');
+      } else rest.push({ x: x, c: c, href: href });
+    });
+    if (bb && rest.length) bb.insertAdjacentHTML('afterend', rest.map(function (r) {
+      return '<a class="my-osce" href="' + esc(r.href) + '"><b>🧭 ' + esc(r.c.title || '分組演練') + '：我的分組與動線</b><span>' +
+        (r.x.locked && r.x.g ? '第 ' + r.x.g + ' 組・兩個時段的診間與每一輪的角色 ›' : '分組尚未公布，公布後可在這裡查看 ›') + '</span></a>';
     }).join(''));
   }
   app.addEventListener('click', function (ev) {
