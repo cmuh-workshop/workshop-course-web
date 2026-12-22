@@ -110,11 +110,17 @@
   }
   function row(r) {
     var md = MODE[r.mode] || ['', ''], done = r.state === 'done';
-    return '<tr class="' + (done ? 'z-past' : '') + '"><td><b>' + e(when(r.at)) + '</b><small>' + e(anchorTxt(r)) + '</small></td><td>' + task(r) + '</td><td>' + target(r) + '</td>' +
+    var m = r.mail || {}, isPre = m.kind === 'preconfirm', isRem = isPre && (m.segs || []).indexOf('att_none') >= 0;
+    var pc = isPre && window.pcwRow ? window.pcwRow() : null;
+    var warn = pc && pc.clash ? '<em class="z-clash">回覆期限比寄出時間早，請調整</em>' : '';
+    var pre = pc && !isRem && !done ? '<div class="z-pcb">' + pc.btns + '</div>' : '';
+    var more = pc && !isRem ? pc.extra : '';
+    return '<tr class="' + (done ? 'z-past' : '') + '"><td><b>' + e(when(r.at)) + '</b><small>' + e(anchorTxt(r)) + '</small>' + warn + '</td><td>' + task(r) + (pc && !isRem ? '<small>已寄 ' + pc.sent + '・未寄 ' + pc.unsent + '</small>' : '') + pre + '</td><td>' + target(r) + '</td>' +
       '<td><span class="z-chip ' + md[1] + '">' + md[0] + '</span></td><td>' + stateTxt(r) + '</td><td class="z-ops">' +
       (done ? '' : '<button class="btn sm" data-act="zEdit" data-v="' + r.sched_id + '">編輯</button>' +
         (r.state === 'paused' ? '<button class="btn sm" data-act="zResume" data-v="' + r.sched_id + '">恢復</button>' : r.state === 'active' ? '<button class="btn sm" data-act="zPause" data-v="' + r.sched_id + '">暫停</button>' : '') +
-        '<button class="btn sm z-del" data-act="zDel" data-v="' + r.sched_id + '" aria-label="刪除">刪除</button>') + '</td></tr>';
+        '<button class="btn sm z-del" data-act="zDel" data-v="' + r.sched_id + '" aria-label="刪除">刪除</button>') + '</td></tr>' +
+      (more ? '<tr class="z-more"><td colspan="6">' + more + '</td></tr>' : '');
   }
   function layer3(d) {
     var rows = d.rows.filter(function (r) { return r.mode !== 'rule'; }), g = [[], [], [], []];
@@ -137,7 +143,7 @@
           '<small>' + e(anchorTxt(r)) + '｜' + (r.rules || []).map(function (x) { return e(RULE_D[x]); }).join('；') + '</small></div>' +
           '<div class="z-ops">' + (r.state === 'done' ? '' : '<button class="btn sm" data-act="zEdit" data-v="' + r.sched_id + '">編輯</button><button class="btn sm z-del" data-act="zDel" data-v="' + r.sched_id + '">刪除</button>') + '</div></li>';
       }).join('') + '</ul>' : '<p class="z-sub">沒有設定規則：學員開課前都能自己取消，開課前 48 小時內不自動遞補。</p>') +
-      '<div class="z-row"><button class="btn sm" data-act="zAddRule">＋ 新增規則</button></div>' + (Z.form && Z.form.mode === 'rule' ? formHtml() : '') + '</section>';
+      '<div class="z-row"><button class="btn sm" data-act="zAddRule">＋ 新增規則</button>' + ((window.pcwRow && window.pcwRow()) ? '<span style="flex:1"></span>' + window.pcwRow().foot : '') + '</div>' + (Z.form && Z.form.mode === 'rule' ? formHtml() : '') + '</section>';
   }
   function tplHtml(d) {
     var cur = d.template, COLOR = { general: 'tb', workshop: 'ta', coach: 'tg' };
@@ -199,7 +205,7 @@
     var d = Z.data;
     if (!d || Z.loading && Z.cid !== (S.detail && S.detail.course.course_id)) return '<div class="card"><p class="muted">載入中…</p></div>';
     if (d.error) return '<div class="alert err">讀取排程失敗：' + e(d.error) + '</div>';
-    return '<div id="z-wrap">' + layer1(d) + layer2(d.rows) + layer3(d) + (window.pcwSchedCard ? window.pcwSchedCard() : '') + layer4(d) + tplHtml(d) + '</div>';
+    return '<div id="z-wrap">' + layer1(d) + layer2(d.rows) + layer3(d) + layer4(d) + tplHtml(d) + '</div>';
   }
   function paint() {
     if (S.view !== 'course' || !S.detail || S.tab !== 'sched') return;
@@ -412,6 +418,8 @@
     '.z-sub{font-size:15px;color:#5e5750;font-weight:400}',
     '.z-due{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid #ddd5cb;padding:10px 0;flex-wrap:wrap}.z-due:first-of-type{border-top:0}',
     '.z-due-t{display:flex;flex-direction:column;gap:2px}.z-due-t b{font-size:16px}.z-due-a{display:flex;gap:6px;flex-wrap:wrap}',
+    '.z-clash{display:block;font-style:normal;font-size:12px;font-weight:700;color:#a33a3a;margin-top:2px}.z-pcb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.z-pcb .btn{min-height:30px;padding:2px 12px;font-size:13px}',
+    '.z-tl tr.z-more td{background:#fbf6f1;padding:10px 12px}.z-pcl{font-size:13px;color:#5e5750}.z-pcl .lnk{all:unset;cursor:pointer;color:#7a3f1a;text-decoration:underline;font-size:13px}',
     '.z-tl{width:100%;border-collapse:collapse;font-size:15px}.z-tl th,.z-tl td{text-align:left;padding:8px 8px;border-bottom:1px solid #f2eee8;vertical-align:top}',
     '.z-tl thead th{font-size:14px;color:#5e5750;font-weight:600}.z-tl td small{display:block;color:#5e5750;font-size:13px}',
     '.z-ph th{background:#f2eee8;color:#7a3f1a;font-size:14px;padding:5px 8px}.z-past td{color:#8a837b}',
