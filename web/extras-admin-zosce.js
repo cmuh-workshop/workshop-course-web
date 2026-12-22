@@ -278,11 +278,17 @@
       ((fm.tips || []).length ? '・回饋問句 ✓' : '') +
       '　<button class="btn sm" data-act="osExport">匯出評量（Excel）</button></div>';
     if (Z.view === 'sheet') return '<div class="card os" id="os-card">' + head + sheetHtml() + '</div>';
-    var tip = c.locked ? '' : '<div class="os-tip">手動調整：點一位學員，再點另一位，兩人互換（組別與順序一起換）。組內順序決定角色：第一站 1 號先當 SR、2 號 Supervisor，第 2 輪換 3、4 號；第二站互換。</div>';
+    var tip = c.locked ? '' : '<div class="os-tip">手動調整：點一位學員，再點另一位，兩人互換（組別與順序一起換）；有人取消留下「空位」時，點未分組的人，再點空位就能遞補。組內順序決定角色：第一站 1 號先當 SR、2 號 Supervisor，第 2 輪換 3、4 號；第二站互換。</div>';
     var grid = '<div class="os-g">' + (c.groups || []).map(function (g) {
       var ms = (byG[g.g] || []).sort(function (a, b) { return (a.p || 9) - (b.p || 9); });
       var rr = (g.rooms || []).map(function (r) { var s2 = (c.rooms[r] || {}).station; return '<span class="os-r ' + e(s2) + '">' + e(r) + '</span>'; }).join('<span class="os-ar">→</span>');
-      return '<div class="os-gc ' + g.pool + '"><div class="os-gh"><b>第 ' + g.g + ' 組</b><small>' + POOL[g.pool] + '・' + ms.length + ' 人</small></div><div class="os-rooms">' + rr + '</div>' + ms.map(memberChip).join('') + '</div>';
+      // 空位（有人取消）：解除確定後可以點「未分組」的人，再點空位遞補
+      var has = {}; ms.forEach(function (m) { has[m.p] = 1; });
+      var slots = [1, 2, 3, 4].map(function (n) {
+        var m = ms.filter(function (x) { return x.p === n; })[0];
+        return m ? memberChip(m) : '<button class="os-m os-empty' + (Z.sel ? ' can' : '') + '" data-act="osPick" data-v="slot:' + g.g + ':' + n + '"' + (c.locked ? ' disabled' : '') + '><span class="os-p">' + n + '</span><span class="os-n"><b>空位</b><small>' + (c.locked ? '解除確定後可遞補' : Z.sel ? '點這裡放進來' : '先點未分組的人') + '</small></span></button>';
+      }).join('') + ms.filter(function (x) { return !(x.p >= 1 && x.p <= 4); }).map(memberChip).join('');
+      return '<div class="os-gc ' + g.pool + '"><div class="os-gh"><b>第 ' + g.g + ' 組</b><small>' + POOL[g.pool] + '・' + ms.length + ' 人</small></div><div class="os-rooms">' + rr + '</div>' + slots + '</div>';
     }).join('') + '</div>';
     var unBox = un.length ? '<div class="os-un"><b>未分組</b>' + un.map(memberChip).join('') + '</div>' : '';
     // 診間與 Facilitator、議程
@@ -395,6 +401,13 @@
         function () { A.rpc('admin_osce_lock', { p_course: Z.cid, p_lock: lock }).then(function () { window.toast(lock ? '已確定分組' : '已解除確定'); load(Z.cid); }, window.showError); });
       return;
     }
+    if (a === 'osPick' && /^slot:/.test(v)) {
+      if (!Z.sel) { window.toast('先點「未分組」或其他組的學員，再點這個空位'); return; }
+      var sp = v.split(':'), who = Z.d.people.filter(function (p) { return p.reg_id === Z.sel; })[0], gg = (cfg().groups || []).filter(function (x) { return String(x.g) === sp[1]; })[0];
+      if (who && gg && poolOf(who.job) && poolOf(who.job) !== gg.pool) window.toast('注意：' + who.name + ' 的職類和第 ' + sp[1] + ' 組不同（醫師／醫事）', 5000);
+      save([{ reg_id: who.reg_id, g: +sp[1], p: +sp[2] }], '已把 ' + who.name + ' 放到第 ' + sp[1] + ' 組 ' + sp[2] + ' 號');
+      return;
+    }
     if (a === 'osPick') {
       if (!Z.sel) { Z.sel = v; paint(); return; }
       if (Z.sel === v) { Z.sel = null; paint(); return; }
@@ -428,6 +441,7 @@
     '.os-gc{border:1px solid #ddd5cb;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px;background:#fff}.os-gc.doctor{border-top:4px solid #2b6a9b}.os-gc.medical{border-top:4px solid #2f6b3a}',
     '.os-gh{display:flex;justify-content:space-between;align-items:baseline}.os-gh b{font-size:16px}.os-gh small{color:#5e5750}',
     '.os-rooms{display:flex;align-items:center;gap:4px;margin:0 0 4px}.os-r{font-size:12px;font-weight:700;border-radius:8px;padding:1px 6px}.os-r.history{background:#e3eef8;color:#2b6a9b}.os-r.counseling{background:#ece6fa;color:#5b3fa8}.os-ar{color:#8a837b;font-size:12px}',
+    '.os-empty{border:1.5px dashed #c9bfb3!important;background:#fff!important}.os-empty b{color:#8a7f74}.os-empty.can{border-color:#a65a2a!important;background:#fbf6f1!important}',
     '.os-m{display:flex;align-items:center;gap:8px;border:1px solid #f2eee8;background:#faf8f5;border-radius:10px;padding:5px 8px;font:inherit;text-align:left;cursor:pointer}.os-m:hover:not(:disabled){border-color:#a65a2a}.os-m:disabled{cursor:default}',
     '.os-m.sel{border:2px solid #a65a2a;background:#f6e9df}.os-p{width:22px;height:22px;border-radius:50%;background:#2e2a26;color:#fff;display:inline-grid;place-items:center;font-size:12px;flex:none}',
     '.os-n{display:flex;flex-direction:column;line-height:1.3;flex:1;min-width:0}.os-n b{font-size:15px}.os-n small{font-size:12px;color:#5e5750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.os-in{color:#2f6b3a;font-size:12px}',
