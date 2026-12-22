@@ -1114,7 +1114,7 @@ function qHtml(q) {
   }
   if (q.type === 'scale') {
     return '<div class="q" data-q="' + esc(q.id) + '">' + head + '<div class="scale">' + radios(name, v, FIVE) +
-      '</div><div class="small muted">5 非常同意．4 同意．3 普通．2 不同意．1 非常不同意</div></div>';
+      '</div><div class="small muted">' + (q.labels === 'satisfaction' ? '5 非常滿意．4 滿意．3 普通．2 不滿意．1 非常不滿意' : '5 非常同意．4 同意．3 普通．2 不同意．1 非常不同意') + '</div></div>';
   }
   if (q.type === 'prepost') {
     var p = v || {};

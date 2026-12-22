@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=5eb6af29"></script><script src="legacy-admin-api.js?v=74c2b562"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=5eb6af29"></script><script src="legacy-admin-api.js?v=4c87bbe0"></script>
   <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1132,6 +1132,22 @@ function dtField(key, label, val) {
     '<input type="date" data-dt="' + key + '" data-part="d" value="' + esc(v.slice(0, 10)) + '" style="flex:1.4">' +
     '<span style="flex:1">' + timeSel('data-dt="' + key + '" data-part="t" aria-label="' + esc(label) + '時間"', v.slice(11, 16)) + '</span></div></div>';
 }
+// 課後問卷範本：沒指定時依課程類型預設（面授、線上＝師資培育課程課後問卷；工作坊＝系統預設範本）
+function svTplDefault(f) {
+  var t = f.course_type || (f.mode === 'online' ? 'online' : /工作坊/.test(f.title || '') ? 'workshop' : 'lecture');
+  var L = st.svTpls || [], def = L.filter(function (x) { return x.is_default; })[0];
+  return t === 'workshop' ? (def ? def.template_id : '') : (L.some(function (x) { return x.template_id === 'T2'; }) ? 'T2' : (def ? def.template_id : ''));
+}
+function svTplField(f) {
+  if (!st.svTpls) {
+    if (!st.svTplsLoading) { st.svTplsLoading = true; call('api_surveyTemplates', getToken()).then(function (r) { st.svTpls = r || []; st.svTplsLoading = false; if (st.form) renderForm(); }, function () { st.svTplsLoading = false; st.svTpls = []; }); }
+    return '<label class="f"><span>課後問卷範本</span><select disabled><option>載入中…</option></select></label>';
+  }
+  var cur = f.survey_template_id || svTplDefault(f);
+  return '<label class="f"><span>課後問卷範本</span><select data-c="survey_template_id">' + st.svTpls.map(function (x) {
+      return '<option value="' + esc(x.template_id) + '"' + (x.template_id === cur ? ' selected' : '') + '>' + esc(x.name) + '（' + x.count + ' 題）</option>'; }).join('') + '</select>' +
+    '<small class="muted">' + (f.survey_template_id ? '已指定' : '依課程類型自動帶入') + '；還沒有人填答的單元會換成這份題目，開放與截止時間請到「學員問卷」頁設定</small></label>';
+}
 function certItems(f) { return String(f.cert_item || '').split('、').map(function (x) { return x.trim(); }).filter(String); }
 function certTotal(f) { return Number(f.cert_hours) > 0 ? Number(f.cert_hours) : f.sessions.reduce(function (t, s) { return t + (Number(s.hours) || 0); }, 0); }
 function certCard(f) {
@@ -1157,7 +1173,7 @@ function certCard(f) {
       Object.keys(CERT).map(function (k) { return '<option value="' + k + '"' + (k === cat ? ' selected' : '') + '>' + esc(CERT[k].label) + '</option>'; }).join('') + '</select></label>' +
     '<label class="f"><span>認證時數</span><input type="number" min="0.5" step="0.5" data-c="cert_hours" value="' + esc(f.cert_hours) + '" placeholder="空白＝單元時數合計"' + (cat ? '' : ' disabled') + '></label>' +
     '<label class="f"><span>CFD 課程編號（選填）</span><input type="text" inputmode="numeric" data-c="elearning_course_no" value="' + esc(f.elearning_course_no || '') + '" placeholder="例：2232（CFD 課程中心網址最後的數字）"></label>' +
-    itemField +
+    itemField + svTplField(f) +
     '</div>' + (split ? '<p class="small" style="margin:0">時數平均分配：' + esc(split.map(function (x) { return x.item.replace('－', '｜') + ' ' + x.hours + ' 小時'; }).join('、')) + '</p>' : '') +
     '<p class="small muted" style="margin:0">報名頁會顯示成「' + esc(certPreview(f)) + '」</p></div>';
 }
@@ -1856,6 +1872,7 @@ function svCollect() {
   return st.svEdit.qs.map(function (q) {
     var o = { id: q.id, section: q.section, type: q.type, text: q.text, req: !!q.req };
     if (q.aspect) o.aspect = q.aspect;
+    if (q.labels) o.labels = q.labels; // 量表文字：satisfaction＝滿意度，空白＝同意度
     if (q.type === 'single') { o.opts = (q.opts || []).map(function (x) { return String(x).trim(); }).filter(Boolean); o.other = !!q.other; }
     return o;
   });
@@ -2859,14 +2876,14 @@ function openCourse(id) {
     .then(function (r) { st.detail = r[0]; st.lecDash = r[2] || []; if (!st.regs && st.regsPre && st.regsPre.id === id) st.regs = st.regsPre.rows; st.regsPre = null; render(); }, function (e) { showError(e); st.view = 'list'; loadList(); });
 }
 function emptyForm() {
-  return { host: '師培中心', elearning_course_no: '', title: '', description: '', mode: 'onsite', venue: '', online_url: '', organizer_email: '', capacity: '', waitlist_on: true,
+  return { host: '師培中心', elearning_course_no: '', survey_template_id: '', title: '', description: '', mode: 'onsite', venue: '', online_url: '', organizer_email: '', capacity: '', waitlist_on: true,
     reg_open_at: '', reg_close_at: '', preconfirm_on: false, presurvey_on: false, grouping_on: false, cert_on: true,
     cert_category: '', cert_item: '', cert_hours: '', course_type: '',
     sessions: [{ title: '', date: '', start_time: '', end_time: '', hours: '', lecturer_ids: [] }] };
 }
 function formFromDetail(d) {
   var c = d.course;
-  return { course_id: c.course_id, status: c.status, host: c.host || '師培中心', elearning_course_no: c.elearning_course_no || '', course_type: c.course_type || '', cert_category: c.cert_category || '', cert_item: c.cert_item || '', cert_hours: c.cert_hours === '' || c.cert_hours === undefined ? '' : c.cert_hours,
+  return { course_id: c.course_id, status: c.status, host: c.host || '師培中心', elearning_course_no: c.elearning_course_no || '', survey_template_id: c.survey_template_id || '', course_type: c.course_type || '', cert_category: c.cert_category || '', cert_item: c.cert_item || '', cert_hours: c.cert_hours === '' || c.cert_hours === undefined ? '' : c.cert_hours,
     title: c.title, description: c.description, mode: c.mode, venue: c.venue, online_url: c.online_url,
     organizer_email: c.organizer_email, capacity: c.capacity, waitlist_on: c.waitlist_on === true, reg_open_at: c.reg_open_at, reg_close_at: c.reg_close_at,
     preconfirm_on: c.preconfirm_on === true, presurvey_on: Array.isArray(c.presurvey_questions), presurvey_questions: c.presurvey_questions,
@@ -2878,7 +2895,7 @@ function formFromDetail(d) {
 }
 function formPayload() {
   var f = st.form;
-  return { course_id: f.course_id, host: f.host || '師培中心', elearning_course_no: String(f.elearning_course_no || '').trim(), title: f.title, description: f.description, mode: f.mode, venue: f.venue, online_url: f.online_url,
+  return { course_id: f.course_id, host: f.host || '師培中心', elearning_course_no: String(f.elearning_course_no || '').trim(), survey_template_id: f.survey_template_id || (st.svTpls ? svTplDefault(f) : undefined), title: f.title, description: f.description, mode: f.mode, venue: f.venue, online_url: f.online_url,
     organizer_email: f.organizer_email, capacity: f.capacity, waitlist_on: f.waitlist_on, reg_open_at: dtOut(f.reg_open_at), reg_close_at: dtOut(f.reg_close_at),
     preconfirm_on: f.preconfirm_on, presurvey_questions: f.presurvey_on ? presurveyPayload(f.presurvey_questions) : null, grouping_on: f.grouping_on,
     cert_template_id: f.cert_on ? (f.cert_template_id || 'default') : '', audience_rule: f.audience_rule,
@@ -3593,7 +3610,7 @@ app.addEventListener('change', function (ev) {
     f.cert_item = all.filter(function (x) { return cur.indexOf(x) >= 0; }).join('、'); renderForm(); return;
   }
   if (f && t.dataset.c === 'cert_category') { f.cert_category = t.value; f.cert_item = ''; renderForm(); return; }
-  if (f && (t.dataset.c === 'cert_item' || t.dataset.c === 'cert_hours' || t.dataset.k === 'hours')) { renderForm(); return; }
+  if (f && (t.dataset.c === 'cert_item' || t.dataset.c === 'cert_hours' || t.dataset.c === 'course_type' || t.dataset.c === 'mode' || t.dataset.c === 'survey_template_id' || t.dataset.k === 'hours')) { renderForm(); return; }
   if (t.dataset.c && t.type === 'checkbox') {
     f[t.dataset.c] = t.checked;
     if (t.dataset.c === 'presurvey_on') { if (t.checked && !f.presurvey_questions) f.presurvey_questions = []; renderForm(); }

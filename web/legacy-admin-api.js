@@ -505,6 +505,7 @@
     });
     return out;
   }
+  API.api_surveyTemplates = function () { return rpc('admin_survey_templates'); };
   API.api_hoursData = function (t, f) { return hoursData(f); };
   API.api_hoursRoster = function (t, f) {
     return hoursData(f).then(function (d) {
