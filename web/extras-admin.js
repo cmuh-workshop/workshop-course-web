@@ -603,9 +603,21 @@
     document.head.appendChild(st2);
   })();
   function lxUnitsOf(lid) { return (S.detail.sessions || []).filter(function (x) { return (x.lecturer_ids || []).indexOf(lid) >= 0; }).map(function (x) { return x.session_id; }); }
+  // 講師員工代號 → 從全院名冊帶出姓名、職稱、單位、信箱（只帶名冊有的欄位）
+  function lxEmpFill() {
+    var d = S.lecD, emp = String((d && d.emp_id) || '').trim().toUpperCase(); if (!d || !emp) return;
+    if (S.lxEmpLast === emp) return; S.lxEmpLast = emp;
+    window.WCP_ADMIN.rpc('admin_lg_staff_search', { p_q: emp }).then(function (r) {
+      var x = ((r && r.staff) || []).filter(function (s) { return String(s.emp_id).toUpperCase() === emp; })[0];
+      if (!x) { window.toast('名冊查無員工代號 ' + emp + '（院外講師請直接填寫資料）'); return; }
+      if (S.lecD !== d) return;
+      d.emp_id = x.emp_id; d.name = x.name || d.name; d.title = x.title || d.title; d.unit = x.unit || d.unit; d.email = x.email || d.email;
+      var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y); window.toast('已從名冊帶入 ' + x.name + ' 的資料，確認後按「儲存」');
+    }, function (er) { S.lxEmpLast = ''; window.showError(er); });
+  }
   function lxDraftFor(r) {
     var l = window.lecturerById(r.lecturer_id) || {};
-    var d = { lid: r.lecturer_id, name: l.name || r.name || '', title: l.title || r.title || '', unit: l.unit || '', email: l.email || r.email || '', bio: l.bio || '', units: lxUnitsOf(r.lecturer_id) };
+    var d = { lid: r.lecturer_id, emp_id: l.emp_id || '', name: l.name || r.name || '', title: l.title || r.title || '', unit: l.unit || '', email: l.email || r.email || '', bio: l.bio || '', units: lxUnitsOf(r.lecturer_id) };
     d.orig = JSON.stringify(d); return d;
   }
   function lxDirty(d) { var o = JSON.parse(d.orig); delete o.orig; var c = JSON.parse(JSON.stringify(d)); delete c.orig; return JSON.stringify(o) !== JSON.stringify(c); }
@@ -640,6 +652,8 @@
         var dirty = lxDirty(d), emailBad = d.email && !EMAIL_RE.test(d.email), removed = JSON.parse(d.orig).units.filter(function (x) { return d.units.indexOf(x) < 0; }).length;
         html += '<div class="lx-body">' +
           '<div class="lx-sec"><h4>基本資料</h4><div class="lx-grid">' +
+            '<label class="f"><span>員工代號（院內講師）</span><span class="row" style="gap:6px;flex-wrap:nowrap"><input data-lxf="emp_id" data-lxemp="1" value="' + e(d.emp_id) + '" placeholder="輸入後帶出姓名等資料" style="min-width:0">' +
+              '<button class="btn sm" data-act="lxEmp" type="button">帶入</button></span></label>' +
             '<label class="f"><span>姓名</span><input data-lxf="name" value="' + e(d.name) + '">' + (!d.name.trim() ? '<div class="lx-err">請填姓名</div>' : '') + '</label>' +
             '<label class="f"><span>職稱</span><input data-lxf="title" value="' + e(d.title) + '"></label>' +
             '<label class="f"><span>單位</span><input data-lxf="unit" value="' + e(d.unit) + '"></label>' +
@@ -665,7 +679,7 @@
     });
     if (!rows.length) html += '<div class="empty">這門課還沒有講師</div>';
     var inCourse = {}; rows.forEach(function (r) { inCourse[r.lecturer_id] = 1; });
-    html += S.lecAdd ? '<div class="lx-add"><b>加入講師</b><div style="flex:1;min-width:260px;max-width:360px"><input id="lx-new" placeholder="輸入姓名（2 個字以上），從名冊挑選" autocomplete="off"></div>' +
+    html += S.lecAdd ? '<div class="lx-add"><b>加入講師</b><div style="flex:1;min-width:260px;max-width:360px"><input id="lx-new" placeholder="輸入姓名（2 個字以上）或員工代號，從名冊挑選" autocomplete="off"></div>' +
         '<span class="small muted">院內同仁自動帶入員代、職稱、單位、信箱；院外講師選「手動輸入」</span><button class="btn ghost" data-act="lxAdd">取消</button></div>'
       : '<button class="btn" data-act="lxAdd" style="align-self:flex-start">＋ 加入講師</button>';
     return html + '</div><p class="small muted" style="margin:0">講師專屬連結內含金鑰，請只寄給該講師本人。</p></div>';
@@ -694,6 +708,7 @@
   });
   app.addEventListener('change', function (ev) {
     var t = ev.target, sid = t.getAttribute && t.getAttribute('data-lxu');
+    if (t.getAttribute && t.getAttribute('data-lxemp') && S.lecD) { S.lecD.emp_id = t.value; S.lxEmpLast = ''; lxEmpFill(); return; }
     if (sid && S.lecD) {
       S.lecD.units = S.lecD.units.filter(function (x) { return x !== sid; }); if (t.checked) S.lecD.units.push(sid);
       var y = window.scrollY; window.renderCourse(); window.scrollTo(0, y); return;
@@ -726,17 +741,18 @@
       }, function (er) { el.disabled = false; window.showError(er); });
       return true;
     }
+    if (act === 'lxEmp') { S.lxEmpLast = ''; lxEmpFill(); return true; }
     if (act === 'lxSave') {
       var d = S.lecD; if (!d) return true;
       if (!lxDirty(d)) { window.toast('沒有修改'); return true; }
       if (!d.name.trim()) { window.toast('請填姓名'); return true; }
       if (d.email && !EMAIL_RE.test(d.email)) { window.toast('信箱格式不正確'); return true; }
-      var o = JSON.parse(d.orig), basic = ['name', 'title', 'unit', 'email', 'bio'].some(function (k) { return o[k] !== d[k]; });
+      var o = JSON.parse(d.orig), basic = ['emp_id', 'name', 'title', 'unit', 'email', 'bio'].some(function (k) { return o[k] !== d[k]; });
       var unitsChanged = JSON.stringify(o.units.slice().sort()) !== JSON.stringify(d.units.slice().sort());
       if (unitsChanged && !d.units.length && !window.confirm('要把 ' + d.name + ' 從本課程移除嗎？講師資料與已上傳的講義會保留。')) return true;
       S.lecBusy = true; window.renderCourse();
       var p = Promise.resolve();
-      if (basic) p = p.then(function () { return API.api_updateLecturer('', d.lid, { name: d.name.trim(), title: d.title.trim(), unit: d.unit.trim(), email: d.email.trim(), bio: d.bio }); });
+      if (basic) p = p.then(function () { return API.api_updateLecturer('', d.lid, { emp_id: String(d.emp_id || '').trim(), name: d.name.trim(), title: d.title.trim(), unit: d.unit.trim(), email: d.email.trim(), bio: d.bio }); });
       if (unitsChanged) p = p.then(function () { return API.api_lecUnits('', S.detail.course.course_id, d.lid, d.units); });
       p.then(function () {
         S.lecBusy = false; S.lecSaved = d.lid; window.toast(d.units.length ? '已儲存' : '已從本課程移除');
