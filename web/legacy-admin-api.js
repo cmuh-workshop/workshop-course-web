@@ -358,6 +358,7 @@
   API.api_changeGroup = function (t, regId, g) { return rpc('admin_lg_change_group', { p_reg: regId, p_group: str(g) }); };
   API.api_remindAbsent = function (t, s) { return rpc('admin_lg_remind_absent', { p_session: s }); };
   API.api_attendance = function (t, id) { return rpc('admin_lg_attendance', { p_course: id }); };
+  API.api_setOntime = function (t, s, m) { return rpc('admin_session_ontime', { p_session: s, p_min: m }); };
   API.api_setTimes = function (t, s, regId, i, o) { return rpc('admin_lg_set_times', { p_session: s, p_reg: regId, p_in: str(i), p_out: str(o) }); };
   API.api_setPresence = function (t, s, ids, on) { return rpc('admin_lg_set_presence', { p_session: s, p_regs: Array.isArray(ids) ? ids : [ids], p_present: !!on }); };
   API.api_exportAttendance = function (t, id) {

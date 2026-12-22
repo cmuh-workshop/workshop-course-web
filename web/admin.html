@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=c2f7501c"></script><script src="legacy-admin-api.js?v=ef0ee41c"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=c2f7501c"></script><script src="legacy-admin-api.js?v=0b950c3b"></script>
   <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1541,6 +1541,17 @@ function attJudge(c) {
   if (c.state === 'in') return '<span class="jd wait">… 待簽退</span>';
   return '<span class="muted">—</span>';
 }
+// 準時報到截止：開始後幾分鐘內簽到算準時（在場時間從表定開始算）；可逐單元調整，調整後系統重算該單元出席
+function ontimeHtml(s) {
+  var om = s.ontime_min === undefined || s.ontime_min === null || s.ontime_min === '' ? 20 : Number(s.ontime_min), st0 = minOf(s.start_time);
+  var cut = isNaN(st0) ? '' : ('0' + Math.floor((st0 + om) / 60)).slice(-2) + ':' + ('0' + (st0 + om) % 60).slice(-2);
+  if (st.ontimeEdit === s.session_id) {
+    return '<span class="small" style="display:inline-flex;gap:6px;align-items:center">準時報到：開始後 <input type="number" id="ontime-in" min="0" max="240" step="5" value="' + om + '" style="width:72px"> 分鐘內' +
+      '<button class="btn sm primary" data-act="ontimeSave" data-id="' + esc(s.session_id) + '">儲存並重算</button><button class="btn sm" data-act="ontimeCancel">取消</button></span>';
+  }
+  return '<span class="small muted">．準時報到：' + (cut ? esc(cut) + ' 前' : '') + '（開始後 ' + om + ' 分鐘內簽到，從表定開始時間算）</span>' +
+    '<button class="btn sm" data-act="ontimeEdit" data-id="' + esc(s.session_id) + '" title="調整準時報到截止">調整</button>';
+}
 function attTable(t, showGroup) {
   if (!t.rows.length) return '<div class="empty">還沒有正取學員</div>';
   var sid = st.attSid && t.sessions.some(function (s) { return s.session_id === st.attSid; }) ? st.attSid : t.sessions[0].session_id;
@@ -1560,7 +1571,7 @@ function attTable(t, showGroup) {
   var sum = '<div class="att-sum">' +
     '<span class="sm-chip st-in">已簽到 <b>' + n.in + '</b></span><span class="sm-chip st-out">已簽退 <b>' + n.out + '</b></span><span class="sm-chip st-absent">未簽到 <b>' + n.absent + '</b></span>' +
     '<span class="sm-chip jd-ok">✓ 達標 <b>' + n.ok + '</b></span><span class="sm-chip jd-no">△ 未達標 <b>' + n.not_ok + '</b></span>' +
-    '<span class="small muted">' + esc(s.date || '') + ' ' + esc(s.start_time || '') + '–' + esc(s.end_time || '') + (need ? '．達標＝在場 ≥ ' + need + ' 分鐘（表定 80%）' : '') + '</span></div>';
+    '<span class="small muted">' + esc(s.date || '') + ' ' + esc(s.start_time || '') + '–' + esc(s.end_time || '') + (need ? '．達標＝在場 ≥ ' + need + ' 分鐘（表定 80%）' : '') + '</span>' + ontimeHtml(s) + '</div>';
   // 有醫師／醫事分流名額的課：依職類分組（與學員報名名單相同）
   var quota = st.detail.course.audience_rule && st.detail.course.audience_rule.quota;
   var poolOf = function (job) { job = String(job || ''); return job === '醫師' ? 'doctor' : (job === '護理' || /^醫事職類/.test(job)) ? 'medical' : ''; };
@@ -1606,7 +1617,7 @@ function attPollStart() {
     var a = document.activeElement;
     if (a && a.closest && a.closest('.att-table') && a.tagName === 'SELECT') return; // 正在改組別
     call('api_attendance', getToken(), st.detail.course.course_id).then(function (r) {
-      if (st.tab !== 'attend' || st.attEdit) return;
+      if (st.tab !== 'attend' || st.attEdit || st.ontimeEdit) return;
       var y = window.scrollY; st.att = r; st.attAt = new Date(); renderCourse(); window.scrollTo(0, y);
     }, function () { /* 下次再試 */ });
   }, 15000);
@@ -3017,6 +3028,20 @@ app.addEventListener('click', function (ev) {
     case 'rmLecturer': f.sessions[i].lecturer_ids = f.sessions[i].lecturer_ids.filter(function (x) { return x !== el.dataset.id; }); if (st.editLecturer && st.editLecturer.id === el.dataset.id) st.editLecturer = null; renderForm(); break;
     case 'openAuthed': openAuthed(el.dataset.url); break;
     case 'attUnit': st.attSid = el.dataset.id; st.attEdit = null; renderCourse(); break;
+    case 'ontimeEdit': st.ontimeEdit = el.dataset.id; renderCourse(); break;
+    case 'ontimeCancel': st.ontimeEdit = null; renderCourse(); break;
+    case 'ontimeSave': (function () {
+      var v = Number((document.getElementById('ontime-in') || {}).value), y = window.scrollY;
+      if (!(v >= 0 && v <= 240)) { toast('請輸入 0～240 分鐘'); return; }
+      setBusy(true);
+      call('api_setOntime', getToken(), el.dataset.id, Math.round(v)).then(function (r) {
+        st.ontimeEdit = null;
+        return call('api_attendance', getToken(), st.detail.course.course_id).then(function (a) {
+          setBusy(false); st.att = a; st.attAt = new Date(); renderCourse(); window.scrollTo(0, y);
+          toast('已更新準時報到截止' + (r && r.recalc ? '，重新判定 ' + r.recalc + ' 位學員' : ''));
+        });
+      }, function (er) { setBusy(false); showError(er); });
+    })(); break;
     case 'attRefresh': call('api_attendance', getToken(), st.detail.course.course_id).then(function (r) { st.att = r; st.attAt = new Date(); renderCourse(); }, showError); break;
     case 'attEdit': st.attEdit = { sid: st.attSid, reg: el.dataset.id }; renderCourse(); var ai = document.getElementById('ae-in'); if (ai) ai.focus(); break;
     case 'attEditCancel': st.attEdit = null; renderCourse(); break;
