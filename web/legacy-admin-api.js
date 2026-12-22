@@ -505,6 +505,7 @@
     });
     return out;
   }
+  API.api_hoursData = function (t, f) { return hoursData(f); };
   API.api_hoursRoster = function (t, f) {
     return hoursData(f).then(function (d) {
       var lines = [ROSTER_HEAD.map(csvCell).join(',')].concat(rosterRows(d).map(function (r) { return r.map(csvCell).join(','); }));

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-192.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=5eb6af29"></script><script src="legacy-admin-api.js?v=3e238a41"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=5eb6af29"></script><script src="legacy-admin-api.js?v=74c2b562"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -575,6 +575,17 @@ td .small, td.small { font-size: 13px; }
 /* 總覽 */
 .ov2-title { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; } .ov2-title h2 { font-size: 26px; margin: 0; color: #5c4a3a; } .ov2-title > b { font-size: 18px; color: #c2410c; }
 .ov2s { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pg-wrap { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .pg-wrap { grid-template-columns: 1fr; } }
+.pg-row { display: grid; grid-template-columns: 170px 1fr 110px; gap: 12px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #f1efe8; padding: 10px 2px; cursor: pointer; font: inherit; color: inherit; }
+.pg-row:hover { background: #faf7f2; }
+.pg-l { display: flex; flex-direction: column; font-weight: 600; } .pg-l small { font-weight: 400; color: #7a6e62; font-size: 12px; }
+.pg-bar { height: 10px; border-radius: 6px; background: #eee6da; overflow: hidden; } .pg-bar i { display: block; height: 100%; background: #2f7d5b; border-radius: 6px; }
+.pg-n { text-align: right; font-size: 14px; } .pg-n b { font-size: 18px; }
+.pg-final { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; background: #eaf3de; color: #27500a; border-radius: 14px; padding: 12px 16px; }
+.pg-final span:first-child { display: flex; flex-direction: column; font-weight: 700; } .pg-final small { font-weight: 400; font-size: 12px; }
+.pg-final b { font-size: 22px; } .pg-pct { font-size: 22px; font-weight: 700; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; } .tbl th, .tbl td { padding: 7px 8px; border-bottom: 1px solid #f1efe8; text-align: left; } .tbl th { color: #7a6e62; font-weight: 600; font-size: 13px; }
 .ov2 { border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .ov2.todo, .ov2.calm { background: var(--mod-soft); } .ov2.calm .ov2-d { color: #3f3832; }
 .ov2-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; } .ov2-h .n { font-size: 17px; font-weight: 800; color: var(--mod-ink); } .ov2-h .h { font-size: 22px; font-weight: 800; color: var(--mod-ink); } .ov2-h .ok { font-size: 20px; font-weight: 700; color: #3b6d11; }

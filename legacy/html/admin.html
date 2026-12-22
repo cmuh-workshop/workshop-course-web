@@ -57,6 +57,7 @@ function certCard(f) {
     '<label class="f"><span>認證類別</span><select data-c="cert_category"><option value="">不認證</option>' +
       Object.keys(CERT).map(function (k) { return '<option value="' + k + '"' + (k === cat ? ' selected' : '') + '>' + esc(CERT[k].label) + '</option>'; }).join('') + '</select></label>' +
     '<label class="f"><span>認證時數</span><input type="number" min="0.5" step="0.5" data-c="cert_hours" value="' + esc(f.cert_hours) + '" placeholder="空白＝單元時數合計"' + (cat ? '' : ' disabled') + '></label>' +
+    '<label class="f"><span>CFD 課程編號（選填）</span><input type="text" inputmode="numeric" data-c="elearning_course_no" value="' + esc(f.elearning_course_no || '') + '" placeholder="例：2232（CFD 課程中心網址最後的數字）"></label>' +
     itemField +
     '</div>' + (split ? '<p class="small" style="margin:0">時數平均分配：' + esc(split.map(function (x) { return x.item.replace('－', '｜') + ' ' + x.hours + ' 小時'; }).join('、')) + '</p>' : '') +
     '<p class="small muted" style="margin:0">報名頁會顯示成「' + esc(certPreview(f)) + '」</p></div>';
@@ -1560,7 +1561,7 @@ function courseHead(d) {
   return '<div class="ch2"><div class="ch2-cal">' + deskCal(dated.length ? dated[0].date : '', true) +
       (dates.length > 1 ? '<div class="ch2-more" title="其他上課日">＋' + esc(dates.slice(1).join('、')) + '</div>' : '') + '</div>' +
     '<div class="ch2-main"><div class="ch2-t"><h1>' + esc(c.title) + '</h1>' + stChip(c.status) + '<span class="tb2-sp"></span><span class="ch2-id">' + esc((c.host || '師培中心') + '．') +
-      esc(TYPE_NAME[typeOf({ course_type: c.course_type, mode: c.mode, title: c.title })] || '') + '．' + esc(c.course_id) + '</span></div>' +
+      esc(TYPE_NAME[typeOf({ course_type: c.course_type, mode: c.mode, title: c.title })] || '') + '．' + esc(c.course_id) + (c.elearning_course_no ? '．CFD ' + esc(c.elearning_course_no) : '') + '</span></div>' +
       '<div class="ch2-f five">' +
         fact('f5', '講師', lec) +
         fact('f2', '時間', times.length ? esc(same ? times[0] : '依單元而定') : '—') +
@@ -1599,6 +1600,66 @@ function ovCalm(mod, title, msg, detail, actions, foot) {
   return '<section class="ov2 calm mod-' + mod + '"><div class="ov2-h"><span class="n">' + title + '</span><span class="ok">✓ ' + msg + '</span><span class="tb2-sp"></span><button class="ov2-go" data-tab="' + mod + '">前往 →</button></div>' +
     '<div class="ov2-d">' + detail + '</div>' + (actions ? '<div class="row">' + actions + '</div>' : '') + (foot ? '<div class="ov2-f">' + foot + '</div>' : '') + '</section>';
 }
+// 課程完成進度與單位完成率（資料：時數清冊同一份；完成＝出席達 80% 且課後問卷已填；只算正取）
+function progressCards(d) {
+  var c = d.course, today = todayYmd(), cid = c.course_id;
+  var started = d.sessions.some(function (x) { return x.date && x.date <= today; });
+  if (!started || c.is_test) return '';
+  var P = st.prog && st.prog.id === cid ? st.prog : null;
+  if (!P) {
+    st.prog = { id: cid, loading: true };
+    call('api_hoursData', getToken(), { course_id: cid }).then(function (r) {
+      if (st.prog && st.prog.id === cid) { st.prog = { id: cid, data: r }; if (st.view === 'course' && st.tab === 'overview') renderCourse(); }
+    }, function (e) { if (st.prog && st.prog.id === cid) { st.prog = { id: cid, err: e && e.message || '讀取失敗' }; if (st.tab === 'overview') renderCourse(); } });
+    P = st.prog;
+  }
+  if (P.loading) return '<section class="card"><p class="muted small" style="margin:0">完成進度統計中…</p></section>';
+  if (P.err) return '<section class="card"><p class="small" style="margin:0">完成進度讀取失敗：' + esc(P.err) + '</p></section>';
+  var D = P.data || { sessions: [], rows: [] };
+  var sById = {}; (d.sessions || []).forEach(function (x) { sById[x.session_id] = x; });
+  var pct = function (a, b) { return b ? Math.round(a / b * 1000) / 10 + '%' : '—'; };
+  // 每人：報名的單元都「達標＋問卷」才算完成
+  var ppl = {};
+  D.rows.forEach(function (r) {
+    var p = ppl[r.emp_id] || (ppl[r.emp_id] = { unit: r.unit || '（未填單位）', n: 0, ok: 0, sv: 0, done: 0 });
+    p.n++; if (r.qualified) p.ok++; if (r.survey_done) p.sv++; if (r.qualified && r.survey_done) p.done++;
+  });
+  var keys = Object.keys(ppl), N = keys.length;
+  if (!N) return '';
+  var ok = keys.filter(function (k) { return ppl[k].ok === ppl[k].n; }).length;
+  var sv = keys.filter(function (k) { return ppl[k].sv === ppl[k].n; }).length;
+  var done = keys.filter(function (k) { return ppl[k].done === ppl[k].n; }).length;
+  var needSv = keys.filter(function (k) { return ppl[k].ok === ppl[k].n && ppl[k].sv < ppl[k].n; }).length;
+  var notOk = N - ok;
+  var dues = (d.sessions || []).map(function (x) { return x.survey_due_at; }).filter(String).sort();
+  var due = dues.length ? dues[dues.length - 1] : '';
+  var rowsHtml = function (label, cond, a, b, act) {
+    return '<button class="pg-row" ' + act + '><span class="pg-l">' + label + '<small>' + cond + '</small></span><span class="pg-bar"><i style="width:' + (b ? Math.round(a / b * 100) : 0) + '%"></i></span><span class="pg-n"><b>' + a + '</b> / ' + b + ' 人</span></button>';
+  };
+  var lastDate = (d.sessions || []).map(function (x) { return x.date; }).filter(String).sort().pop() || '';
+  var card = '<section class="card stack pg-card"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="font-size:16px;margin:0">課程完成進度</h2>' +
+      '<span class="small muted">統計對象：正取 ' + N + ' 人' + (d.sessions.length > 1 ? '（多單元課程：報名的單元全部達成才算）' : '') + '</span></div>' +
+    rowsHtml('出席', '須出席・在場達表定 80%' + (lastDate ? '・' + esc(md(lastDate)) : ''), ok, N, 'data-act="ovGo" data-tab2="attend"') +
+    rowsHtml('課後問卷', '須填寫' + (due ? '・截止 ' + esc(String(due).slice(5, 10).replace('-', '/')) : ''), sv, N, 'data-act="ovGo" data-tab2="survey"') +
+    '<div class="pg-final"><span>最終完成（取得時數）<small>出席達標且問卷已填</small></span><b>' + done + ' 人</b><span class="pg-pct">' + pct(done, N) + '</span></div>' +
+    ((needSv || notOk) ? '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+      (needSv ? '<button class="btn sm primary" data-act="ovGo" data-tab2="survey">待補問卷 ' + needSv + ' 人：前往寄提醒</button>' : '') +
+      (notOk ? '<button class="btn sm" data-act="ovGo" data-tab2="attend">出席未達標或未到 ' + notOk + ' 人：查看名單</button>' : '') + '</div>' : '') +
+    '</section>';
+  // 單位完成率（依報名單位；科部歸併規則確定後改用歸併後的科部）
+  var U = {};
+  keys.forEach(function (k) { var p = ppl[k], u = U[p.unit] || (U[p.unit] = { n: 0, done: 0 }); u.n++; if (p.done === p.n) u.done++; });
+  var ul = Object.keys(U).sort(function (a, b) { return U[b].n - U[a].n || (a < b ? -1 : 1); });
+  st.progUnits = ul.map(function (u) { return [u, U[u].n, U[u].done, pct(U[u].done, U[u].n)]; });
+  var show = st.progAllUnits ? ul : ul.slice(0, 8);
+  var unit = N ? '<section class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="font-size:16px;margin:0">單位完成率</h2>' +
+      '<button class="btn sm" data-act="progUnitCsv">匯出 CSV</button></div>' +
+    '<table class="tbl"><thead><tr><th>單位</th><th style="text-align:right">報名</th><th style="text-align:right">完成</th><th style="text-align:right">完成率</th></tr></thead><tbody>' +
+    show.map(function (u) { return '<tr><td>' + esc(u) + '</td><td style="text-align:right">' + U[u].n + '</td><td style="text-align:right">' + U[u].done + '</td><td style="text-align:right">' + pct(U[u].done, U[u].n) + '</td></tr>'; }).join('') +
+    '</tbody></table>' + (ul.length > 8 ? '<button class="btn sm ghost" data-act="progUnits">' + (st.progAllUnits ? '收合' : '顯示全部 ' + ul.length + ' 個單位') + '</button>' : '') +
+    '<p class="small muted" style="margin:0">依學員報名時的單位統計；每科部歸併規則確定後，會改為依科部合併計算。</p></section>' : '';
+  return '<div class="pg-wrap">' + card + unit + '</div>';
+}
 function overviewBody(d) {
   var c = d.course, s = d.sessions, today = todayYmd(), todo = ovTodo(d), base = siteBase();
   var li = (st.courses || []).filter(function (x) { return x.course_id === c.course_id; })[0] || {};
@@ -1629,7 +1690,8 @@ function overviewBody(d) {
   cards.push(att, sv);
   cards.sort(function (a, b) { return (b.indexOf('ov2 todo') >= 0) - (a.indexOf('ov2 todo') >= 0); });
   var total = todo.reg.length + todo.lecturer.length;
-  return '<div class="ov2-title"><h2>現在要處理</h2><b>' + (total ? total + ' 項' : '沒有待辦') + '</b><span class="small muted">系統依報名、出席、問卷、講師狀態自動整理' + (st.regs ? '' : '（報名資料載入中…）') + '</span></div>' +
+  var prog = progressCards(d);
+  return prog + '<div class="ov2-title"><h2>現在要處理</h2><b>' + (total ? total + ' 項' : '沒有待辦') + '</b><span class="small muted">系統依報名、出席、問卷、講師狀態自動整理' + (st.regs ? '' : '（報名資料載入中…）') + '</span></div>' +
     '<div class="ov2s">' + cards.join('') + '</div>' +
     tasksCard(d);
 }
@@ -1690,7 +1752,7 @@ function reloadDetail() {
 }
 function loadLecturers() { return call('api_listLecturers', getToken()).then(function (rows) { st.lecturers = rows; }); }
 function openCourse(id) {
-  st.view = 'course'; st.tab = 'overview'; st.detail = null; st.lecDash = []; st.prepEdit = null; st.regs = null; st.regPre = ''; st.regSt = ''; render();
+  st.view = 'course'; st.tab = 'overview'; st.detail = null; st.prog = null; st.progAllUnits = false; st.lecDash = []; st.prepEdit = null; st.regs = null; st.regPre = ''; st.regSt = ''; render();
   call('api_listRegs', getToken(), id, {}).then(function (r) { // 總覽「現在要處理」需要報名名單；不擋畫面
     if (st.view === 'course' && st.detail && st.detail.course.course_id === id && !st.regs) { st.regs = r; renderCourse(); } else if (!st.detail) st.regsPre = { id: id, rows: r };
   }, function () { /* 讀不到就略過 */ });
@@ -1698,14 +1760,14 @@ function openCourse(id) {
     .then(function (r) { st.detail = r[0]; st.lecDash = r[2] || []; if (!st.regs && st.regsPre && st.regsPre.id === id) st.regs = st.regsPre.rows; st.regsPre = null; render(); }, function (e) { showError(e); st.view = 'list'; loadList(); });
 }
 function emptyForm() {
-  return { host: '師培中心', title: '', description: '', mode: 'onsite', venue: '', online_url: '', organizer_email: '', capacity: '', waitlist_on: true,
+  return { host: '師培中心', elearning_course_no: '', title: '', description: '', mode: 'onsite', venue: '', online_url: '', organizer_email: '', capacity: '', waitlist_on: true,
     reg_open_at: '', reg_close_at: '', preconfirm_on: false, presurvey_on: false, grouping_on: false, cert_on: true,
     cert_category: '', cert_item: '', cert_hours: '', course_type: '',
     sessions: [{ title: '', date: '', start_time: '', end_time: '', hours: '', lecturer_ids: [] }] };
 }
 function formFromDetail(d) {
   var c = d.course;
-  return { course_id: c.course_id, status: c.status, host: c.host || '師培中心', course_type: c.course_type || '', cert_category: c.cert_category || '', cert_item: c.cert_item || '', cert_hours: c.cert_hours === '' || c.cert_hours === undefined ? '' : c.cert_hours,
+  return { course_id: c.course_id, status: c.status, host: c.host || '師培中心', elearning_course_no: c.elearning_course_no || '', course_type: c.course_type || '', cert_category: c.cert_category || '', cert_item: c.cert_item || '', cert_hours: c.cert_hours === '' || c.cert_hours === undefined ? '' : c.cert_hours,
     title: c.title, description: c.description, mode: c.mode, venue: c.venue, online_url: c.online_url,
     organizer_email: c.organizer_email, capacity: c.capacity, waitlist_on: c.waitlist_on === true, reg_open_at: c.reg_open_at, reg_close_at: c.reg_close_at,
     preconfirm_on: c.preconfirm_on === true, presurvey_on: Array.isArray(c.presurvey_questions), presurvey_questions: c.presurvey_questions,
@@ -1717,7 +1779,7 @@ function formFromDetail(d) {
 }
 function formPayload() {
   var f = st.form;
-  return { course_id: f.course_id, host: f.host || '師培中心', title: f.title, description: f.description, mode: f.mode, venue: f.venue, online_url: f.online_url,
+  return { course_id: f.course_id, host: f.host || '師培中心', elearning_course_no: String(f.elearning_course_no || '').trim(), title: f.title, description: f.description, mode: f.mode, venue: f.venue, online_url: f.online_url,
     organizer_email: f.organizer_email, capacity: f.capacity, waitlist_on: f.waitlist_on, reg_open_at: dtOut(f.reg_open_at), reg_close_at: dtOut(f.reg_close_at),
     preconfirm_on: f.preconfirm_on, presurvey_questions: f.presurvey_on ? presurveyPayload(f.presurvey_questions) : null, grouping_on: f.grouping_on,
     cert_template_id: f.cert_on ? (f.cert_template_id || 'default') : '', audience_rule: f.audience_rule,
@@ -1918,6 +1980,12 @@ app.addEventListener('click', function (ev) {
     case 'kpOpen': st.listSt = st.listSt === 'open' ? '' : 'open'; renderList(); break;
     case 'kpWeek': st.listSt = st.listSt === 'week' ? '' : 'week'; renderList(); break;
     case 'kpPend': st.listSt = st.listSt === 'pend' ? '' : 'pend'; renderList(); break;
+    case 'progUnits': st.progAllUnits = !st.progAllUnits; renderCourse(); break;
+    case 'progUnitCsv': (function () {
+      var rows = [['單位', '報名', '完成', '完成率']].concat(st.progUnits || []);
+      var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n') + '\r\n';
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = st.detail.course.course_id + '_單位完成率.csv'; a.click();
+    })(); break;
     case 'ovGo': // 總覽「現在要處理」：帶著篩選條件跳到對應分頁
       st.tab = el.dataset.tab2; st.regEdit = null;
       if (el.dataset.pre !== undefined) { st.regPre = el.dataset.pre; st.regSt = ''; }
