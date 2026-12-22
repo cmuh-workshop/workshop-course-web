@@ -53,9 +53,16 @@
     }
   };
   // ⑩ 有分組演練的課（例：臨床教練工作坊）：我的分組與動線
-  var OS = null;
+  // 12/22 修正：換人登入（登出再登入、從信件連結登入）時要重新讀取，失敗時下次畫面更新再試
+  var OS = null, OS_WHO = '';
   function osceCard() {
-    if (OS === null) { OS = []; if (WCP_API.pub_osceMine) WCP_API.pub_osceMine().then(function (l) { OS = l || []; if (OS.length) render(); }, function () { /* 略過 */ }); return; }
+    var who = ''; try { var m = JSON.parse(localStorage.getItem('wcp_me') || '{}') || {}; who = (m.emp_id || '') + '|' + (m.ltoken || ''); } catch (e) { /* 忽略 */ }
+    if (who !== OS_WHO) { OS = null; OS_WHO = who; }
+    if (OS === null) {
+      OS = []; if (!WCP_API.pub_osceMine) return;
+      WCP_API.pub_osceMine().then(function (l) { OS = l || []; if (OS.length) render(); }, function () { OS = null; OS_WHO = ''; });
+      return;
+    }
     var bb = app.querySelector('.brandbar'); if (!bb || app.querySelector('.my-osce') || !OS.length) return;
     bb.insertAdjacentHTML('afterend', OS.map(function (x) {
       var c = (d.courses || []).filter(function (y) { return y.course_id === x.course_id; })[0] || {};
