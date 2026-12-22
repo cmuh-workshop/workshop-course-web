@@ -87,14 +87,17 @@
       '<p class="pcw-note">開啟後會先設為「手動寄出」，不會馬上寄信；確認設定、看過測試信後，再按「立即寄出」或打開自動寄出。</p></div>';
   }
 
-  window.pcwPanel = function (c) {
+  // 12/22 去重複：有通知排程的課，時間與寄信按鈕都在「通知排程」分頁（mode='sched'）；學員報名分頁只留一行摘要與待處理的人
+  window.pcwSchedCard = function () { return S.detail ? window.pcwPanel(S.detail.course, null, 'sched') : ''; };
+  window.pcwPanel = function (c, all, mode) {
     if (!S.detail) return '';
-    var w = state(), I = w.info;
+    var w = state(), I = w.info, inSched = mode === 'sched';
     if (w.err) return '<div class="card pcw"><div class="pcw-note" style="color:#a32d2d">出席確認設定載入失敗：' + e(w.err) + '</div></div>';
     if (!I) return '<div class="card pcw"><div class="pcw-note">出席確認設定載入中…</div></div>';
     var g = I.cfg, st = I.stats || {};
-    if (!g.on) return offHtml();
-    if (isFolded()) {
+    if (!g.on) return inSched || !(w.sched && w.sched.on) ? offHtml() : '';
+    if (!inSched && w.sched && w.sched.on) return regStrip(w, I);
+    if (!inSched && isFolded()) {
       var n0 = Number(st.reg) || 0, ans = (Number(st.yes) || 0) + (Number(st.no) || 0);
       var pend0 = (I.no_list || []).filter(function (r) { return !r.kept; }).length;
       return '<div class="card pcw pcw-fold"><div class="pcw-head"><h2>學員出席確認</h2>' +
@@ -108,11 +111,11 @@
     var busy = !!w.busy, unsent = Number(st.unsent) || 0;
     // 頂列
     var Z = w.sched && w.sched.on ? w.sched : null;
-    var head = '<div class="pcw-head"><h2>學員出席確認</h2>' + (Z ? '<span class="pcw-chip ok">時間由通知排程決定</span>' :
+    var head = '<div class="pcw-head"><h2>' + (inSched ? '出席確認信' : '學員出席確認') + '</h2>' + (inSched ? '<span class="pcw-chip">已寄 ' + (st.sent || 0) + '・未寄 ' + unsent + '</span>' : Z ? '<span class="pcw-chip ok">時間由通知排程決定</span>' :
       '<button class="pcw-auto' + (g.auto ? ' on' : '') + '" role="switch" aria-checked="' + g.auto + '" data-act="pcwAuto"' + (busy || g.started ? ' disabled' : '') + '>' +
         (g.auto ? '自動寄送：開啟' : '自動寄送：關閉（手動）') + '<span class="trk"><i></i></span></button>') +
       '<span style="flex:1"></span>' +
-      '<button class="pcw-fb" data-act="pcwFold" data-v="1" aria-expanded="true">收起 ▴</button>' +
+      (inSched ? '' : '<button class="pcw-fb" data-act="pcwFold" data-v="1" aria-expanded="true">收起 ▴</button>') +
       '<button class="pcw-lb blue" data-act="pcwPv">👁 預覽信件</button>' +
       '<button class="pcw-lb green" data-act="pcwTest"' + (busy || !I.mail_ready ? ' disabled' : '') + '>' + (w.busy === 'test' ? '寄送中…' : '✉ 先寄測試信給我') + '</button>' +
       '<button class="btn primary pcw-go" data-act="pcwAsk" data-v="send"' + (busy || !unsent || g.started || !I.mail_ready ? ' disabled' : '') + '>' +
@@ -206,12 +209,30 @@
     // 回覆人數已併到名單上方的「報名人數分配」長條；這裡只留還沒處理的無法出席（舊資料才會有）與設定按鈕
     var reply = list ? '<div class="pcw-rep"><div class="pcw-reph"><b>回覆無法出席，還沒處理</b><span class="small muted">' + pend + ' 位</span></div>' +
       '<div class="pcw-list">' + list + '</div><div class="pcw-sub">「取消並遞補候補」：取消這筆報名，候補第 1 位自動轉正取並收到轉正通知信；按下後會先出現確認提示。</div></div>' : '';
-    var foot = '<div class="pcw-foot"><span class="pcw-sub">回覆人數請看「名單」上方的報名人數分配</span><span style="flex:1"></span>' +
+    var clash = Z && Z.send[0] && Z.send[0].at && g.due_at && String(g.due_at).replace('T', ' ').slice(0, 16) <= String(Z.send[0].at).slice(0, 16);
+    var clashTxt = clash ? '<div class="pcw-ask" style="background:#faefd9;color:#86560a">⚠ 回覆期限（' + e(g.due_txt) + '）比寄出時間（' + e(window.wcpWhen ? window.wcpWhen(Z.send[0].at) : Z.send[0].at) + '）還早：學員收到信時已經過了期限，逾期提醒也會提早寄出。請在上方時間軸把寄出提前，或把「出席確認截止」往後移。</div>' : '';
+    if (inSched) { asks = clashTxt + asks; tl = '<div class="pcw-sub" style="margin:6px 0 10px">寄出時間、回覆期限、逾期提醒都在上方時間軸調整；之後才報名的人，報名當天會補寄。誰回覆了，請看「學員報名」分頁的名單。</div>'; grid = ''; }
+    var foot = '<div class="pcw-foot"><span class="pcw-sub">' + (inSched ? '' : '回覆人數請看「名單」上方的報名人數分配') + '</span><span style="flex:1"></span>' +
         (S.detail.links && S.detail.links.preconfirm ? '<button class="btn sm ghost" data-copy="' + e(new URL(S.detail.links.preconfirm, location.href).href) + '">複製確認單連結</button>' : '') +
         '<button class="btn sm ghost" data-act="pcwOff"' + (busy ? ' disabled' : '') + '>關閉出席確認</button></div>';
     if (w.ask === 'off') foot += '<div class="pcw-ask">關閉後不再自動寄出或提醒，學員也不會在學習專區看到「填出席確認」；已收到的回覆會保留。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="pcwAsk" data-v="">再看看</button><button class="btn sm primary" data-act="pcwOffOk">確定關閉</button></div></div>';
+    if (inSched) return '<section class="z-card pcw pcw-in-z">' + head + asks + tl + pv + foot + '</section>';
     return '<div class="card pcw">' + head + asks + tl + grid + pv + foot + '</div>' + (reply ? '<div class="card pcw">' + reply + '</div>' : '');
   };
+  // 學員報名分頁：一行摘要＋還沒處理的「無法出席」
+  function regStrip(w, I) {
+    var g = I.cfg, st = I.stats || {}, Z = w.sched;
+    var W = function (r) { return r ? (window.wcpWhen ? window.wcpWhen(r.at) : r.at) + (r.state === 'paused' ? '（已暫停）' : r.state === 'done' ? '（已寄出）' : '') : '未排入排程'; };
+    var bad = Z.send[0] && Z.send[0].at && g.due_at && String(g.due_at).replace('T', ' ').slice(0, 16) <= String(Z.send[0].at).slice(0, 16);
+    var h = '<div class="pcw-strip"><b>出席確認信</b><span>寄出 ' + e(W(Z.send[0])) + '</span><span' + (bad ? ' style="color:#a33a3a;font-weight:700" title="回覆期限比寄出時間早"' : '') + '>回覆期限 ' + e(g.due_txt) + (bad ? '（比寄出早，請調整）' : '') + '</span>' +
+      '<span>已寄 ' + (st.sent || 0) + '・未寄 ' + (Number(st.unsent) || 0) + '</span><span class="sp"></span>' +
+      '<button class="btn sm" data-act="pcwGoSched">寄信與時間在通知排程 ›</button></div>';
+    var pend = (I.no_list || []).filter(function (r) { return !r.kept; });
+    if (pend.length) h += '<div class="card pcw"><div class="pcw-rep"><div class="pcw-reph"><b>回覆無法出席，還沒處理</b><span class="small muted">' + pend.length + ' 位</span></div><div class="pcw-list">' +
+      pend.map(function (r) { return '<div class="pcw-row"><b>' + e(r.name) + '</b><span class="u">' + e(r.unit) + '</span><span class="t">' + e(r.at) + ' 回覆無法出席</span>' +
+        '<button class="btn sm primary" data-act="pcwCx" data-v="' + e(r.reg_id) + '"' + (w.busy ? ' disabled' : '') + '>取消並遞補候補</button></div>'; }).join('') + '</div></div></div>';
+    return h;
+  }
 
 
   /* ---------- 課前確認信「範例三」＝出席確認信：寄給報名名單上勾選的人 ---------- */
@@ -371,6 +392,8 @@
     '.pcw-list{border-radius:14px;background:#fff7f6;box-shadow:inset 0 0 0 1px #f1c9c6;padding:2px 14px}' +
     '.pcw-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f6dedb}.pcw-row:last-child{border-bottom:0}' +
     '.pcw-row>b{min-width:80px}.pcw-row .u{font-size:13px;color:#6b6257}.pcw-row .t{font-size:14px;color:#4f463c;flex:1}.pcw-row.kept{opacity:.75}' +
-    '.pcw-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}';
+    '.pcw-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}' +
+    '.pcw-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;background:#faf8f5;border:1px solid #ddd5cb;border-radius:14px;padding:10px 16px;margin:0 0 14px;font-size:14px;color:#2e2a26}.pcw-strip b{color:#8a4d00}.pcw-strip .sp{flex:1}' +
+    '.pcw-in-z .pcw-head h2{font-size:18px}';
   document.head.appendChild(css);
 })();

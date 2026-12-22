@@ -199,7 +199,7 @@
     var d = Z.data;
     if (!d || Z.loading && Z.cid !== (S.detail && S.detail.course.course_id)) return '<div class="card"><p class="muted">載入中…</p></div>';
     if (d.error) return '<div class="alert err">讀取排程失敗：' + e(d.error) + '</div>';
-    return '<div id="z-wrap">' + layer1(d) + layer2(d.rows) + layer3(d) + layer4(d) + tplHtml(d) + '</div>';
+    return '<div id="z-wrap">' + layer1(d) + layer2(d.rows) + layer3(d) + (window.pcwSchedCard ? window.pcwSchedCard() : '') + layer4(d) + tplHtml(d) + '</div>';
   }
   function paint() {
     if (S.view !== 'course' || !S.detail || S.tab !== 'sched') return;
