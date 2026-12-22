@@ -492,13 +492,18 @@
   function certLabel(k) { var c = (window.WCP_CATALOG || {}).CERT_CATALOG || {}; return c[k] ? c[k].label : k || ''; }
   function rosterRows(d) {
     var by = {}; d.sessions.forEach(function (s) { by[s.session_id] = s; });
-    return d.rows.map(function (r) {
-      var s = by[r.session_id] || {};
-      return [r.emp_id, r.name, r.unit, String(r.job_category || '').replace(/（.*）$/, ''), r.email, s.course_id, s.course_title,
-        s.unit_label || s.session_title || '', s.date, s.time, certLabel(s.cert_category), s.cert_item, Number(s.hours) || 0,
-        ST_TEXT[r.state] || r.state, r.check_in, r.check_out, r.minutes === '' ? '' : Number(r.minutes), r.qualified ? '是' : '否', Number(r.earned) || 0,
-        r.survey_done ? '已填' : '未填'];
+    var split = window.wcpCertSplit || function (it, h) { return [{ item: it, hours: h }]; }, out = [];
+    // 認證項目複選時一個項目一列，單元時數與核給時數平均分配
+    d.rows.forEach(function (r) {
+      var s = by[r.session_id] || {}, hs = split(s.cert_item, Number(s.hours) || 0);
+      split(s.cert_item, Number(r.earned) || 0).forEach(function (x, i) {
+        out.push([r.emp_id, r.name, r.unit, String(r.job_category || '').replace(/（.*）$/, ''), r.email, s.course_id, s.course_title,
+          s.unit_label || s.session_title || '', s.date, s.time, certLabel(s.cert_category), x.item, hs[i].hours,
+          ST_TEXT[r.state] || r.state, r.check_in, r.check_out, r.minutes === '' ? '' : Number(r.minutes), r.qualified ? '是' : '否', x.hours,
+          r.survey_done ? '已填' : '未填']);
+      });
     });
+    return out;
   }
   API.api_hoursRoster = function (t, f) {
     return hoursData(f).then(function (d) {

@@ -53,6 +53,14 @@
   function rocYear(ymd) { var y = Number(String(ymd || '').slice(0, 4)); return y > 1911 ? y - 1911 : 0; }
   function addDays(ymd, n) { var d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  // 認證項目可複選（以「、」分隔）：時數平均分配，取到小數一位，最後一項補足差額（總數不變）
+  function certSplit(item, hours) {
+    var items = String(item || '').split('、').map(function (x) { return x.trim(); }).filter(String);
+    if (items.length <= 1) return [{ item: items[0] || '', hours: num(hours) }];
+    var t = Math.round(num(hours) * 10), b = Math.floor(t / items.length);
+    return items.map(function (it, i) { return { item: it, hours: (i === items.length - 1 ? t - b * (items.length - 1) : b) / 10 }; });
+  }
+  window.wcpCertSplit = certSplit;
   var MODE_TEXT = { onsite: '實體課程', online: '線上直播', async: '線上自學', hybrid: '混合課程' };
   function typeText(c) {
     var t = (CAT.COURSE_TYPES || []).filter(function (x) { return x[0] === c.course_type; })[0];
@@ -225,7 +233,12 @@
         if (registered && earned > 0 && rocYear(lastDate) === thisYear) earnedYear += earned;
         if (registered && pend > 0 && rocYear(lastDate) === thisYear) pendingYear += pend;
         if (registered && earned > 0) records.push({ course_id: c.course_id, title: c.title, cert_item: c.cert_item, date: lastDate, hours: earned, year: rocYear(lastDate) });
-        if (registered && (earned > 0 || pend > 0)) (byItem[c.cert_category + '|' + (c.cert_item || '')] = byItem[c.cert_category + '|' + (c.cert_item || '')] || []).push({ earned: earned, pending: pend, date: lastDate, title: c.title });
+        if (registered && (earned > 0 || pend > 0)) {
+          var pe = certSplit(c.cert_item, pend);
+          certSplit(c.cert_item, earned).forEach(function (x, i) {
+            (byItem[c.cert_category + '|' + x.item] = byItem[c.cert_category + '|' + x.item] || []).push({ earned: x.hours, pending: pe[i].hours, date: lastDate, title: c.title });
+          });
+        }
         var planned = ss.reduce(function (sum, s) { return sum + num(s.hours); }, 0);
         var C = CAT.CERT_CATALOG[c.cert_category];
         cards.push({
