@@ -72,7 +72,11 @@
   var oc = null, ocAt = 0;
   function openCourses(fresh) {
     if (!fresh && oc && Date.now() - ocAt < 10000) return Promise.resolve(oc);
-    return rpc('open_courses').then(function (list) { oc = Array.isArray(list) ? list : []; ocAt = Date.now(); return oc; });
+    // 測試課程不出現在課程列表（直接用連結仍可開啟，給學員視角預覽用）
+    return Promise.all([rpc('open_courses'), rpc('wcp_test_courses').catch(function () { return []; })]).then(function (v) {
+      var t = Array.isArray(v[1]) ? v[1] : [], list = Array.isArray(v[0]) ? v[0] : [];
+      oc = list; oc.testIds = t; ocAt = Date.now(); return oc;
+    });
   }
   function byId(list) { var m = {}; list.forEach(function (c) { m[c.course_id] = c; }); return m; }
   function sortedSessions(c) { return (c.sessions || []).slice().sort(function (a, b) { return num(a.seq) - num(b.seq); }); }
@@ -92,7 +96,7 @@
   };
   API.pub_openCourses = function () {
     return openCourses(true).then(function (list) {
-      return list.filter(function (c) { return c.status === 'open'; }).map(function (c) {
+      return list.filter(function (c) { return c.status === 'open' && (list.testIds || []).indexOf(c.course_id) < 0; }).map(function (c) {
         var ss = sortedSessions(c), dates = ss.map(function (s) { return s.date || ''; }).filter(String).sort();
         return {
           course_id: c.course_id, title: c.title, first_date: dates[0] || '', last_date: dates[dates.length - 1] || '',

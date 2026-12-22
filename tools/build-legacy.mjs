@@ -20,7 +20,7 @@ const HEAD = `<meta name="viewport" content="width=device-width, initial-scale=1
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="catalog.js"></script><script src="legacy-api.js"></script>`;
+<script src="config.js"></script><script src="preview.js"></script><script src="catalog.js"></script><script src="legacy-api.js"></script>`;
 
 // 總控台：不需要分享預覽與加到主畫面；多載入總控台的轉接程式
 const ADMIN_HEAD = `<meta name="viewport" content="width=device-width, initial-scale=1">
