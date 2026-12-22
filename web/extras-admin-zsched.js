@@ -113,9 +113,9 @@
     var m = r.mail || {}, isPre = m.kind === 'preconfirm', isRem = isPre && (m.segs || []).indexOf('att_none') >= 0;
     var pc = isPre && window.pcwRow ? window.pcwRow() : null;
     var warn = pc && pc.clash ? '<em class="z-clash">回覆期限比寄出時間早，請調整</em>' : '';
-    var pre = pc && !isRem && !done ? '<div class="z-pcb">' + pc.btns + '</div>' : '';
-    var more = pc && !isRem ? pc.extra : '';
-    return '<tr class="' + (done ? 'z-past' : '') + '"><td><b>' + e(when(r.at)) + '</b><small>' + e(anchorTxt(r)) + '</small>' + warn + '</td><td>' + task(r) + (pc && !isRem ? '<small>已寄 ' + pc.sent + '・未寄 ' + pc.unsent + '</small>' : '') + pre + '</td><td>' + target(r) + '</td>' +
+    // 預覽、測試信、立即寄出：按「編輯」進寄信頁就有，這裡不重複顯示
+    var pre = '', more = '';
+    return '<tr class="' + (done ? 'z-past' : '') + '"><td><b>' + e(when(r.at)) + '</b><small>' + e(anchorTxt(r)) + '</small>' + warn + '</td><td>' + task(r) + pre + '</td><td>' + target(r) + '</td>' +
       '<td><span class="z-chip ' + md[1] + '">' + md[0] + '</span></td><td>' + stateTxt(r) + '</td><td class="z-ops">' +
       (done ? '' : '<button class="btn sm" data-act="zEdit" data-v="' + r.sched_id + '">編輯</button>' +
         (r.state === 'paused' ? '<button class="btn sm" data-act="zResume" data-v="' + r.sched_id + '">恢復</button>' : r.state === 'active' ? '<button class="btn sm" data-act="zPause" data-v="' + r.sched_id + '">暫停</button>' : '') +
