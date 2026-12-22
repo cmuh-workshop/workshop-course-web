@@ -1,0 +1,27 @@
+# 上線前自動測試：在 GitHub 的臨時機器上建一個全新的空資料庫，套用全部資料庫變更，再跑 tests/sql 的測試。
+# 不連正式資料庫、不需要任何密鑰。部署（deploy.yml）會先跑這裡，沒通過就不上線。
+name: 自動測試
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+
+jobs:
+  db-tests:
+    name: 資料庫測試（報名・候補・遞補・出席・測試課程・分組）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: 建立空白資料庫並套用全部資料庫變更
+        run: supabase db start
+      - name: 執行測試
+        run: bash tests/sql/run.sh "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+      - name: 停止資料庫
+        if: always()
+        run: supabase stop --no-backup || true
