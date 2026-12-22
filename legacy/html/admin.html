@@ -16,6 +16,8 @@ var STATUS = { draft: '草稿', open: '報名中', closed: '截止', running: '�
 var STATUS_TONE = { draft: 'slate', open: 'orange', closed: 'amber', running: 'blue', done: 'green' }; // 課程卡色塊
 var MODES = [['onsite', '實體'], ['online', '線上直播'], ['async', '線上自學'], ['hybrid', '混合']];
 var CERT = <?!= JSON.stringify(CertCatalog.forClient()) ?>; // 課程認證項目清單（後端 CertCatalog）
+var HOSTS = [['師培中心', '師培中心（附醫教學部）'], ['教師發展中心', '教師發展中心（中國醫藥大學）']]; // 主辦單位
+var VENUES = [['立夫教學大樓3樓 會議室一', 90], ['立夫教學大樓104教室', 105], ['立夫教學大樓105教室', 150]]; // 常用教室與預設名額
 var COURSE_TYPES = <?!= JSON.stringify(COURSE_TYPES) ?>; // 報名首頁左欄的課程類型
 // 時間只到半小時：00:00、00:30 … 23:30
 var HALF_HOURS = (function () { var a = []; for (var h = 0; h < 24; h++) { var hh = (h < 10 ? '0' : '') + h; a.push(hh + ':00', hh + ':30'); } return a; })();
@@ -328,7 +330,10 @@ function renderForm() {
           '<label class="f"><span>課程類型</span><select data-c="course_type"><option value="">自動判斷</option>' +
             COURSE_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (f.course_type === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select></label>' +
           '<label class="f"><span>上課方式</span><select data-c="mode">' + modeOpts + '</select></label>' +
-          '<label class="f"><span>地點</span><input type="text" data-c="venue" value="' + esc(f.venue) + '"></label>' +
+          '<label class="f"><span>主辦單位</span><select data-c="host">' + HOSTS.map(function (h) { return '<option value="' + h[0] + '"' + ((f.host || '師培中心') === h[0] ? ' selected' : '') + '>' + esc(h[1]) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="f"><span>地點</span><input type="text" data-c="venue" list="venue-presets" value="' + esc(f.venue) + '" placeholder="可直接選常用教室">' +
+            '<datalist id="venue-presets">' + VENUES.map(function (v) { return '<option value="' + esc(v[0]) + '">' + esc(v[0]) + '（' + v[1] + ' 人）</option>'; }).join('') + '</datalist>' +
+            '<small class="muted">選常用教室會自動帶入名額（可再修改）</small></label>' +
           '<label class="f"><span>線上連結</span><input type="text" data-c="online_url" value="' + esc(f.online_url) + '"></label>' +
           '<label class="f"><span>承辦人信箱</span><input type="email" data-c="organizer_email" value="' + esc(f.organizer_email) + '"></label>' +
         '</div>' +
@@ -1536,7 +1541,7 @@ function courseHead(d) {
   var hrs = cert ? (Number(c.cert_hours) > 0 ? Number(c.cert_hours) : s.reduce(function (t, x) { return t + (Number(x.hours) || 0); }, 0)) : 0;
   return '<div class="ch2"><div class="ch2-cal">' + deskCal(dated.length ? dated[0].date : '', true) +
       (dates.length > 1 ? '<div class="ch2-more" title="其他上課日">＋' + esc(dates.slice(1).join('、')) + '</div>' : '') + '</div>' +
-    '<div class="ch2-main"><div class="ch2-t"><h1>' + esc(c.title) + '</h1>' + stChip(c.status) + '<span class="tb2-sp"></span><span class="ch2-id">' +
+    '<div class="ch2-main"><div class="ch2-t"><h1>' + esc(c.title) + '</h1>' + stChip(c.status) + '<span class="tb2-sp"></span><span class="ch2-id">' + esc((c.host || '師培中心') + '．') +
       esc(TYPE_NAME[typeOf({ course_type: c.course_type, mode: c.mode, title: c.title })] || '') + '．' + esc(c.course_id) + '</span></div>' +
       '<div class="ch2-f five">' +
         fact('f5', '講師', lec) +
@@ -1675,14 +1680,14 @@ function openCourse(id) {
     .then(function (r) { st.detail = r[0]; st.lecDash = r[2] || []; if (!st.regs && st.regsPre && st.regsPre.id === id) st.regs = st.regsPre.rows; st.regsPre = null; render(); }, function (e) { showError(e); st.view = 'list'; loadList(); });
 }
 function emptyForm() {
-  return { title: '', description: '', mode: 'onsite', venue: '', online_url: '', organizer_email: '', capacity: '', waitlist_on: true,
+  return { host: '師培中心', title: '', description: '', mode: 'onsite', venue: '', online_url: '', organizer_email: '', capacity: '', waitlist_on: true,
     reg_open_at: '', reg_close_at: '', preconfirm_on: false, presurvey_on: false, grouping_on: false, cert_on: true,
     cert_category: '', cert_item: '', cert_hours: '', course_type: '',
     sessions: [{ title: '', date: '', start_time: '', end_time: '', hours: '', lecturer_ids: [] }] };
 }
 function formFromDetail(d) {
   var c = d.course;
-  return { course_id: c.course_id, status: c.status, course_type: c.course_type || '', cert_category: c.cert_category || '', cert_item: c.cert_item || '', cert_hours: c.cert_hours === '' || c.cert_hours === undefined ? '' : c.cert_hours,
+  return { course_id: c.course_id, status: c.status, host: c.host || '師培中心', course_type: c.course_type || '', cert_category: c.cert_category || '', cert_item: c.cert_item || '', cert_hours: c.cert_hours === '' || c.cert_hours === undefined ? '' : c.cert_hours,
     title: c.title, description: c.description, mode: c.mode, venue: c.venue, online_url: c.online_url,
     organizer_email: c.organizer_email, capacity: c.capacity, waitlist_on: c.waitlist_on === true, reg_open_at: c.reg_open_at, reg_close_at: c.reg_close_at,
     preconfirm_on: c.preconfirm_on === true, presurvey_on: Array.isArray(c.presurvey_questions), presurvey_questions: c.presurvey_questions,
@@ -1694,7 +1699,7 @@ function formFromDetail(d) {
 }
 function formPayload() {
   var f = st.form;
-  return { course_id: f.course_id, title: f.title, description: f.description, mode: f.mode, venue: f.venue, online_url: f.online_url,
+  return { course_id: f.course_id, host: f.host || '師培中心', title: f.title, description: f.description, mode: f.mode, venue: f.venue, online_url: f.online_url,
     organizer_email: f.organizer_email, capacity: f.capacity, waitlist_on: f.waitlist_on, reg_open_at: dtOut(f.reg_open_at), reg_close_at: dtOut(f.reg_close_at),
     preconfirm_on: f.preconfirm_on, presurvey_questions: f.presurvey_on ? presurveyPayload(f.presurvey_questions) : null, grouping_on: f.grouping_on,
     cert_template_id: f.cert_on ? (f.cert_template_id || 'default') : '', audience_rule: f.audience_rule,
@@ -2392,6 +2397,10 @@ app.addEventListener('change', function (ev) {
     var q = f.presurvey_questions[Number(t.dataset.pq)];
     if (t.type === 'checkbox') q.req = t.checked; else { q.type = t.value; renderForm(); }
     return;
+  }
+  if (f && t.dataset.c === 'venue') {
+    var pv = VENUES.filter(function (v) { return v[0] === String(t.value).trim(); })[0];
+    if (pv) { f.venue = pv[0]; f.capacity = pv[1]; renderForm(); toast('已帶入「' + pv[0] + '」預設名額 ' + pv[1] + ' 人，可再修改'); return; }
   }
   if (f && t.dataset.c === 'cert_category') { f.cert_category = t.value; f.cert_item = ''; renderForm(); return; }
   if (f && (t.dataset.c === 'cert_item' || t.dataset.k === 'hours')) { renderForm(); return; }

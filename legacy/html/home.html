@@ -81,7 +81,7 @@ function cardHtml(c) {
   var left = Math.max(0, c.seats_left), full = c.seats_left <= 0, low = !full && c.capacity && left <= Math.max(3, c.capacity * 0.1);
   var when = (s0.start_time ? s0.start_time + '–' + s0.end_time : '') + (c.venue || MODE_TEXT[c.mode] ? (s0.start_time ? '．' : '') + (c.venue || MODE_TEXT[c.mode]) : '');
   return '<div class="hc-card' + (m ? ' mine' : '') + '" role="listitem">' + calHtml(s0.date) +
-    '<div>' + (t ? '<div class="hc-type ' + t[2] + '">' + esc(t[1]) + '</div>' : '') +
+    '<div>' + '<div class="hc-type' + (t ? ' ' + t[2] : '') + '">' + esc((t ? t[1] + '｜' : '') + (c.host === '教師發展中心' ? '教師發展中心主辦' : '師培中心主辦')) + '</div>' +
       '<div class="hc-name">' + esc(c.title) + '</div><div class="hc-when">' + esc(when || '時間地點待公告') + '</div>' +
       (ss.length > 1 ? '<div class="hc-more">共 ' + ss.length + ' 次：' + esc(ss.map(function (x) { return md_(x.date); }).join('、')) + '</div>' : '') + '</div>' +
     '<div class="hc-quota' + (full ? ' full' : low ? ' low' : '') + '"><div class="k">剩餘名額</div><b>' + esc(left) + '</b><small> / ' + esc(c.capacity) + '</small>' +

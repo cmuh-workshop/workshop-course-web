@@ -99,7 +99,7 @@
       return list.filter(function (c) { return c.status === 'open' && (list.testIds || []).indexOf(c.course_id) < 0; }).map(function (c) {
         var ss = sortedSessions(c), dates = ss.map(function (s) { return s.date || ''; }).filter(String).sort();
         return {
-          course_id: c.course_id, title: c.title, first_date: dates[0] || '', last_date: dates[dates.length - 1] || '',
+          course_id: c.course_id, host: c.host || '師培中心', title: c.title, first_date: dates[0] || '', last_date: dates[dates.length - 1] || '',
           sessions: ss.map(function (s) { return { date: s.date || '', start_time: s.start_time || '', end_time: s.end_time || '' }; }),
           venue: c.venue || '', mode: c.mode, course_type: c.course_type, seats_left: c.seats_left, capacity: num(c.capacity),
           waitlist_on: !!c.waitlist_on, window: c.window, reg_open_at: tpStr(c.reg_open_at), reg_close_at: tpStr(c.reg_close_at),
@@ -117,7 +117,7 @@
       var ss = sortedSessions(c), lt = lecText(c);
       return {
         course: {
-          course_id: c.course_id, title: c.title, description: c.description || '', mode: c.mode, venue: c.venue || '',
+          course_id: c.course_id, host: c.host || '師培中心', title: c.title, description: c.description || '', mode: c.mode, venue: c.venue || '',
           capacity: num(c.capacity), seats_left: c.seats_left, waitlist_on: !!c.waitlist_on,
           reg_open_at: tpStr(c.reg_open_at), reg_close_at: tpStr(c.reg_close_at),
           audience_rule: { job_categories: (c.allow_lists && c.allow_lists.length ? ['限' + c.allow_lists.join('、') + '（認證效期內）'] : [])
