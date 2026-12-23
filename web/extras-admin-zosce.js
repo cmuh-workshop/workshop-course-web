@@ -18,7 +18,10 @@
   function load(cid) {
     Z.cid = cid;
     A.rpc('admin_osce_swaps', { p_course: cid }).then(function (w) { if (Z.cid === cid) { Z.swaps = w || []; if (Z.d) paint(); } }, function () { /* 舊版資料庫 */ });
-    return A.rpc('admin_osce_get', { p_course: cid }).then(function (d) { if (Z.cid === cid) { Z.d = d; paint(); } }, function (er) { if (Z.cid === cid) { Z.d = { error: (er && er.message) || '讀取失敗' }; paint(); } });
+    window.wcpFacKeys = function () {
+      return A.rpc('admin_osce_fac_keys', { p_course: cid }).then(function (L) { if (Z.cid === cid) { Z.facKeys = {}; (L || []).forEach(function (x) { Z.facKeys[x.room] = x.key; }); } return L; });
+    };
+        return A.rpc('admin_osce_get', { p_course: cid }).then(function (d) { if (Z.cid === cid) { Z.d = d; paint(); if (d && d.cfg && String(d.cfg.on) === 'true') window.wcpFacKeys().catch(function () { /* 舊版 */ }); } }, function (er) { if (Z.cid === cid) { Z.d = { error: (er && er.message) || '讀取失敗' }; paint(); } });
   }
   function cfg() { return Z.d && Z.d.cfg; }
 
@@ -197,7 +200,7 @@
         return stationBlock(r, si, (g ? '<div class="gl">第 ' + g.g + ' 組</div>' : '') + rr);
       }).join('');
       return '<div class="b bk"><div class="bh"><b>診間分場表</b><span>' + e(r) + '・' + e(stZh(r)) + '</span></div>' + blocks +
-        '<div class="qr"><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + c.rooms[r].key) + '"><div><b>手機掃描</b><br>即時報到人數・目前第幾輪・學員角色</div></div></div>';
+        '<div class="qr"><img src="' + window.qrDataUrl(site() + 'fac.html?k=' + ((Z.facKeys || {})[r] || c.rooms[r].key)) + '"><div><b>Facilitator 個人 QR</b><br>倒數與輪次・學員角色・回報問題給承辦人</div></div></div>';
     };
     var list = only ? people.filter(function (p) { return only.indexOf(p.reg_id) >= 0; }) : people;
     if (!list.length) { window.toast('沒有需要補印的識別證'); return; }
@@ -439,6 +442,7 @@
     if (a === 'osBadge') {
       ev.preventDefault(); ev.stopPropagation();
       if (!cfg().locked) { window.toast('識別證要先「確定分組」才能列印（學員的 QR 會連到確定後的分組）；議程、Facilitator 沒填也可以先印學員的', 7000); return; }
+      // Facilitator 名牌背面印「個人 QR」（載入分組時已取得；彈出視窗要在點擊當下開，所以不在這裡等網路）
       badges(); return;
     }
     if (a === 'osPrint') { ev.preventDefault(); ev.stopPropagation(); printSheet(); return; }

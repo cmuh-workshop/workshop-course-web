@@ -82,12 +82,14 @@
 <main>
   <p class="brand">中國醫藥大學附設醫院 教學部 師資培育中心・Facilitator</p>
   <div id="ot"></div>
+  <div id="fi"></div>
   <div id="app" aria-live="polite"><div class="card">載入中…</div></div>
 </main>
 <script src="config.js"></script>
 <script src="preview.js"></script>
 <script src="osce-common.js"></script>
 <script src="osce-timer.js"></script>
+<script src="osce-issues.js"></script>
 <script src="speech.js"></script>
 <script>
 (function () {
@@ -255,6 +257,7 @@
   }
   if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請掃描診間的 QR code 開啟。</p></div>'; return; }
   // 現場卡鐘：現在該做什麼＋倒數（依中控室卡鐘時程）
+  if (window.OSCE_ISSUES) window.OSCE_ISSUES.mount(document.getElementById('fi'), k);
   if (window.OSCE_TIMER) window.OSCE_TIMER.mount(document.getElementById('ot'), k, { role: function (slot, round) {
         var d = D; if (!d || !d.locked) return '';
         var x = (d.slots_groups || []).filter(function (y) { return y.slot === slot; })[0];
