@@ -81,11 +81,13 @@
 <body>
 <main>
   <p class="brand">中國醫藥大學附設醫院 教學部 師資培育中心・Facilitator</p>
+  <div id="ot"></div>
   <div id="app" aria-live="polite"><div class="card">載入中…</div></div>
 </main>
 <script src="config.js"></script>
 <script src="preview.js"></script>
 <script src="osce-common.js"></script>
+<script src="osce-timer.js"></script>
 <script src="speech.js"></script>
 <script>
 (function () {
@@ -252,6 +254,12 @@
       '<div class="upd">每 15 秒自動更新・最後更新 ' + esc(at) + '</div></div>';
   }
   if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請掃描診間的 QR code 開啟。</p></div>'; return; }
+  // 現場卡鐘：現在該做什麼＋倒數（依中控室卡鐘時程）
+  if (window.OSCE_TIMER) window.OSCE_TIMER.mount(document.getElementById('ot'), k, { role: function (slot, round) {
+        var d = D; if (!d || !d.locked) return '';
+        var x = (d.slots_groups || []).filter(function (y) { return y.slot === slot; })[0];
+        return (x ? '本診間：<b>第 ' + x.g + ' 組</b>・' : '') + '第 ' + (round + 1) + ' 輪・影片 ' + (round === 0 ? 'A' : 'B');
+      } });
   function load() {
     rpc('wcp_osce_swaps', { p_key: k }).then(function (w) { O.swaps = w || []; }, function () { /* 舊版 */ }).then(load2);
   }

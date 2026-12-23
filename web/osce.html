@@ -59,11 +59,13 @@
 <body>
 <main>
   <p class="brand">中國醫藥大學附設醫院 教學部 師資培育中心</p>
+  <div id="ot"></div>
   <div id="app" aria-live="polite"><div class="card">載入中…</div></div>
 </main>
 <script src="config.js"></script>
 <script src="preview.js"></script>
 <script src="osce-common.js"></script>
+<script src="osce-timer.js"></script>
 <script>
 (function () {
   'use strict';
@@ -159,6 +161,13 @@
       .then(function () { load(); }, function (er) { ev.target.disabled = false; ev.target.textContent = '完成報到'; alert(er.message); });
   });
   if (!k) { app.innerHTML = '<div class="card"><h1>連結不完整</h1><p class="sub">請從報到後的畫面或「我的學習專區」開啟。</p></div>'; return; }
+  // 現場卡鐘：現在該做什麼＋倒數（依中控室卡鐘時程）
+  if (window.OSCE_TIMER) window.OSCE_TIMER.mount(document.getElementById('ot'), k, { role: function (slot, round) {
+        var d = D; if (!d || !d.locked || !d.g || !d.p) return '';
+        var room = d.group && d.group.rooms ? d.group.rooms[slot] : '';
+        var ro = O.roleOf(d.p, slot, round, d.g);
+        return '這一輪你是 <b>' + esc(O.ROLE_TXT[ro] || ro) + '</b>' + (room ? '・' + esc(room) + ' 診間' : '') + '・影片 ' + (round === 0 ? 'A' : 'B');
+      } });
   function load() {
     rpc('wcp_osce_swaps', { p_key: k }).then(function (w) { O.swaps = w || []; if (D) render(); }, function () { /* 舊版 */ });
     rpc('wcp_osce_view', { p_key: k }).then(function (d) {

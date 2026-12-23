@@ -25,7 +25,7 @@
   // 2. 攔下會寫入資料的請求
   var WRITE_RPC = /(submit|save|register|cancel|scan|walkin|respond|release|swap_set|_note|reopen|_ack|ack_|join$|_set$|upload|delete|send|keep|approve|confirm_send)/i;
   var WRITE_ACT = /^(register|cancel|cancel_req|cancel_req_withdraw|inquiry_send|alt_email|set_alt_email|email|pin|ack|respond|submit)/i;
-  var READ_OK = /(login_link_use|tokenme|_get$|_form$|form_get|_view$|_mine$|_info$|_status$|_swaps$|_fac$|_card$|open_courses|test_courses)/i;
+  var READ_OK = /(login_link_use|tokenme|_get$|_form$|form_get|_view$|_mine$|_info$|_status$|_swaps$|_fac$|_card$|open_courses|test_courses|osce_timer$)/i;
   function blocked(url, init) {
     var u = String(url || ''), m = /\/rest\/v1\/rpc\/([a-z0-9_]+)/i.exec(u);
     if (m) return !READ_OK.test(m[1]) && WRITE_RPC.test(m[1]);
