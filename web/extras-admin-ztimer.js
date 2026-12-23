@@ -65,7 +65,8 @@
     if (K.err) head += '<div class="alert warn" style="margin:8px 0 0">' + e(K.err) + '</div>';
     if (!d || !d.on) return '<section class="card stack" id="kt-card">' + head + '<p class="small muted" style="margin:0">上傳中控室卡鐘的時程表（與卡鐘同一份 coaching_time.xls），學員與 Facilitator 的頁面就會顯示「現在該做什麼」、倒數與語音提示文字。</p></section>';
     var P = d.phases || [], base = new Date(d.anchor || d.planned_at).getTime(), now = Date.now() + K.skew;
-    var planned = new Date(d.planned_at).getTime(), diff = d.anchor ? Math.round((base - planned) / 60000) : 0;
+    if (!d.anchor && !d.planned_at) base = now + 1e12;  // 沒有上課日期且未開始：不倒數
+    var planned = d.planned_at ? new Date(d.planned_at).getTime() : null, diff = d.anchor && planned ? Math.round((base - planned) / 60000) : 0;
     var cur = -1; P.forEach(function (p, i) { if (now >= base + p.o * 60000) cur = i; });
     var endAll = base + (P[P.length - 1].o + P[P.length - 1].d) * 60000;
     var status = d.anchor ? '<b style="color:#2f7d5b">已開始</b> ' + hmMs(base) + (diff ? '（比預定' + (diff > 0 ? '晚 ' : '早 ') + Math.abs(diff) + ' 分）' : '')
@@ -83,7 +84,7 @@
       return '<tr' + (i === cur && now < endAll ? ' style="background:#fff6df;font-weight:700"' : '') + '><td>' + hmMs(base + p.o * 60000).slice(0, 5) + '</td><td>' + e(p.name) + '</td><td style="text-align:right">' + p.d + '</td><td class="small">' + e(cs.join('；')) + '</td></tr>';
     }).join('') + '</tbody></table>' : '';
     return '<section class="card stack" id="kt-card">' + head +
-      '<div class="small">' + e(d.src || '') + '・' + P.length + ' 段・預定 ' + e(d.planned) + '–' + hmMs(planned + (P[P.length - 1].o + P[P.length - 1].d) * 60000).slice(0, 5) + '</div>' +
+      '<div class="small">' + e(d.src || '') + '・' + P.length + ' 段・預定 ' + e(d.planned) + (planned ? '–' + hmMs(planned + (P[P.length - 1].o + P[P.length - 1].d) * 60000).slice(0, 5) : '（單元沒有設定日期，以「現在開始」為準）') + '</div>' +
       '<div>' + status + nowTxt + '</div>' + ctl + tbl + '</section>';
   }
   function paint() {

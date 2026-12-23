@@ -35,7 +35,11 @@
     }
     function tick() {
       if (!T || !T.on) { el.innerHTML = ''; return; }
-      var now = Date.now() + skew, started = !!T.anchor, base = new Date(T.anchor || T.planned_at).getTime(), P = T.phases || [];
+      var now = Date.now() + skew, started = !!T.anchor, P = T.phases || [];
+      if (!T.anchor && !T.planned_at) {  // 沒有上課日期（例：測試課程）且還沒開始：等中控室開始
+        el.innerHTML = '<div class="ot wait"><small>情境演練' + (T.planned ? '預定 ' + esc(T.planned) + ' 開始' : '') + '</small><div class="ot-n">等待中控室開始</div><div class="ot-nx">開始後，這裡會自動倒數</div></div>'; return;
+      }
+      var base = new Date(T.anchor || T.planned_at).getTime();
       var startOf = function (i) { return base + P[i].o * 60000; }, endOf = function (i) { return base + (P[i].o + P[i].d) * 60000; };
       var last = P.length - 1, endAll = endOf(last), i = -1;
       for (var k = 0; k < P.length; k++) if (now >= startOf(k)) i = k;
