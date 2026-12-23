@@ -10,7 +10,7 @@
 <meta property="og:title" content="師資培育中心 課程報名">
 <meta property="og:description" content="教學部 師資培育中心的工作坊、面授與線上課程，線上報名、即時名額、認證時數。">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script><script src="preview.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=5eb6af29"></script>
+<script src="config.js"></script><script src="preview.js"></script><script src="catalog.js"></script><script src="legacy-api.js?v=5b878ccc"></script>
 <style>
 /* Material 3（Material You）：暖橙種子色（primary-40 #8a5400）產生的色票；表面分層、圓角 28px 卡片、pill 按鈕、狀態層 8%/12%。
    舊變數名稱（--bg、--card、--brand、--shadow-*…）保留為別名，各頁自己的樣式不用改。 */
@@ -1095,11 +1095,21 @@ function walkHtml(err) {
     field('email', '院內信箱', me.email, 'email') + '</div>' +
     '<button class="btn primary" type="submit"' + (busy ? ' disabled' : '') + '>' + (busy ? '處理中…' : '現場報名並簽到') + '</button></form>';
 }
+// 分組演練課程：顯示 OSCE 組別與動線入口（不用一般課程分組欄位）；一般課程照舊顯示分組
+function osceBox(r) {
+  if (r.osce && r.osce.key) {
+    var href = 'osce.html?k=' + encodeURIComponent(r.osce.key) + '&ck=1';
+    if (!r.osce.timer) r.osce.timer = setTimeout(function () { location.href = href; }, 2500);
+    return (r.osce.g ? '<div>你在 <span class="group">第 ' + esc(r.osce.g) + ' 組</span></div>' : '<div class="muted">分組尚未公布</div>') +
+      '<a class="btn primary" href="' + esc(href) + '" style="margin-top:6px">開啟我的分組與動線 ›</a><div class="small muted">2 秒後自動開啟</div>';
+  }
+  return r.group_no ? '<div>你在 <span class="group">第 ' + esc(r.group_no) + ' 組</span></div>' : '<div class="muted">等待分組</div>';
+}
 function resultHtml(r) {
   if (r.result === 'checked_in') {
     return bar() + '<div class="card big-ok stack"><div class="done-mark">✅</div><div class="big-msg">簽到完成</div>' +
       '<div class="muted">' + esc(r.check_in_at.slice(11)) + '．' + esc(r.session_title || '') + '</div>' +
-      (r.group_no ? '<div>你在 <span class="group">第 ' + esc(r.group_no) + ' 組</span></div>' : '<div class="muted">等待分組</div>') + '</div>';
+      osceBox(r) + '</div>';
   }
   if (r.result === 'checked_out') {
     return bar() + '<div class="card big-ok stack"><div class="done-mark">👋</div><div class="big-msg">簽退完成</div>' +
@@ -1108,7 +1118,7 @@ function resultHtml(r) {
   }
   if (r.result === 'already') {
     return bar() + '<div class="card big-ok stack"><div class="done-mark">ℹ️</div><div class="big-msg">' + (r.check_out_at ? '已經簽退過了' : '已經簽到過了') + '</div>' +
-      '<div class="muted">' + esc((r.check_out_at || r.check_in_at || '').slice(11)) + '</div></div>';
+      '<div class="muted">' + esc((r.check_out_at || r.check_in_at || '').slice(11)) + '</div>' + (r.osce && !r.check_out_at ? osceBox(r) : '') + '</div>';
   }
   return '';
 }

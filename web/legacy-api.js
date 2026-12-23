@@ -327,13 +327,12 @@
   }
   API.pub_checkin = function (s, m, t, empId, name, pin) {
     return rpc('checkin_scan', { p_session: s, p_mode: m, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(ckResult).then(function (r) {
-      // 有分組演練的課（例：臨床教練工作坊）：報到後轉到「我的分組與動線」
-      if (m !== 'out') {
-        rpc('wcp_osce_by_checkin', { p_session: s, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(function (o) {
-          if (o && o.ok && o.key) setTimeout(function () { location.href = 'osce.html?k=' + encodeURIComponent(o.key) + '&ck=1'; }, 1800);
-        }, function () { /* 沒有分組就停在報到成功畫面 */ });
-      }
-      return r;
+      // 有分組演練的課（例：臨床教練工作坊）：簽到畫面直接顯示 OSCE 組別與「我的分組與動線」，稍後自動開啟
+      if (m === 'out' || !r || r.result !== 'checked_in' && r.result !== 'already') return r;
+      return rpc('wcp_osce_by_checkin', { p_session: s, p_tok: t, p_emp: empId, p_name: name, p_pin: pin || '' }).then(function (o) {
+        if (o && o.ok && o.key) r.osce = { key: o.key, g: o.g || null };
+        return r;
+      }, function () { return r; });
     });
   };
   API.pub_walkin = function (s, m, t, input) {
