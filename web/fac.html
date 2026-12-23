@@ -50,6 +50,7 @@
   .rel { color:var(--ok); font-weight:800; font-size:14px; }
   .note { margin-top:8px; display:flex; gap:8px; align-items:flex-start; }
   .note textarea { flex:1; min-height:70px; font:inherit; font-size:15px; border:1.5px solid #b8ad9f; border-radius:10px; padding:8px; }
+  .mi { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#4a4a4a; color:#fff; vertical-align:-4px; margin:0 2px; }
   .mic { width:42px; height:42px; border-radius:50%; border:0; background:#4a4a4a; color:#fff; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); font-size:0; cursor:pointer; flex:none; }
   .mic.on { background:#b42318; color:#fff; }
   .ab { margin:8px 0 0; padding:8px 10px; border-radius:10px; background:#faefd9; color:#5a3d0a; font-size:14px; }
@@ -94,6 +95,7 @@
 <script>
 (function () {
   'use strict';
+  var MIC_MINI = '<span class="mi" aria-label="麥克風"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>';
   var MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>', STOP_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
   var CFG = window.APP_CONFIG || {}, O = window.OSCE, app = document.getElementById('app');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -111,10 +113,10 @@
         '<span>記錄表 <span class="prog">' + sub + ' / ' + fm.length + '</span> 已送出</span>' +
         '<span class="wh">督導層級</span>' + dist +
         (x.released ? '<span class="rel">✓ Answer Key 已公布</span>' : '<button class="btn' + (armed === id ? ' warn' : '') + '" data-rel="' + id + '">' + (armed === id ? '確定公布？再按一次' : '公布 Answer Key') + '</button>') + '</div>' +
-        '<div class="note"><textarea data-note="' + id + '" placeholder="口說回饋：按右邊 🎤 用說的，會轉成文字（不存錄音）">' + esc(notes[id]) + '</textarea>' +
+        '<div class="note"><textarea data-note="' + id + '" placeholder="口說回饋：按右邊的麥克風按鈕用說的，會轉成文字（不存錄音）">' + esc(notes[id]) + '</textarea>' +
         '<button class="mic' + (recKey === id ? ' on' : '') + '" data-mic="' + id + '" aria-label="用說的">' + (recKey === id ? STOP_SVG : MIC_SVG) + '</button></div>' +
         '<div class="ns" data-ns="' + id + '">' + esc(noteSaved[id] || '') + '</div><div class="ns nh" data-nh="' + id + '">' + esc(noteHint[id] || '') + '</div>' + sumHtml(x, ri, id) + '</div>';
-    }).join('') + '<p class="kbt">🎤 建議用鍵盤上的麥克風說話：點口說回饋框 → 按鍵盤的麥克風（iPhone 右下角；Android 右上角或空白鍵旁）→ 說完按「完成」。框旁的 🎤 是備用。</p><div class="wh">督導層級：1 見習・2 直接督導・3 間接督導・4 獨立執行・5 指導他人。公布後學員手機會出現 Answer Key，記錄表一併送出並鎖定。</div></div>';
+    }).join('') + '<p class="kbt">' + MIC_MINI + ' 建議用鍵盤上的麥克風說話：點口說回饋框 → 按鍵盤的麥克風（iPhone 右下角；Android 右上角或空白鍵旁）→ 說完按「完成」。框旁的 ' + MIC_MINI + ' 是備用。</p><div class="wh">督導層級：1 見習・2 直接督導・3 間接督導・4 獨立執行・5 指導他人。公布後學員手機會出現 Answer Key，記錄表一併送出並鎖定。</div></div>';
   }
   // ---------- 全組彙整（只在這個頁面整理，不經過任何外部服務、不使用 AI） ----------
   var KW = [['敲門／問候', ['敲門', '問候', '打招呼']], ['寒暄', ['寒暄', '閒聊']], ['設定議程', ['議程', '程序', 'agenda']], ['開放式提問', ['開放式', '開放性']], ['封閉式提問', ['封閉式', '封閉性', '是非題']],

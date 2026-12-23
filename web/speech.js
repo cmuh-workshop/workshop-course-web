@@ -38,7 +38,7 @@
           if (e.error === 'aborted') return;
           fatal = true;
           // iPhone 有時不讓網頁自動接著聽：不是權限問題，只是這一段結束了
-          if (n > 1 && /not-allowed/.test(e.error)) { o.onStatus && o.onStatus(got ? '' : '已停止聆聽，要繼續請再按 🎤。'); return; }
+          if (n > 1 && /not-allowed/.test(e.error)) { o.onStatus && o.onStatus(got ? '' : '已停止聆聽，要繼續請再按麥克風按鈕。'); return; }
           o.onStatus && o.onStatus(MSG[e.error] || fail('語音辨識服務沒有回應（' + e.error + '）。'));
         };
         rec.onend = function () {
@@ -47,7 +47,7 @@
           sess = ''; interim = '';
           if (!stopped && !fatal && Date.now() - t0 < 10 * 60 * 1000) { try { one(); return; } catch (er) { /* 無法自動再開就結束 */ } }
           rec = null;
-          if (!got && !fatal) o.onStatus && o.onStatus('沒有收到文字（可能太小聲或環境太吵）。可以再按一次 🎤，或' + KB);
+          if (!got && !fatal) o.onStatus && o.onStatus('沒有收到文字（可能太小聲或環境太吵）。可以再按一次麥克風按鈕，或' + KB);
           else if (got && !fatal) o.onStatus && o.onStatus('已轉成文字，可以直接修改。');
           o.onEnd && o.onEnd(got);
         };
