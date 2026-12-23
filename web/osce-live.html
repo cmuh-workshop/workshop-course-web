@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>現場總覽｜師資培育中心</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f2a24">
+<meta name="robots" content="noindex">
+<style>
+  :root { --surface:#f4f1ec; --card:#fff; --line:#ddd5cb; --ink:#1e1b18; --body:#2e2a26; --muted:#5e5750; --ok:#2f6b3a; --ok-bg:#e6efe3;
+          --warn:#8a5a00; --warn-bg:#fff1cf; --bad:#9b2c1f; --bad-bg:#fde2dd; --his:#2b6a9b; --his-bg:#e3eef8; --cou:#5b3fa8; --cou-bg:#ece6fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface); color:var(--body); font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:16px 14px 48px; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .top h1 { font-size:20px; margin:0; color:var(--ink); } .top small { color:var(--muted); }
+  .kpi { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; margin:0 0 14px; }
+  @media (max-width:760px) { .kpi { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  .k { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; }
+  .k small { color:var(--muted); font-size:13px; display:block; } .k b { font-size:28px; color:var(--ink); line-height:1.15; } .k span { color:var(--muted); font-size:15px; }
+  .k.bad { background:var(--bad-bg); border-color:#f3b8ad; } .k.bad b { color:var(--bad); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
+  .rm { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; }
+  .rm .h { display:flex; align-items:center; gap:8px; } .rm .no { font-size:20px; font-weight:800; border-radius:10px; padding:2px 10px; }
+  .no.history { background:var(--his-bg); color:var(--his); } .no.counseling { background:var(--cou-bg); color:var(--cou); }
+  .rm .st { font-size:13px; color:var(--muted); } .rm .fac { margin:6px 0 4px; font-size:14px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#c9c1b6; margin-right:5px; vertical-align:middle; } .dot.y { background:#2f7d5b; }
+  .row { display:flex; justify-content:space-between; font-size:14px; padding:3px 0; border-top:1px dashed #eee6da; }
+  .pill { border-radius:8px; padding:0 7px; font-weight:700; font-size:13px; } .pill.ok { background:var(--ok-bg); color:var(--ok); } .pill.w { background:var(--warn-bg); color:var(--warn); } .pill.b { background:var(--bad-bg); color:var(--bad); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin:14px 0 0; }
+  .card h2 { font-size:16px; margin:0 0 8px; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { text-align:left; padding:6px; border-bottom:1px solid #efe7da; } th { color:var(--muted); font-weight:600; }
+  .upd { color:var(--muted); font-size:13px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="ot"></div>
+  <div id="app" aria-live="polite"><div class="card">載入中…</div></div>
+</main>
+<script src="config.js"></script>
+<script src="preview.js"></script>
+<script src="osce-common.js"></script>
+<script src="osce-timer.js"></script>
+<script>
+// 現場總覽（主任・承辦人共用，只讀）：各診間組別、報到、Facilitator 到位、記錄表繳交、待處理回報；每 15 秒更新
+(function () {
+  'use strict';
+  var CFG = window.APP_CONFIG || {}, app = document.getElementById('app');
+  var k = new URLSearchParams(location.search).get('k') || '', D = null, skew = 0, at = '';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function hm(s) { var d = new Date(new Date(s).getTime() + 8 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+  function rpc(fn, a) {
+    return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a || {}) }).then(function (r) { return r.json(); });
+  }
+  // 目前是第幾時段、第幾輪：有卡鐘就依卡鐘，沒有就依分組設定的時段時間
+  function where() {
+    var T = D.timer || {}, now = Date.now() + skew;
+    if (T.on && (T.anchor || T.planned_at)) {
+      var base = new Date(T.anchor || T.planned_at).getTime(), P = T.phases || [], i = -1;
+      P.forEach(function (p, j) { if (now >= base + p.o * 60000) i = j; });
+      if (i < 0) return { slot: 0, round: null, label: '尚未開始' };
+      var last = P[P.length - 1]; if (now >= base + (last.o + last.d) * 60000) return { slot: 1, round: null, label: '已結束' };
+      var sr = window.OSCE_TIMER.slotRound(P, i);
+      return { slot: sr.slot, round: sr.rest ? null : sr.round, label: P[i].name };
+    }
+    var O = window.OSCE, n = O.nowTP(), slot = 0, round = null;
+    (D.slots || []).forEach(function (s, si) { if (n.min >= O.mins(s.start)) { slot = si; round = null; O.rounds(s, D.rounds).forEach(function (r, ri) { if (n.min >= O.mins(r.start) && n.min < O.mins(s.end)) round = ri; }); } });
+    return { slot: slot, round: round, label: '' };
+  }
+  function render() {
+    var d = D, w = where(), stations = d.stations || {};
+    var facsIn = d.rooms.filter(function (r) { return r.seen_at; }).length;
+    var subNow = 0, expNow = 0;
+    d.rooms.forEach(function (r) { var s = (r.slots || []).filter(function (x) { return x.slot === w.slot; })[0]; if (s && w.round != null) { subNow += (s.sub || [])[w.round] || 0; expNow += s.n; } });
+    var open = d.issues.filter(function (x) { return x.status !== 'done'; }), urgent = open.filter(function (x) { return x.urgent; }).length;
+    var kpi = '<div class="kpi">' +
+      '<div class="k"><small>學員報到</small><b>' + d.checked_in + '</b> <span>/ ' + d.learners + '</span></div>' +
+      '<div class="k"><small>Facilitator 已打開個人頁</small><b>' + facsIn + '</b> <span>/ ' + d.rooms.length + '</span></div>' +
+      '<div class="k"><small>' + (w.round != null ? '本輪記錄表（第 ' + (w.slot + 1) + ' 時段第 ' + (w.round + 1) + ' 輪）' : '本輪記錄表') + '</small>' + (w.round != null ? '<b>' + subNow + '</b> <span>/ ' + expNow + '</span>' : '<b>—</b>') + '</div>' +
+      '<div class="k' + (urgent ? ' bad' : '') + '"><small>待處理回報' + (urgent ? '（緊急 ' + urgent + '）' : '') + '</small><b>' + open.length + '</b></div></div>';
+    var grid = '<div class="grid">' + d.rooms.map(function (r) {
+      var s = (r.slots || []).filter(function (x) { return x.slot === w.slot; })[0], iss = open.filter(function (x) { return x.room === r.room; });
+      var subTxt = s && w.round != null ? (s.sub || [])[w.round] || 0 : null, cls = subTxt == null ? '' : subTxt >= s.n ? 'ok' : subTxt ? 'w' : 'b';
+      return '<div class="rm"><div class="h"><span class="no ' + esc(r.station) + '">' + esc(r.room) + '</span><span class="st">' + esc(stations[r.station] || r.station || '') + '</span></div>' +
+        '<div class="fac"><span class="dot' + (r.seen_at ? ' y' : '') + '"></span>' + esc(r.fac || '（未填 Facilitator）') + (r.seen_at ? '<small style="color:#5e5750">・' + hm(r.seen_at) + '</small>' : '') + '</div>' +
+        (s ? '<div class="row"><span>第 ' + s.g + ' 組報到</span><span class="pill ' + (s.in >= s.n ? 'ok' : s.in ? 'w' : 'b') + '">' + s.in + ' / ' + s.n + '</span></div>' +
+          (subTxt != null ? '<div class="row"><span>本輪記錄表</span><span class="pill ' + cls + '">' + subTxt + ' / ' + s.n + '</span></div>' : '') +
+          (w.round != null ? '<div class="row"><span>回饋發布</span><span>' + ((s.released || [])[w.round] ? '✓ 已發布' : '未發布') + '</span></div>' : '')
+          : '<div class="row"><span class="st">這個時段沒有排組</span></div>') +
+        (iss.length ? '<div class="row"><span>待處理回報</span><span class="pill b">' + iss.length + (iss.some(function (x) { return x.urgent; }) ? '・緊急' : '') + '</span></div>' : '') + '</div>';
+    }).join('') + '</div>';
+    var issues = d.issues.length ? '<div class="card"><h2>Facilitator 回報（內容請在承辦總控台查看）</h2><table><thead><tr><th>時間</th><th>診間</th><th>類型</th><th>狀態</th></tr></thead><tbody>' +
+      d.issues.slice(0, 30).map(function (x) { return '<tr><td>' + hm(x.at) + '</td><td>' + esc(x.room) + '</td><td>' + esc(x.cat) + (x.urgent ? '・<b style="color:#9b2c1f">緊急</b>' : '') + '</td><td>' + ({ open: '待處理', doing: '處理中', done: '已解決' })[x.status] + '</td></tr>'; }).join('') + '</tbody></table></div>' : '';
+    app.innerHTML = '<div class="top"><h1>' + esc(d.title) + '・現場總覽</h1><small>' + esc(w.label ? '現在：' + w.label : '') + '</small></div>' + kpi +
+      (d.locked ? grid : '<div class="card">分組尚未確定。確定後這裡會顯示各診間的組別與進度。</div>') + issues +
+      '<div class="upd">只供檢視・每 15 秒自動更新・最後更新 ' + esc(at) + '</div>';
+  }
+  if (!k) { app.innerHTML = '<div class="card"><h2>連結不完整</h2><p>請向承辦人索取現場總覽連結。</p></div>'; return; }
+  if (window.OSCE_TIMER) window.OSCE_TIMER.mount(document.getElementById('ot'), k, {});
+  function load() {
+    var t0 = Date.now();
+    rpc('wcp_osce_live', { p_key: k }).then(function (d) {
+      if (!d || d.ok === false) { app.innerHTML = '<div class="card"><h2>無法顯示</h2><p>' + esc((d && d.message) || '請稍後再試') + '</p></div>'; return; }
+      if (d.now) skew = new Date(d.now).getTime() - (t0 + Date.now()) / 2;
+      D = d; at = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }); render();
+    }, function () { if (!D) app.innerHTML = '<div class="card"><h2>連線失敗</h2><p>請稍後重新整理。</p></div>'; });
+  }
+  load();
+  setInterval(function () { if (document.visibilityState !== 'hidden') load(); }, 15000);
+})();
+</script>
+</body>
+</html>

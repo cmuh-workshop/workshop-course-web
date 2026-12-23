@@ -30,6 +30,15 @@ begin
   assert not (public.wcp_osce_fac(k) ->> 'ok')::boolean, '舊 key 打不開';
   assert not (public.wcp_osce_issue_new(k, '其他', false, 'x') ->> 'ok')::boolean, '舊 key 不能回報';
   assert (public.wcp_osce_timer(k2) ->> 'ok')::boolean, '新 key 可讀卡鐘';
+  -- 主任總覽連結
+  L := public.admin_osce_viewer_key('CI-1', 'new'); k := L ->> 'key';
+  assert (public.wcp_osce_live(k) ->> 'ok')::boolean, '總覽連結可用';
+  assert jsonb_array_length(public.wcp_osce_live(k) -> 'rooms') = 1, '總覽列出診間';
+  assert jsonb_array_length(public.wcp_osce_live(k) -> 'issues') = 1 and public.wcp_osce_live(k) -> 'issues' -> 0 -> 'body' is null, '總覽有回報統計、不含內容';
+  perform public.admin_osce_timer_save('CI-1', '{"planned":"14:20","phases":[{"o":0,"d":10,"name":"進入分站"}]}');
+  assert (public.wcp_osce_timer(k) ->> 'on')::boolean, '總覽連結可讀卡鐘';
+  perform public.admin_osce_viewer_key('CI-1', 'revoke');
+  assert not (public.wcp_osce_live(k) ->> 'ok')::boolean, '作廢後打不開';
 end $$;
 select 'ok 09_osce_fac';
 rollback;
