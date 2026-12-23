@@ -171,7 +171,9 @@
     b.hidden = false;
     if (locked()) { m.textContent = '已送出並鎖定'; bt.innerHTML = ''; return; }
     if (D.status === 'submitted') { m.textContent = '已送出・需要修改可以撤回'; bt.innerHTML = '<button class="go ghost" id="reopen">撤回修改</button>'; return; }
-    m.textContent = navigator.onLine ? '每一次修改都會自動儲存' : '目前離線：內容先存在手機，連線後自動上傳';
+    var pd = pending();
+    m.textContent = !navigator.onLine ? (pd && pd.submit ? '目前離線：已排定送出，連線後自動送出' : '目前離線：內容先存在手機，連線後自動上傳')
+      : pd ? (pd.submit ? '送出中…（網路恢復後自動完成）' : '有內容尚未上傳，正在重試') : '每一次修改都會自動儲存';
     bt.innerHTML = '<button class="go" id="submit">送出</button>';
   }
   function kbTip() {
@@ -196,22 +198,40 @@
   function missing() {
     return needList().filter(function (x) { return !String(data[x[0]] || '').trim(); }).map(function (x) { return x[1]; });
   }
-  function keepLocal() { try { localStorage.setItem(LS, JSON.stringify({ data: data, ts: Date.now() })); } catch (e) { /* 略過 */ } }
+  // 離線保護：每次修改先存在這支手機（含「要送出」的意圖），伺服器確認儲存成功後才清除
+  function localGet() { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } }
+  function keepLocal(submit) {
+    var old = localGet();
+    try { localStorage.setItem(LS, JSON.stringify({ data: data, ts: Date.now(), submit: !!(submit || (old && old.submit)) })); } catch (e) { /* 略過 */ }
+  }
+  function pending() { var l = localGet(); return l && l.data ? l : null; }
+  var retryT = null;
+  function retryLater() { clearTimeout(retryT); retryT = setTimeout(function () { save(false); }, 8000); }
   function save(submit) {
-    if (saving) { dirty = true; return Promise.resolve(); }
+    var p0 = pending(); if (p0 && p0.submit) submit = true;  // 之前離線時按過「送出」：連線後一併送出
+    if (saving) { dirty = true; if (submit) keepLocal(true); return Promise.resolve(); }
     saving = true; dirty = false;
+    var sent = JSON.stringify(data);
     return rpc('wcp_osce_form_save', { p_key: K, p_slot: SL, p_round: RD, p_data: data, p_submit: !!submit }).then(function (r) {
       saving = false;
-      if (!r.ok) { if (r.code === 'LOCKED') load(); else { setSv('⚠ 儲存失敗（' + (r.message || '請稍後') + '），會自動重試；內容仍保留在畫面上', 'bad'); keepLocal(); setTimeout(function () { save(false); }, 8000); } return r; }
-      D.status = r.status; D.submitted_at = r.submitted_at; lastSaved = String(r.saved_at || '').slice(11, 16); setSv('✓ 已儲存 ' + lastSaved, 'ok');
-      try { localStorage.removeItem(LS); } catch (e) { /* 略過 */ }
-      if (dirty) save(false);
-      return r;
+      if (!r.ok) {
+        if (r.code === 'LOCKED') { try { localStorage.removeItem(LS); } catch (e) { /* 略過 */ } load(); }
+        else { setSv('⚠ 儲存失敗（' + (r.message || '請稍後') + '），會自動重試；內容仍保留在這支手機', 'bad'); keepLocal(submit); retryLater(); }
+        bar(); return r;
+      }
+      clearTimeout(retryT);
+      D.status = r.status; D.submitted_at = r.submitted_at; lastSaved = String(r.saved_at || '').slice(11, 16);
+      setSv(submit ? '✓ 已送出 ' + lastSaved : '✓ 已儲存 ' + lastSaved, 'ok');
+      // 伺服器存好的就是畫面上的最新內容，才清除手機暫存
+      var p1 = pending();
+      if (p1 && p1.submit && !submit) { bar(); save(true); return r; }  // 儲存途中按了「送出」：接著送出
+      if (sent === JSON.stringify(data)) { try { localStorage.removeItem(LS); } catch (e) { /* 略過 */ } } else { keepLocal(); save(false); }
+      bar(); return r;
     }, function () {
-      saving = false; keepLocal();
-      if (navigator.onLine === false) setSv('離線：先存在這支手機，連線後自動上傳', 'off');
-      else setSv('⚠ 儲存失敗（網路不穩），會自動重試；內容仍保留在畫面上', 'bad');
-      setTimeout(function () { save(false); }, 8000);
+      saving = false; keepLocal(submit);
+      if (navigator.onLine === false) setSv(submit ? '離線：已排定送出，連線後自動送出' : '離線：先存在這支手機，連線後自動上傳', 'off');
+      else setSv('⚠ 儲存失敗（網路不穩），會自動重試；內容仍保留在這支手機', 'bad');
+      retryLater(); bar();
     });
   }
   function setSv(t, kind) { svText = t; svKind = kind || ''; var e = document.getElementById('sv'); if (e) e.textContent = t.replace(/（.*）|，.*$|：.*$/g, ''); paintSv(); }
@@ -271,7 +291,10 @@
       var first = !D; D = d; data = d.data || {};
       lastSaved = String(d.saved_at || '').slice(11, 16);
       // 手機上有比伺服器新的內容（離線時填的）→ 用手機的，並上傳
-      try { var loc = JSON.parse(localStorage.getItem(LS) || 'null'); if (loc && loc.data && !locked()) { data = loc.data; changed(); } } catch (e) { /* 略過 */ }
+      // 只有比伺服器版本新的手機暫存才採用（避免用舊內容蓋掉另一台裝置的修改）
+      var loc = pending(), srv = d.saved_at ? Date.parse(String(d.saved_at).replace(' ', 'T').slice(0, 19) + '+08:00') : 0;
+      if (loc && !locked() && (!srv || isNaN(srv) || loc.ts > srv)) { data = loc.data; keepLocal(); setTimeout(function () { save(false); }, 300); }
+      else if (loc && (locked() || loc.ts <= srv)) { try { localStorage.removeItem(LS); } catch (e) { /* 略過 */ } }
       if (first && qs.get('t')) tab = qs.get('t');
       render();
     }, function () { if (!D) app.innerHTML = '<div class="card">連線失敗，請稍後重新整理。填寫的內容會先存在這支手機。</div>'; });
@@ -285,7 +308,10 @@
       if (d && d.ok && d.released) { var a = document.activeElement; D.released = true; D.key = d.key; D.status = d.status; if (!(a && a.tagName === 'TEXTAREA')) render(); else { var dt = document.querySelector('[data-tab=key]'); if (dt && !dt.querySelector('.dot')) dt.insertAdjacentHTML('beforeend', '<span class="dot"></span>'); } }
     });
   }, 20000);
-  window.addEventListener('online', function () { bar(); save(false); });
+  window.addEventListener('online', function () { bar(); if (pending()) save(false); });
+  // 回到前景或每 20 秒：還有沒上傳的內容就再試
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && pending() && !saving) save(false); });
+  setInterval(function () { if (pending() && !saving && navigator.onLine !== false) save(false); }, 20000);
   window.addEventListener('offline', bar);
 })();
 </script>
